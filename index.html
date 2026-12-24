@@ -34,6 +34,7 @@ window.addEventListener('unhandledrejection',function(e){
 </script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 // Performance profile: prioritize frame time on mobile; 120 FPS requires a 120 Hz display and thermal headroom.
 const perfProfile=(()=>{
  const gl=document.createElement('canvas').getContext('webgl2')||document.createElement('canvas').getContext('webgl');
@@ -331,10 +332,48 @@ function updateMapStreaming(busZ,busSpeed=0){
 const junctionSpacing=200;
 // Dhaka city mixed-traffic prototype. Vehicle shapes/liveries are placeholders pending photo-verified 3D assets.
 const trafficVehicles=[];
+
+// Optional authored vehicle models. If an asset is absent, the procedural fallback stays active.
+const trafficModelAssets={
+ hinoRm2:{url:'/assets/models/Hino-RM2-AC-runtime.glb',scale:.86,rotationY:0},
+ tata1615:{url:'/assets/models/Tata-1615-runtime.glb',scale:.82,rotationY:Math.PI}
+};
+const trafficModelLoader=new GLTFLoader();
+const trafficModelPromises=new Map();
+function loadTrafficModel(key){
+ const config=trafficModelAssets[key];
+ if(!config)return Promise.resolve(null);
+ if(trafficModelPromises.has(key))return trafficModelPromises.get(key);
+ const task=new Promise(resolve=>{
+  trafficModelLoader.load(config.url,gltf=>{
+   const model=gltf.scene;
+   model.scale.setScalar(config.scale);
+   model.rotation.y=config.rotationY;
+   model.position.set(0,0,0);
+   model.traverse(node=>{
+    if(node.isMesh){node.castShadow=false;node.receiveShadow=false;node.frustumCulled=true;}
+   });
+   resolve(model);
+  },undefined,()=>resolve(null));
+ });
+ trafficModelPromises.set(key,task);
+ return task;
+}
+function upgradeTrafficVehicleModel(vehicle){
+ const key=vehicle.spec.model;
+ if(!key)return;
+ loadTrafficModel(key).then(model=>{
+  if(!model||!vehicle.root.parent)return;
+  vehicle.root.clear();
+  vehicle.root.add(model);
+  vehicle.wheelMeshes.length=0;
+  vehicle.modelLoaded=true;
+ });
+}
 const trafficMats=[0xe4e0d2,0x1877a8,0xd9b33f,0x27764c,0x9b3c36,0xe8e8e8,0x4d5662,0x236b83];
 const trafficKinds=[
  {kind:'mini',w:1.9,h:2.15,d:4.7,color:0xd9b33f,weight:9},
- {kind:'local',w:2.55,h:2.85,d:7.8,color:0x1877a8,weight:8},
+ {kind:'local',w:2.55,h:2.85,d:10.3,color:0x1877a8,weight:8,model:'hinoRm2'},
  {kind:'city',w:2.6,h:2.85,d:8.6,color:0x27764c,weight:3},
  {kind:'sleeper',w:2.6,h:3.15,d:10.2,color:0x176b9d,weight:2},
  {kind:'double',w:2.6,h:4.05,d:9.2,color:0x27764c,weight:1},
@@ -342,7 +381,7 @@ const trafficKinds=[
  {kind:'cng',w:1.35,h:1.65,d:2.5,color:0x27764c,weight:7},
  {kind:'truck',w:2.45,h:2.65,d:6.8,wheels:4,color:0x9b3c36,weight:2},
  {kind:'truck',w:2.5,h:2.8,d:8.2,wheels:6,color:0x9b3c36,weight:3},
- {kind:'truck',w:2.55,h:2.95,d:10.5,wheels:10,color:0x9b3c36,weight:2},
+ {kind:'truck',w:2.6,h:3.1,d:7.8,wheels:10,color:0x9b3c36,weight:2,model:'tata1615'},
  {kind:'truck',w:2.6,h:3.1,d:15.5,wheels:20,color:0x9b3c36,weight:1,trailer:true}
 ];
 const operatorLiveries=[
@@ -452,6 +491,7 @@ const totalWeight=trafficKinds.reduce((a,b)=>a+b.weight,0);
 function chooseTraffic(){let n=Math.random()*totalWeight;for(const k of trafficKinds){n-=k.weight;if(n<=0)return k}return trafficKinds[0]}
 for(let i=0;i<30;i++){
  const spec=chooseTraffic(),v=makeTrafficVehicle(spec,i);
+ upgradeTrafficVehicleModel(v);
  v.dir=(i%5===0)?-1:1; // a smaller opposing stream
  v.root.rotation.y=v.dir===1?0:Math.PI; // face the direction of travel
  // Bangladesh left-hand traffic: vehicles travelling toward -Z use the left carriageway (-X); opposing traffic uses +X.
