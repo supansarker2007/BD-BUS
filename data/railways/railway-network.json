@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "title": "Bangladesh Railway Network Data Manifest",
+  "country": "Bangladesh",
+  "status": "geometry-pending",
+  "purpose": "Authoritative network inventory and streamed in-game railway infrastructure. This manifest intentionally contains no invented track coordinates.",
+  "dataPolicy": {
+    "geometry": "Import ordered track centerlines and topology from properly licensed, attributable GIS data; validate route continuity, gauge, track count, stations, junctions, bridges and level crossings against Bangladesh Railway sources.",
+    "attributionRequired": true,
+    "prohibited": [
+      "Do not draw straight lines between station coordinates and call them railway tracks.",
+      "Do not infer missing branches or junction connections.",
+      "Do not derive shipped geometry by tracing copyrighted basemaps or satellite imagery."
+    ]
+  },
+  "streaming": {
+    "loadByLocation": true,
+    "nearPlayer": "3D track mesh, sleepers, ballast, nearby station/crossing/bridge structures",
+    "distant": "Lightweight LOD or 2D representation",
+    "preloadAheadOfTravel": true,
+    "unloadOutsideActiveWindow": true,
+    "neverLoadWholeCountryIntoMemory": true
+  },
+  "gameplay": {
+    "optionalBusOnRailwayTrackMode": true,
+    "fictionalGameOnly": true,
+    "defaultEnabled": false,
+    "note": "This is an optional fictional simulator mechanic and does not describe real-world vehicle use."
+  },
+  "networkInventory": {
+    "sourceAuthority": "Bangladesh Railway",
+    "sourceRecords": [],
+    "corridors": [],
+    "stations": [],
+    "junctions": [],
+    "bridges": [],
+    "levelCrossings": [],
+    "geometryStatus": "awaiting-licensed-gis-and-official-validation"
+  },
+  "chunkManifest": "chunks/manifest.json"
+}
