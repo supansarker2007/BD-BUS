@@ -12,6 +12,8 @@ Open `index.html` in a modern browser with an internet connection. Three.js is l
 - Procedural road and mixed city traffic prototype
 - Hybrid scenery prototype: nearby objects in 3D, distant tree lines and village silhouettes as 2D billboards
 - Road-condition prototype: test potholes, repair patches, speed breakers, cones and temporary barriers
+- Speed-aware map chunk preloading: increases look-ahead with bus speed and limits retained chunks
+- Bangladesh railway network manifest and GIS chunk specification; track geometry remains pending verified licensed data
 - Evidence-led road-condition profiles for Baipail and Gazipur are placeholders pending current segment-specific references
 - First demo route label: Dhaka → Chattogram (N1)
 
