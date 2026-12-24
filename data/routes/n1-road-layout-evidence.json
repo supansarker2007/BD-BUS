@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "routeId": "N1",
+  "routeName": "Dhaka Jatrabari to Chattogram Alangkar Mor",
+  "status": "initial-official-width-baseline",
+  "updatedAt": "2026-12-24",
+  "purpose": "Segmented road-layout evidence ledger. This file is a research baseline, not playable geometry.",
+  "rules": {
+    "laneCount": "Do not assume a fixed lane count. Verify each segment independently using current permitted road data and dated ground-level references.",
+    "median": "Add a physical median only when a reliable source confirms separated carriageways and the actual segment layout. Painted centre lines are not medians.",
+    "uTurn": "Place median openings only at verified openings/junctions. Do not generate periodic or evenly spaced U-turn gaps.",
+    "widthInterpretation": "RHD CWay Width is carriageway width, not a lane-count field. Never convert width directly into a lane count.",
+    "googleMaps": "Google Maps Street View/Aerial may be consulted in the Maps interface for general visual context, but do not scrape, screenshot-extract, trace, digitize, or derive geometry/assets from Google imagery. Use separately licensed GIS/road geometry for the game."
+  },
+  "initialSegments": [
+    {
+      "fromChainageKm": 0,
+      "toChainageKm": 7,
+      "division": "Narayanganj",
+      "leftCarriagewayWidthM": 15,
+      "rightCarriagewayWidthM": 15,
+      "carriagewaySidesRecorded": [
+        "L",
+        "R"
+      ],
+      "laneCount": null,
+      "medianStatus": "needs-segment-visual-verification",
+      "uTurnOpenings": [],
+      "geometryStatus": "pending",
+      "note": "RHD records separate L/R carriageway widths; width alone does not establish lane count or median form."
+    },
+    {
+      "fromChainageKm": 7,
+      "toChainageKm": 7.4,
+      "division": "Narayanganj",
+      "leftCarriagewayWidthM": 15,
+      "rightCarriagewayWidthM": 15,
+      "carriagewaySidesRecorded": [
+        "L",
+        "R"
+      ],
+      "laneCount": null,
+      "medianStatus": "needs-segment-visual-verification",
+      "uTurnOpenings": [],
+      "geometryStatus": "pending"
+    },
+    {
+      "fromChainageKm": 7.4,
+      "toChainageKm": 12.15,
+      "division": "Narayanganj",
+      "leftCarriagewayWidthM": 7.3,
+      "rightCarriagewayWidthM": 7.3,
+      "carriagewaySidesRecorded": [
+        "L",
+        "R"
+      ],
+      "laneCount": null,
+      "medianStatus": "needs-segment-visual-verification",
+      "uTurnOpenings": [],
+      "geometryStatus": "pending",
+      "note": "Carriageway width narrows in RHD inventory; confirm exact cross-section and separation from current independent references."
+    },
+    {
+      "fromChainageKm": 12.15,
+      "toChainageKm": 38.04,
+      "division": "Narayanganj",
+      "leftCarriagewayWidthM": 7.3,
+      "rightCarriagewayWidthM": 7.3,
+      "carriagewaySidesRecorded": [
+        "L",
+        "R"
+      ],
+      "laneCount": null,
+      "medianStatus": "needs-segment-visual-verification",
+      "uTurnOpenings": [],
+      "geometryStatus": "pending"
+    }
+  ],
+  "source": {
+    "authority": "Roads and Highways Department, Bangladesh",
+    "title": "N1 road width inventory",
+    "url": "https://rhd.gov.bd/OnlineRoadNetwork/road_width.asp?RoadID=1958&RoadName=Dhaka+%28Jatrabari%29-Cumilla+%28Mainamati%29-Chattogram-Teknaf+Road&RoadNo=N1",
+    "accessedAt": "2026-12-24",
+    "supports": [
+      "chainage-based L/R carriageway records",
+      "published carriageway widths"
+    ]
+  },
+  "nextTasks": [
+    "Obtain attributable N1 road-centreline geometry from a permitted GIS source.",
+    "Split geometry at every width, carriageway, bridge, interchange, junction and road-type transition.",
+    "For each split, record lane count, physical median type, median openings, shoulders, service roads and road markings only after independent verification.",
+    "Catalogue dated Street View/video/photo references for visual appearance; do not treat imagery as live.",
+    "Replace the placeholder road corridor only after the geometry and cross-section records are complete."
+  ]
+}
