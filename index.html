@@ -279,7 +279,8 @@ function buildMapChunk(index){
   box(.52,.045,.04,streamLamp,x+width*.31,5.12,z+depth/2+.58,group);
  }
  // Street lamps are part of the chunk and disappear when it leaves the loading window.
-  for(const dz of [-32,32]){
+  for(const side of [-1,1]){
+   for(const dz of [-32,32]){
    const z=centerZ+dz;
    box(.16,5.1,.16,streamLamp,side*9.45,2.55,z,group);
    box(1.25,.12,.16,streamLamp,side*8.85,5.1,z,group);
