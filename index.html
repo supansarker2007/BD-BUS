@@ -339,138 +339,11 @@ const trafficVehicles=[];
 
 // Optional authored vehicle models. If an asset is absent, the procedural fallback stays active.
 // CC0 game-ready vehicle assets. Loaded from their pinned public GLB sources.
-const trafficModelAssets={
- cityBus:{url:'https://cdn.mint.gg/owned-artifacts/61cc50d5a53f04b70873b4048280e19dcd3c07806ef19a7b7fe96adb1ad4b49a',target:{w:2.6,h:2.85,d:8.6},rotationY:Math.PI},
- coach:{url:'https://cdn.mint.gg/owned-artifacts/cb30c12a64bee62d2b3ae7763b1aff64142e26140fd932b47b27c2c5741ef3ea',target:{w:2.6,h:3.15,d:12.0},rotationY:Math.PI},
-  playerCoach:{url:'https://cdn.mint.gg/owned-artifacts/cb30c12a64bee62d2b3ae7763b1aff64142e26140fd932b47b27c2c5741ef3ea',target:{w:2.6,h:3.15,d:12.0},rotationY:Math.PI},
- sleeper:{url:'https://cdn.mint.gg/owned-artifacts/45f686e5d93462426ffb8c39623a8b4064128e51271a49f2776653786f5438ef',target:{w:2.6,h:3.2,d:12.0},rotationY:Math.PI},
- minibus:{url:'https://cdn.mint.gg/owned-artifacts/d5ed252d5266c47c8040d65b7b82014cf98abe9dc535b2e647331df6b4ce11fa',target:{w:2.05,h:2.35,d:6.2},rotationY:Math.PI},
- doubleDeck:{url:'https://cdn.mint.gg/owned-artifacts/810671ed1004d31df1ac5f1945894beaa661b477451f52ce9b371a54da4c140e',target:{w:2.6,h:4.05,d:9.2},rotationY:Math.PI},
- cargoTruck:{url:'https://cdn.mint.gg/owned-artifacts/c3faa47cfd3db97f001607dc055733b1c53a09779c3a99436a37b29aa5580eac',target:{w:2.5,h:2.8,d:8.0},rotationY:Math.PI},
- semiTruck:{url:'https://cdn.mint.gg/owned-artifacts/57ce40623285a66d8bb0545193bda94ae0bf2f4cb671298d473f5df71a130aa0',target:{w:2.6,h:3.5,d:10.5},rotationY:Math.PI},
- containerTruck:{url:'https://cdn.mint.gg/owned-artifacts/657944e3da6e791031da1c62c2ef25e7a214a29faf42993779620d193dabf622',target:{w:2.6,h:3.5,d:15.5},rotationY:Math.PI},
- pickup:{url:'https://cdn.mint.gg/owned-artifacts/c170704263b5aee466d06ae24d89c3b368baa5d3402447932a01692a1e16c790',target:{w:2.0,h:1.85,d:5.3},rotationY:Math.PI},
- car:{url:'https://cdn.mint.gg/owned-artifacts/a60a5a2cef62fb81063937cdadca51d8dce06bd6f2336c466f22bbfd9282a922',target:{w:1.8,h:1.45,d:4.5},rotationY:Math.PI}
-};
-const trafficModelLoader=new GLTFLoader();
+// External placeholder GLB models and their recolour themes have been retired.
+const trafficModelAssets={};
+const trafficModelLoader=null;
 const trafficModelPromises=new Map();
-function loadTrafficModel(key){
- const config=trafficModelAssets[key];
- if(!config)return Promise.resolve(null);
- if(trafficModelPromises.has(key))return trafficModelPromises.get(key);
- const task=new Promise(resolve=>{
-  trafficModelLoader.load(config.url,gltf=>{
-   const model=gltf.scene;
-   model.rotation.y=config.rotationY;
-   model.position.set(0,0,0);
-   let bounds=new THREE.Box3().setFromObject(model);
-   const size=bounds.getSize(new THREE.Vector3());
-   const fitScale=Math.min(config.target.w/Math.max(.001,size.x),config.target.h/Math.max(.001,size.y),config.target.d/Math.max(.001,size.z));
-    model.scale.setScalar(fitScale); // preserve each source model's true proportions; target values are maximum envelopes.
-   bounds=new THREE.Box3().setFromObject(model);
-   const center=bounds.getCenter(new THREE.Vector3());
-   model.position.set(-center.x,-bounds.min.y,-center.z);
-   model.traverse(node=>{
-    if(node.isMesh){node.castShadow=false;node.receiveShadow=false;node.frustumCulled=true;}
-   });
-   resolve(model);
-  },undefined,()=>resolve(null));
- });
- trafficModelPromises.set(key,task);
- return task;
-}
-const vehicleSkinTextureCache=new Map();
-const vehicleSkinPalettes={
- truck:[
-  {name:'BD CARGO GREEN',base:0xd7dfd4,band:0x176b4a,accent:0xe0b84c},
-  {name:'BD CARGO BLUE',base:0xe1e5e8,band:0x174d7a,accent:0xe4b447},
-  {name:'BD GOODS RED',base:0xe8ded2,band:0x9b3034,accent:0xe5b84a}
- ],
- pickup:[
-  {name:'RURAL SERVICE',base:0xe5e0ce,band:0x247b58,accent:0xd8b34b},
-  {name:'CITY DELIVERY',base:0xe3e6e8,band:0x23618e,accent:0xd9a83b}
- ],
- car:[
-  {name:'DHAKA TRAFFIC',base:0xc9d0d4,band:0x4b5963,accent:0xe1e1dc},
-  {name:'CITY SEDAN',base:0x183a55,band:0x294c66,accent:0xb9c5cc},
-  {name:'LOCAL TAXI',base:0xe0c84b,band:0x202326,accent:0xf3eee0}
- ]
-};
-function recolorVehicleTexture(sourceTexture,skin){
- const image=sourceTexture&&sourceTexture.image;
- if(!image||!image.width||!image.height)return null;
- const cacheKey=[skin.name,sourceTexture.uuid,image.width+'x'+image.height].join(':');
- if(vehicleSkinTextureCache.has(cacheKey))return vehicleSkinTextureCache.get(cacheKey);
- try{
-  const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
-  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
-  const pixels=ctx.getImageData(0,0,canvas.width,canvas.height),data=pixels.data;
-  const base=new THREE.Color(skin.base),band=new THREE.Color(skin.band),accent=new THREE.Color(skin.accent);
-  for(let i=0;i<data.length;i+=4){
-   const r=data[i]/255,g=data[i+1]/255,b=data[i+2]/255;
-   const max=Math.max(r,g,b),min=Math.min(r,g,b),sat=max-min,lum=(r+g+b)/3;
-   const coolGlass=b>r*1.24&&g>r*1.12&&lum<.46;
-   if(lum>.62&&sat<.23){
-    const shade=Math.min(1.08,Math.max(.68,lum/.88));
-    data[i]=Math.round(base.r*255*shade);data[i+1]=Math.round(base.g*255*shade);data[i+2]=Math.round(base.b*255*shade);
-   }else if(!coolGlass&&sat>.22&&lum>.34&&lum<.88){
-    const shade=Math.min(1.10,Math.max(.66,lum/.58));
-    const target=(r>g*1.18&&g>b*1.08)?accent:band;
-    data[i]=Math.round(target.r*255*shade);data[i+1]=Math.round(target.g*255*shade);data[i+2]=Math.round(target.b*255*shade);
-   }
-  }
-  ctx.putImageData(pixels,0,0);
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-  texture.flipY=sourceTexture.flipY;texture.wrapS=sourceTexture.wrapS;texture.wrapT=sourceTexture.wrapT;
-  texture.needsUpdate=true;vehicleSkinTextureCache.set(cacheKey,texture);return texture;
- }catch(error){return null;}
-}
-function applyBangladeshVehicleSkin(model,vehicle){
-  const kind=vehicle.spec.kind;
-  const list=kind==='truck'?vehicleSkinPalettes.truck:kind==='pickup'?vehicleSkinPalettes.pickup:kind==='car'?vehicleSkinPalettes.car:null;
-  const skin=vehicle.customSkin||(kind==='mini'||kind==='local'||kind==='city'||kind==='sleeper'||kind==='double'
-   ?(operatorLiveries.find(x=>x.name===vehicle.livery)||operatorLiveries[0])
-   :list?list[Math.abs(vehicle.skinIndex||0)%list.length]:null);
-  if(!skin)return;
-  const glassPattern=/(glass|window|windscreen|windshield|glazing)/i;
-  model.traverse(node=>{
-   if(!node.isMesh)return;
-   const recolor=source=>{
-    if(!source)return source;
-    const label=(node.name+' '+source.name).toLowerCase();
-    const isGlass=glassPattern.test(label)||source.transparent===true;
-    const next=source.clone();
-    if(source.map){
-     const map=recolorVehicleTexture(source.map,skin);
-     if(map){next.map=map;next.color.set(0xffffff);}
-    }else if(vehicle.customSkin&&!isGlass&&source.color){
-     const color=source.color,brightness=(color.r+color.g+color.b)/3;
-     const redPaint=color.r>color.g*1.18&&color.r>color.b*1.18&&brightness>.20;
-     const lightPaint=brightness>.62&&Math.max(color.r,color.g,color.b)-Math.min(color.r,color.g,color.b)<.24;
-     if(redPaint||lightPaint)next.color.set(skin.base);
-    }
-    next.needsUpdate=true;
-    return next;
-   };
-   node.material=Array.isArray(node.material)?node.material.map(recolor):recolor(node.material);
-  });
-}
-function upgradeTrafficVehicleModel(vehicle){
- const key=vehicle.spec.model;
- if(!key)return;
- loadTrafficModel(key).then(template=>{
-  if(!template||!vehicle.root.parent)return;
-  const model=template.clone(true);
-  vehicle.root.clear();
-  vehicle.root.add(model);
-  applyBangladeshVehicleSkin(model,vehicle);
-  vehicle.wheelMeshes.length=0;
-  model.traverse(node=>{
-   if(node.name&&/wheel|tyre/i.test(node.name))vehicle.wheelMeshes.push({tyre:node,pivot:node});
-  });
-  vehicle.modelLoaded=true;
- });
-}
+function loadTrafficModel(){return Promise.resolve(null);}
 const trafficMats=[0xe4e0d2,0x1877a8,0xd9b33f,0x27764c,0x9b3c36,0xe8e8e8,0x4d5662,0x236b83];
 const trafficKinds=[
  {kind:'mini',w:2.05,h:2.35,d:6.2,color:0xd9b33f,weight:9,model:'minibus'},
@@ -500,62 +373,105 @@ const operatorLiveries=[
 ];
 // Upgrade the player's own bus body to a sourced 3D coach model.
 // The procedural shell remains as a fallback; cockpit, steering, gauges and seats stay separate.
-function tunePlayerCoachGlassAndFinish(model){
- const glassPattern=/(glass|window|windscreen|windshield|glazing)/i;
- const maxAnisotropy=renderer.capabilities.getMaxAnisotropy();
- model.traverse(node=>{
-  if(!node.isMesh)return;
-  const sourceMats=Array.isArray(node.material)?node.material:[node.material];
-  const tuned=sourceMats.map(source=>{
-   if(!source)return source;
-   const label=(node.name+' '+source.name).toLowerCase();
-   const color=source.color;
-   const blueTint=!!color&&color.b>color.r*1.22&&color.g>color.r*1.08&&color.b>.12;
-   const isGlass=glassPattern.test(label)||source.transparent===true||(blueTint&&(source.roughness??.8)<.48);
-   const material=source.clone();
-   if(material.map){
-    material.map.anisotropy=maxAnisotropy;
-    material.map.minFilter=THREE.LinearMipmapLinearFilter;
-    material.map.magFilter=THREE.LinearFilter;
-    material.map.generateMipmaps=true;
-    material.map.needsUpdate=true;
-   }
-   if(isGlass){
-    material.color.set(0xd6e7ef);
-    material.transparent=true;
-    material.opacity=Math.min(source.opacity??1,.38);
-    material.roughness=.14;
-    material.metalness=.08;
-    material.depthWrite=false;
-    material.side=THREE.DoubleSide;
-   }else if(/paint|body|shell|exterior|coach/i.test(label)){
-    material.roughness=.34;
-    material.metalness=.16;
-    if('clearcoat' in material){material.clearcoat=.28;material.clearcoatRoughness=.24;}
-   }
-   material.needsUpdate=true;
-   return material;
-  });
-  node.material=Array.isArray(node.material)?tuned:tuned[0];
- });
+function createBDBusIntercityCoach(){
+ const root=new THREE.Group();
+ const paint=new THREE.MeshPhysicalMaterial({color:0xe8eceb,metalness:.20,roughness:.30,clearcoat:.62,clearcoatRoughness:.24});
+ const navy=new THREE.MeshPhysicalMaterial({color:0x123b5b,metalness:.22,roughness:.31,clearcoat:.48});
+ const gold=new THREE.MeshStandardMaterial({color:0xc49a45,metalness:.68,roughness:.28});
+ const rubber=new THREE.MeshStandardMaterial({color:0x15191c,roughness:.94});
+ const chrome=new THREE.MeshStandardMaterial({color:0xb6c2c8,metalness:.82,roughness:.23});
+ const dark=new THREE.MeshStandardMaterial({color:0x202a31,roughness:.72});
+ const glass=new THREE.MeshPhysicalMaterial({color:0x8eafbd,metalness:.12,roughness:.10,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide,clearcoat:.8,clearcoatRoughness:.08});
+ const lamp=new THREE.MeshPhysicalMaterial({color:0xeaf3f5,emissive:0x718b94,emissiveIntensity:.18,roughness:.16,metalness:.15});
+ const redLamp=new THREE.MeshStandardMaterial({color:0xb9282b,emissive:0x2c0808});
+ const L=12.0,W=2.62,H=3.42;
+ const addBox=(name,w,h,d,x,y,z,material,parent=root)=>{
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.name=name;m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+ };
+ // One-piece rounded coach shell, with a gently curved roof and rounded corners.
+ const shape=new THREE.Shape();
+ shape.moveTo(-1.24,.42);shape.lineTo(1.24,.42);shape.lineTo(1.29,.49);shape.lineTo(1.29,3.18);
+ shape.quadraticCurveTo(1.29,3.38,1.08,3.40);shape.lineTo(-1.08,3.40);
+ shape.quadraticCurveTo(-1.29,3.38,-1.29,3.18);shape.lineTo(-1.29,.49);shape.quadraticCurveTo(-1.29,.42,-1.24,.42);
+ const bodyGeo=new THREE.ExtrudeGeometry(shape,{depth:L-.42,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.035,bevelThickness:.035,curveSegments:8});
+ bodyGeo.translate(0,0,-(L-.42)/2);
+ const body=new THREE.Mesh(bodyGeo,paint);body.name='BD_BUS_rounded_monocoque';body.castShadow=true;body.receiveShadow=true;root.add(body);
+ // Lower skirt and a continuous dark-blue operator band with fine gold pinstripe.
+ addBox('lower_chassis',2.58,.34,11.25,0,.47,0,dark);
+ for(const side of [-1,1]){
+  addBox('deep_navy_side_livery',.035,.34,10.45,side*1.305,1.77,0,navy);
+  addBox('gold_side_pinstripe',.045,.045,10.45,side*1.31,1.57,0,gold);
+  addBox('lower_chrome_sill',.045,.055,10.7,side*1.31,.82,0,chrome);
+  // Separate dark gasket + blue-tinted laminated glass panes.
+  for(let i=0;i<12;i++){
+   const z=-4.55+i*.79;
+   addBox('window_rubber_gasket',.052,.88,.68,side*1.307,2.63,z,dark);
+   addBox('tinted_passenger_glass',.058,.79,.59,side*1.312,2.63,z,glass);
+   addBox('window_pillar',.065,.91,.055,side*1.32,2.63,z+.37,chrome);
+  }
+  // Lower luggage-bay doors, hinges and handles.
+  for(let i=0;i<4;i++){
+   const z=-3.95+i*2.05;
+   addBox('luggage_door_seam',.018,.36,1.80,side*1.315,1.12,z,chrome);
+   addBox('luggage_handle',.035,.045,.18,side*1.33,1.18,z+.70,dark);
+  }
+  // Mirrors on long support arms.
+  const arm=addBox('mirror_support',.07,.07,.56,side*1.43,2.83,-5.18,dark);arm.rotation.y=side*.12;
+  addBox('mirror_housing',.17,.34,.25,side*1.49,2.87,-5.38,dark);
+  addBox('mirror_glass',.025,.25,.17,side*1.58,2.87,-5.38,glass);
+ }
+ // Panoramic sloped windshield and rear window, with proper transparent material.
+ const windGeo=new THREE.BufferGeometry();
+ windGeo.setAttribute('position',new THREE.Float32BufferAttribute([-1.13,2.27,-5.84, 1.13,2.27,-5.84, 1.13,3.24,-5.49, -1.13,3.24,-5.49],3));
+ windGeo.setIndex([0,1,2,0,2,3]);windGeo.computeVertexNormals();
+ const wind=new THREE.Mesh(windGeo,glass);wind.name='laminated_front_windshield';wind.material.side=THREE.DoubleSide;root.add(wind);
+ const rearGeo=new THREE.BufferGeometry();
+ rearGeo.setAttribute('position',new THREE.Float32BufferAttribute([-1.10,2.32,5.79,1.10,2.32,5.79,1.10,3.20,5.79,-1.10,3.20,5.79],3));
+ rearGeo.setIndex([0,1,2,0,2,3]);rearGeo.computeVertexNormals();
+ const rear=new THREE.Mesh(rearGeo,glass);rear.name='rear_laminated_glass';root.add(rear);
+ // Front fascia, destination display, grille, lamps and bumper.
+ addBox('front_destination_sign',1.72,.25,.09,0,3.10,-5.92,dark);
+ addBox('front_navy_fascia',2.48,.58,.14,0,1.46,-5.91,navy);
+ addBox('front_grille',.76,.28,.055,0,1.28,-6.00,dark);
+ for(let i=0;i<7;i++)addBox('grille_chrome_slats',.70,.018,.065,0,1.17+i*.035,-6.025,chrome);
+ for(const side of [-1,1]){
+  addBox('headlamp_cluster',.39,.24,.10,side*1.02,1.60,-5.98,lamp);
+  addBox('indicator_lamp',.20,.09,.10,side*1.02,1.42,-5.99,gold);
+  addBox('rear_tail_lamp',.18,.50,.10,side*1.08,1.45,5.90,redLamp);
+ }
+ addBox('front_bumper',2.56,.17,.22,0,.66,-5.99,chrome);
+ addBox('rear_bumper',2.56,.17,.22,0,.66,5.98,chrome);
+ // Roof-mounted AC pods and cooling vents.
+ for(let i=0;i<3;i++){
+  const z=-3.5+i*3.5;
+  addBox('roof_air_conditioner',1.05,.20,1.18,0,3.52,z,chrome);
+  addBox('roof_ac_vent',.78,.035,.76,0,3.64,z,dark);
+ }
+ // Front and rear wheel sets are individual pivots for steering/rotation.
+ for(const z of [-3.75,3.72])for(const side of [-1,1]){
+  const pivot=new THREE.Group();pivot.name='wheel_pivot_'+(z<0?'front':'rear')+'_'+side;pivot.position.set(side*1.34,.57,z);busBody.add(pivot);
+  const tyre=new THREE.Mesh(new THREE.CylinderGeometry(.49,.49,.29,32),rubber);tyre.name='wheel_tyre';tyre.rotation.z=Math.PI/2;tyre.castShadow=true;pivot.add(tyre);
+  const rim=new THREE.Mesh(new THREE.CylinderGeometry(.29,.29,.30,24),chrome);rim.name='wheel_rim';rim.rotation.z=Math.PI/2;rim.castShadow=true;pivot.add(rim);
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,.315,20),dark);hub.name='wheel_hub';hub.rotation.z=Math.PI/2;pivot.add(hub);
+  for(let k=0;k<8;k++){
+   const bolt=new THREE.Mesh(new THREE.SphereGeometry(.025,8,8),gold);bolt.position.set(side*.16,Math.cos(k*Math.PI/4)*.19,Math.sin(k*Math.PI/4)*.19);pivot.add(bolt);
+  }
+  wheelMeshes.push({pivot,mesh:tyre,front:z<0});
+ }
+ // Side door and lower step on the right-hand side for Bangladesh traffic.
+ addBox('passenger_entry_door_frame',.045,1.95,.90,1.315,2.05,-4.55,dark);
+ addBox('passenger_entry_glass',.052,1.52,.72,1.32,2.20,-4.55,glass);
+ addBox('entry_step',.66,.10,.82,1.10,.60,-4.55,chrome);
+ return root;
 }
 function upgradePlayerBusModel(){
- loadTrafficModel('playerCoach').then(template=>{
-  if(!template)return;
-  const model=template.clone(true);
-  model.traverse(node=>{
-   if(!node.isMesh)return;
-   node.castShadow=false;node.receiveShadow=false;
-  });
-  // Keep the imported coach's own wheels and proportions. Hide the old blockout wheels
-  // so a second set cannot stick out beyond the sourced model body.
-  wheelMeshes.forEach(item=>{item.pivot.visible=false;});
-  applyBangladeshVehicleSkin(model,{spec:{kind:'local'},livery:'HANIF',skinIndex:0,customSkin:{name:'HANIF_REALISTIC',base:0xe8eceb,band:0x173d63,accent:0xd9ad48}});
-  tunePlayerCoachGlassAndFinish(model);
-  playerShell.clear();
-  playerShell.add(model);
-  playerShell.userData.modelLoaded=true;
- });
+ // Retire the old third-party bus mesh and all old theme recolouring.
+ wheelMeshes.forEach(item=>{item.pivot.visible=false;});
+ wheelMeshes.length=0;
+ playerShell.clear();
+ const model=createBDBusIntercityCoach();
+ playerShell.add(model);
+ playerShell.userData.modelLoaded=true;
 }
 upgradePlayerBusModel();
 function makeSideLabel(textValue,color){
