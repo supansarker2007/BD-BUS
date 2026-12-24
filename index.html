@@ -765,15 +765,53 @@ function makeTrafficVehicle(spec,index){
   for(const side of [-1,1]){for(let j=0;j<(hiace?3:2);j++){const z=-cabD*.30+j*cabD*.30;pane(.045,h*.27,cabD*.25,side*w*.49,h*.82,z);}add(.055,.05,cabD*.72,chrome,side*w*.50,h*.58,cabZ);}
   add(w*.78,.12,.08,chrome,0,h*.29,-d*.48);
  }else if(isCar){
-  const cabinD=d*.53,cabinZ=-d*.02,model=spec.model||'sedan';
-  add(w,h*.34,d*.94,body,0,h*.42,0);add(w*.78,h*.38,cabinD,body,0,h*.78,cabinZ);
-  pane(w*.68,h*.27,.045,0,h*.82,cabinZ-cabinD*.5-.025);pane(w*.66,h*.25,.045,0,h*.82,cabinZ+cabinD*.5+.025);
-  for(const side of [-1,1]){pane(.04,h*.23,cabinD*.42,side*w*.395,h*.82,cabinZ);add(.055,.045,cabinD*.46,chrome,side*w*.41,h*.69,cabinZ);add(.045,h*.31,.045,body,side*w*.40,h*.76,cabinZ-cabinD*.05);add(.07,.09,.34,dark,side*w*.52,h*.70,-d*.23);}
-  const grilleW=model==='bmw3Series'?w*.35:model==='audiA4'?w*.42:w*.32;
-  add(grilleW,.23,.06,dark,0,h*.42,-d*.505);
-  for(let j=0;j<(model==='bmw3Series'?2:model==='audiA4'?4:3);j++)add(grilleW*.78,.025,.07,chrome,0,h*.42-.08+j*.07,-d*.54);
-  for(const side of [-1,1]){add(w*.16,.10,.055,mat(0xf5f1dd,.18),side*w*.34,h*.51,-d*.51);add(w*.10,.08,.05,mat(0xc62d32,.24),side*w*.38,h*.34,d*.49);}
-  add(w*.78,.09,d*.17,chrome,0,h*.30,-d*.40);add(w*.78,.09,d*.16,chrome,0,h*.30,d*.40);
+  const model=spec.model||'sedan';
+  const german=model==='bmw3Series'||model==='audiA4'||model==='mercedesCClass';
+  const axio=model==='toyotaAxio',premio=model==='toyotaPremio',allion=model==='toyotaAllion';
+  const cabinD=d*(axio?.49:premio||allion?.55:german?.51:.53);
+  const cabinZ=d*(axio?.015:premio||allion?-.015:german?.005:-.02);
+  const hoodD=d*(german?.29:axio?.27:.25),trunkD=d*.20;
+  // Separate bonnet, passenger cabin and boot establish a three-box sedan silhouette.
+  add(w*.98,h*.28,hoodD,body,0,h*.38,-d*.36);
+  add(w,h*.34,d*.94,body,0,h*.42,0);
+  add(w*.91,h*.25,trunkD,body,0,h*.38,d*.37);
+  add(w*(german?.80:.78),h*(axio?.36:.38),cabinD,body,0,h*.77,cabinZ);
+  pane(w*.70,h*.25,.045,0,h*.82,cabinZ-cabinD*.5-.025);
+  pane(w*.66,h*.24,.045,0,h*.82,cabinZ+cabinD*.5+.025);
+  for(const side of [-1,1]){
+   pane(.04,h*.22,cabinD*.40,side*w*.395,h*.82,cabinZ);
+   add(.055,.045,cabinD*.44,chrome,side*w*.41,h*.69,cabinZ);
+   add(.045,h*.29,.045,body,side*w*.40,h*.76,cabinZ-cabinD*.04);
+   add(.07,.09,.34,dark,side*w*.52,h*.70,-d*.23);
+   // Distinct shoulder crease and lower sill on each model's side.
+   add(.025,.035,d*.78,chrome,side*w*.495,h*.48,0);
+   add(.035,.07,d*.72,dark,side*w*.49,h*.23,0);
+  }
+  const grilleW=model==='bmw3Series'?w*.32:model==='audiA4'?w*.43:model==='mercedesCClass'?w*.30:premio||allion?w*.42:w*.34;
+  const grilleH=model==='bmw3Series'?.30:model==='audiA4'?.34:.23;
+  add(grilleW,grilleH,.075,dark,0,h*.43,-d*.515);
+  if(model==='bmw3Series'){
+   // Twin kidney grille and paired circular headlamp signature.
+   for(const side of [-1,1]){add(w*.13,.27,.09,dark,side*w*.075,h*.43,-d*.55);add(w*.105,.20,.035,chrome,side*w*.075,h*.43,-d*.60);}
+  }else if(model==='audiA4'){
+   // Wide single-frame grille with four horizontal bars.
+   for(let j=0;j<4;j++)add(grilleW*.84,.025,.045,chrome,0,h*.34+j*.065,-d*.56);
+  }else if(model==='mercedesCClass'){
+   add(w*.16,.08,.04,chrome,0,h*.55,-d*.56);
+   for(let j=0;j<3;j++)add(grilleW*.76,.022,.04,chrome,0,h*.37+j*.055,-d*.56);
+  }else{
+   const bars=premio||allion?4:3;
+   for(let j=0;j<bars;j++)add(grilleW*.82,.022,.04,chrome,0,h*.36+j*.055,-d*.56);
+  }
+  for(const side of [-1,1]){
+   const lampW=german?w*.19:premio||allion?w*.18:w*.16;
+   add(lampW,.105,.065,mat(0xf5f1dd,.18),side*w*.35,h*.51,-d*.52);
+   add(lampW*.82,.035,.025,chrome,side*w*.35,h*.51,-d*.56);
+   add(w*.10,.08,.05,mat(0xc62d32,.24),side*w*.38,h*.34,d*.49);
+   add(w*.14,.055,.035,chrome,side*w*.34,h*.31,-d*.51);
+  }
+  add(w*.78,.09,d*.17,chrome,0,h*.30,-d*.40);
+  add(w*.78,.09,d*.16,chrome,0,h*.30,d*.40);
  }else{
   add(w,h*.62,d*.92,body,0,h*.50,0);add(w*.78,h*.35,d*.44,body,0,h*.86,-d*.04);pane(w*.70,h*.25,.045,0,h*.86,-d*.27);pane(w*.68,h*.22,.045,0,h*.84,d*.20);
   for(const side of [-1,1])pane(.04,h*.22,d*.22,side*w*.40,h*.84,0);
