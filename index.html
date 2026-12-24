@@ -36,10 +36,11 @@ const bus=new THREE.Group();bus.position.x=-3.25;scene.add(bus);
 const busBody=new THREE.Group();bus.add(busBody);
 // Bangladesh intercity coach blockout: front faces -Z, matching the road travel direction.
 const trim=mat(0x202b33),silver=mat(0xb9c3c8),headlamp=mat(0xf5e9c4,.25),tailLamp=mat(0xc72d28,.3),seatMat=mat(0x273b48);
-box(2.82,2.35,7.15,white,0,1.95,0,busBody);
-box(2.84,.62,7.18,blue,0,.83,0,busBody);
-box(2.76,.12,7.12,trim,0,1.18,0,busBody);
-box(2.5,.18,6.7,silver,0,3.16,0,busBody);
+box(2.82,.30,7.12,white,0,3.12,0,busBody); // roof cap
+box(2.82,.52,7.12,blue,0,.82,0,busBody); // lower skirt
+box(2.76,.16,7.08,white,0,1.42,0,busBody); // luggage-bay belt
+box(2.76,.16,7.08,silver,0,1.72,0,busBody); // waist trim
+box(2.5,.18,6.7,silver,0,3.30,0,busBody);
 // Front windscreen, destination display and lower fascia (-Z is the front).
 box(2.48,.92,.075,glass,0,2.55,-3.57,busBody);
 box(2.52,.34,.10,trim,0,3.16,-3.59,busBody);
@@ -58,12 +59,15 @@ box(2.65,.24,.14,trim,0,.92,3.64,busBody);
 box(1.5,.12,.1,silver,0,1.16,3.67,busBody);
 // Repeated passenger windows and lower luggage-bay panels on both sides.
 for(const side of [-1,1]){
- box(.07,.88,5.85,trim,side*1.425,2.52,0,busBody);
+ box(.07,1.18,5.95,blue,side*1.425,1.23,0,busBody);
+ box(.07,.16,5.95,silver,side*1.43,1.92,0,busBody);
  for(let i=0;i<7;i++){
   const z=-2.72+i*.78;
-  box(.075,.72,.65,glass,side*1.47,2.55,z,busBody);
-  box(.08,.055,.68,silver,side*1.48,2.17,z,busBody);
-  box(.08,.42,.67,blue,side*1.47,1.52,z,busBody);
+  box(.075,.82,.65,glass,side*1.47,2.52,z,busBody);
+  box(.08,.055,.68,silver,side*1.48,2.08,z,busBody);
+  box(.085,.10,.68,trim,side*1.48,2.96,z,busBody);
+  box(.08,.12,.67,blue,side*1.47,1.98,z,busBody);
+  if(i>0&&i<6)box(.09,.88,.065,trim,side*1.48,2.52,z-.36,busBody);
  }
  // Passenger entry door toward the front half and side mirrors.
  box(.085,1.45,.72,trim,side*1.49,1.95,-2.35,busBody);
@@ -82,6 +86,24 @@ for(const z of [-2.3,2.3])for(const x of [-1.48,1.48]){
  const tyre=new THREE.Mesh(new THREE.CylinderGeometry(.49,.49,.24,20),wheel);tyre.rotation.z=Math.PI/2;pivot.add(tyre);
  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.255,16),silver);hub.rotation.z=Math.PI/2;pivot.add(hub);
  wheelMeshes.push({pivot,mesh:tyre,front:z<0});
+}
+// Right-hand-drive cockpit and passenger cabin. Components are separate for later animation.
+const floorMat=mat(0x26343b),dashMat=mat(0x17252d),seatFabric=mat(0x354e5d),seatTrim=mat(0x9bb0b8);
+box(2.58,.16,6.45,floorMat,0,1.12,0,busBody);
+box(2.48,.32,.72,dashMat,0,1.76,-2.88,busBody);
+box(1.05,.16,.55,trim,.72,1.95,-2.82,busBody);
+box(.42,.16,.24,mat(0x101820),.72,2.08,-2.82,busBody);
+const steeringWheel=new THREE.Mesh(new THREE.TorusGeometry(.29,.035,10,28),trim);
+steeringWheel.position.set(.78,2.12,-2.48);steeringWheel.rotation.x=Math.PI/2;busBody.add(steeringWheel);
+const steeringHub=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.09,12),silver);
+steeringHub.rotation.x=Math.PI/2;steeringHub.position.set(.78,2.12,-2.48);busBody.add(steeringHub);
+for(let i=0;i<12;i++){
+ const rowZ=-1.75+i*.43;
+ for(const x of [-.72,.05]){
+  box(.62,.16,.62,seatFabric,x,1.42,rowZ,busBody);
+  box(.62,.72,.16,seatFabric,x,1.83,rowZ+.22,busBody);
+  box(.54,.06,.08,seatTrim,x,2.13,rowZ+.13,busBody);
+ }
 }
 // Roof HVAC pods and antenna.
 for(const z of [-1.35,1.15]){
