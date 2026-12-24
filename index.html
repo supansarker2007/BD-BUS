@@ -335,7 +335,7 @@ const trafficVehicles=[];
 
 // Optional authored vehicle models. If an asset is absent, the procedural fallback stays active.
 const trafficModelAssets={
- hinoRm2:{url:'/assets/models/Hino-RM2-AC-runtime.glb',scale:.86,rotationY:0},
+ hinoRm2:{url:'/assets/models/Hino-RM2-AC-runtime.glb',scale:.86,rotationY:Math.PI},
  tata1615:{url:'/assets/models/Tata-1615-runtime.glb',scale:.82,rotationY:Math.PI}
 };
 const trafficModelLoader=new GLTFLoader();
@@ -362,8 +362,9 @@ function loadTrafficModel(key){
 function upgradeTrafficVehicleModel(vehicle){
  const key=vehicle.spec.model;
  if(!key)return;
- loadTrafficModel(key).then(model=>{
-  if(!model||!vehicle.root.parent)return;
+ loadTrafficModel(key).then(template=>{
+  if(!template||!vehicle.root.parent)return;
+  const model=template.clone(true);
   vehicle.root.clear();
   vehicle.root.add(model);
   vehicle.wheelMeshes.length=0;
