@@ -757,6 +757,30 @@ function makeTrafficVehicle(spec,index){
      const fog=new THREE.Mesh(new THREE.SphereGeometry(.065,12,8),fogMat);fog.scale.set(1.2,.8,.4);fog.position.set(side*w*.34,h*.30,-d*.56);root.add(fog);
     }
     add(w*.92,.075,.16,chrome,0,h*.285,-d*.515);
+    // RM2 side luggage doors, bay handles, rub rail and coach mirrors.
+    for(const side of [-1,1]){
+     for(let bay=0;bay<3;bay++){
+      const bz=-d*.18+bay*d*.235;
+      add(.028,h*.115,d*.205,dark,side*w*.493,h*.285,bz);
+      add(.035,.018,d*.194,chrome,side*w*.512,h*.345,bz);
+      add(.04,.035,.035,chrome,side*w*.518,h*.305,bz-d*.075);
+     }
+     add(.045,.055,d*.82,chrome,side*w*.507,h*.405,0);
+     const mirrorStem=add(.045,.30,.045,dark,side*w*.49,h*.76,-d*.43);mirrorStem.rotation.z=side*.16;
+     add(.10,.20,.10,dark,side*w*.54,h*.88,-d*.435);
+     add(.11,.16,.035,chrome,side*w*.55,h*.88,-d*.47);
+    }
+    // Rear window, engine service grille, vertical tail lamps and bumper.
+    pane(w*.64,h*.19,.05,0,h*.78,d*.475);
+    add(w*.58,h*.17,.065,dark,0,h*.49,d*.49);
+    for(let vent=0;vent<5;vent++)add(w*.52,.018,.075,chrome,0,h*(.435+vent*.026),d*.535);
+    for(const side of [-1,1]){
+     add(.16,.42,.09,dark,side*w*.39,h*.55,d*.49);
+     add(.12,.32,.055,mat(0xc83229,.25),side*w*.39,h*.58,d*.55);
+     add(.10,.12,.05,mat(0xe8d7a3,.22),side*w*.39,h*.37,d*.55);
+     add(.20,.09,.12,chrome,side*w*.39,h*.30,d*.51);
+    }
+    add(w*.90,.13,.16,chrome,0,h*.29,d*.52);
    }else{const frontGlass=pane(frontScreenW,screenH,.055,0,h*(nonAc?.75:model==='volvoCoach'?.80:.78),-d*.48);frontGlass.rotation.x=model==='ashokLeylandLocal'?.12:.20;}
    if(model==='volvoCoach'||model==='scaniaCoach'){add(w*.90,.16,.18,body,0,h*.91,-d*.43);add(w*.82,.12,.10,dark,0,h*.31,-d*.515);}
    else if(model==='manCoach'){add(w*.86,.14,.16,body,0,h*.89,-d*.43);add(w*.72,.12,.10,dark,0,h*.30,-d*.515);}
