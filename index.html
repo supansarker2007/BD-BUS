@@ -339,9 +339,16 @@ const trafficVehicles=[];
 // Optional authored vehicle models. If an asset is absent, the procedural fallback stays active.
 // CC0 game-ready vehicle assets. Loaded from their pinned public GLB sources.
 const trafficModelAssets={
- cityBus:{url:'https://tevy.dev/models/city-bus/v1/lod0.glb',target:{w:2.6,h:2.85,d:8.6},rotationY:Math.PI},
+ cityBus:{url:'https://cdn.mint.gg/owned-artifacts/61cc50d5a53f04b70873b4048280e19dcd3c07806ef19a7b7fe96adb1ad4b49a',target:{w:2.6,h:2.85,d:8.6},rotationY:Math.PI},
  coach:{url:'https://cdn.mint.gg/owned-artifacts/cb30c12a64bee62d2b3ae7763b1aff64142e26140fd932b47b27c2c5741ef3ea',target:{w:2.6,h:3.15,d:12.0},rotationY:Math.PI},
- semiTruck:{url:'https://tevy.dev/models/semi-truck/v1/lod1.glb',target:{w:2.6,h:3.1,d:15.5},rotationY:Math.PI}
+ sleeper:{url:'https://cdn.mint.gg/owned-artifacts/45f686e5d93462426ffb8c39623a8b4064128e51271a49f2776653786f5438ef',target:{w:2.6,h:3.2,d:12.0},rotationY:Math.PI},
+ minibus:{url:'https://cdn.mint.gg/owned-artifacts/d5ed252d5266c47c8040d65b7b82014cf98abe9dc535b2e647331df6b4ce11fa',target:{w:2.05,h:2.35,d:6.2},rotationY:Math.PI},
+ doubleDeck:{url:'https://cdn.mint.gg/owned-artifacts/810671ed1004d31df1ac5f1945894beaa661b477451f52ce9b371a54da4c140e',target:{w:2.6,h:4.05,d:9.2},rotationY:Math.PI},
+ cargoTruck:{url:'https://cdn.mint.gg/owned-artifacts/c3faa47cfd3db97f001607dc055733b1c53a09779c3a99436a37b29aa5580eac',target:{w:2.5,h:2.8,d:8.0},rotationY:Math.PI},
+ semiTruck:{url:'https://cdn.mint.gg/owned-artifacts/57ce40623285a66d8bb0545193bda94ae0bf2f4cb671298d473f5df71a130aa0',target:{w:2.6,h:3.5,d:10.5},rotationY:Math.PI},
+ containerTruck:{url:'https://cdn.mint.gg/owned-artifacts/657944e3da6e791031da1c62c2ef25e7a214a29faf42993779620d193dabf622',target:{w:2.6,h:3.5,d:15.5},rotationY:Math.PI},
+ pickup:{url:'https://cdn.mint.gg/owned-artifacts/c170704263b5aee466d06ae24d89c3b368baa5d3402447932a01692a1e16c790',target:{w:2.0,h:1.85,d:5.3},rotationY:Math.PI},
+ car:{url:'https://cdn.mint.gg/owned-artifacts/a60a5a2cef62fb81063937cdadca51d8dce06bd6f2336c466f22bbfd9282a922',target:{w:1.8,h:1.45,d:4.5},rotationY:Math.PI}
 };
 const trafficModelLoader=new GLTFLoader();
 const trafficModelPromises=new Map();
@@ -369,43 +376,67 @@ function loadTrafficModel(key){
  trafficModelPromises.set(key,task);
  return task;
 }
-function makeLiveryDecal(textValue,baseColor,accentColor,width,height){
- const c=document.createElement('canvas');c.width=1024;c.height=256;
- const ctx=c.getContext('2d');
- ctx.fillStyle='#'+baseColor.toString(16).padStart(6,'0');ctx.fillRect(0,0,1024,256);
- ctx.fillStyle='#'+accentColor.toString(16).padStart(6,'0');ctx.fillRect(0,0,1024,24);ctx.fillRect(0,222,1024,18);
- ctx.fillStyle='#ffffff';ctx.font='900 112px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
- ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=8;ctx.fillText(textValue,512,132,960);
- const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
- const material=new THREE.MeshStandardMaterial({map:tex,roughness:.48,metalness:.08,side:THREE.DoubleSide});
- return new THREE.Mesh(new THREE.PlaneGeometry(width,height),material);
+const vehicleSkinTextureCache=new Map();
+const vehicleSkinPalettes={
+ truck:[
+  {name:'BD CARGO GREEN',base:0xd7dfd4,band:0x176b4a,accent:0xe0b84c},
+  {name:'BD CARGO BLUE',base:0xe1e5e8,band:0x174d7a,accent:0xe4b447},
+  {name:'BD GOODS RED',base:0xe8ded2,band:0x9b3034,accent:0xe5b84a}
+ ],
+ pickup:[
+  {name:'RURAL SERVICE',base:0xe5e0ce,band:0x247b58,accent:0xd8b34b},
+  {name:'CITY DELIVERY',base:0xe3e6e8,band:0x23618e,accent:0xd9a83b}
+ ],
+ car:[
+  {name:'DHAKA TRAFFIC',base:0xc9d0d4,band:0x4b5963,accent:0xe1e1dc},
+  {name:'CITY SEDAN',base:0x183a55,band:0x294c66,accent:0xb9c5cc},
+  {name:'LOCAL TAXI',base:0xe0c84b,band:0x202326,accent:0xf3eee0}
+ ]
+};
+function recolorVehicleTexture(sourceTexture,skin){
+ const image=sourceTexture&&sourceTexture.image;
+ if(!image||!image.width||!image.height)return null;
+ const cacheKey=[skin.name,image.src||image.currentSrc||image.width+'x'+image.height].join(':');
+ if(vehicleSkinTextureCache.has(cacheKey))return vehicleSkinTextureCache.get(cacheKey);
+ try{
+  const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
+  const pixels=ctx.getImageData(0,0,canvas.width,canvas.height),data=pixels.data;
+  const base=new THREE.Color(skin.base),band=new THREE.Color(skin.band);
+  for(let i=0;i<data.length;i+=4){
+   const r=data[i]/255,g=data[i+1]/255,b=data[i+2]/255;
+   const max=Math.max(r,g,b),min=Math.min(r,g,b),sat=max-min,lum=(r+g+b)/3;
+   if(lum>.62&&sat<.23){
+    const shade=Math.min(1.08,Math.max(.68,lum/.88));
+    data[i]=Math.round(base.r*255*shade);data[i+1]=Math.round(base.g*255*shade);data[i+2]=Math.round(base.b*255*shade);
+   }else if(sat>.22&&lum>.30&&lum<.88){
+    const shade=Math.min(1.12,Math.max(.62,lum/.58));
+    data[i]=Math.round(band.r*255*shade);data[i+1]=Math.round(band.g*255*shade);data[i+2]=Math.round(band.b*255*shade);
+   }
+  }
+  ctx.putImageData(pixels,0,0);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  texture.flipY=sourceTexture.flipY;texture.wrapS=sourceTexture.wrapS;texture.wrapT=sourceTexture.wrapT;
+  texture.needsUpdate=true;vehicleSkinTextureCache.set(cacheKey,texture);return texture;
+ }catch(error){return null;}
 }
 function applyBangladeshVehicleSkin(model,vehicle){
- const spec=vehicle.spec,w=spec.w,h=spec.h,d=spec.d;
- const isTruck=spec.kind==='truck';
- const livery=operatorLiveries.find(x=>x.name===vehicle.livery)||operatorLiveries[0];
- const skin=new THREE.Group();skin.name='BD-BUS-Bangladesh-Skin';
- if(!isTruck){
-  const stripe=new THREE.Mesh(new THREE.PlaneGeometry(d*.86,.20),new THREE.MeshStandardMaterial({color:livery.band,roughness:.42,metalness:.16,side:THREE.DoubleSide}));
-  const pinstripe=new THREE.Mesh(new THREE.PlaneGeometry(d*.86,.045),new THREE.MeshStandardMaterial({color:livery.accent,roughness:.4,metalness:.18,side:THREE.DoubleSide}));
-  for(const side of [-1,1]){
-   const a=stripe.clone();a.position.set(side*(w*.505),h*.34,0);a.rotation.y=side*Math.PI/2;skin.add(a);
-   const b=pinstripe.clone();b.position.set(side*(w*.508),h*.405,0);b.rotation.y=side*Math.PI/2;skin.add(b);
-   const logo=makeLiveryDecal(livery.name,livery.band,livery.accent,d*.58,.34);
-   logo.position.set(side*(w*.51),h*.54,0);logo.rotation.y=side*Math.PI/2;skin.add(logo);
-  }
-  const front=makeLiveryDecal('BANGLADESH  •  '+livery.name,livery.base,livery.band,w*.72,.22);
-  front.position.set(0,h*.69,-d*.505);skin.add(front);
- }else{
-  const cargoColor=new THREE.MeshStandardMaterial({color:0x176b4a,roughness:.68,metalness:.06,side:THREE.DoubleSide});
-  for(const side of [-1,1]){
-   const stripe=new THREE.Mesh(new THREE.PlaneGeometry(d*.42,.16),new THREE.MeshStandardMaterial({color:0xc9a33a,roughness:.55,side:THREE.DoubleSide}));
-   stripe.position.set(side*(w*.505),h*.43,d*.16);stripe.rotation.y=side*Math.PI/2;skin.add(stripe);
-   const label=makeLiveryDecal('BD  •  GOODS CARRIER',0x176b4a,0xe5c45a,d*.36,.28);
-   label.position.set(side*(w*.508),h*.58,d*.16);label.rotation.y=side*Math.PI/2;skin.add(label);
-  }
- }
- skin.renderOrder=2;model.add(skin);
+ const kind=vehicle.spec.kind;
+ const list=kind==='truck'?vehicleSkinPalettes.truck:kind==='pickup'?vehicleSkinPalettes.pickup:kind==='car'?vehicleSkinPalettes.car:null;
+ const skin=kind==='mini'||kind==='local'||kind==='city'||kind==='sleeper'||kind==='double'
+  ?(operatorLiveries.find(x=>x.name===vehicle.livery)||operatorLiveries[0])
+  :list?list[Math.abs(vehicle.skinIndex||0)%list.length]:null;
+ if(!skin)return;
+ model.traverse(node=>{
+  if(!node.isMesh)return;
+  const recolor=material=>{
+   if(!material||!material.map)return material;
+   const map=recolorVehicleTexture(material.map,skin);
+   if(!map)return material;
+   const next=material.clone();next.map=map;next.color.set(0xffffff);next.needsUpdate=true;return next;
+  };
+  node.material=Array.isArray(node.material)?node.material.map(recolor):recolor(node.material);
+ });
 }
 function upgradeTrafficVehicleModel(vehicle){
  const key=vehicle.spec.model;
@@ -425,17 +456,18 @@ function upgradeTrafficVehicleModel(vehicle){
 }
 const trafficMats=[0xe4e0d2,0x1877a8,0xd9b33f,0x27764c,0x9b3c36,0xe8e8e8,0x4d5662,0x236b83];
 const trafficKinds=[
- {kind:'mini',w:1.9,h:2.15,d:4.7,color:0xd9b33f,weight:9},
+ {kind:'mini',w:2.05,h:2.35,d:6.2,color:0xd9b33f,weight:9,model:'minibus'},
  {kind:'local',w:2.6,h:3.15,d:12.0,color:0x1877a8,weight:8,model:'coach'},
  {kind:'city',w:2.6,h:2.85,d:8.6,color:0x27764c,weight:3,model:'cityBus'},
- {kind:'sleeper',w:2.6,h:3.15,d:12.0,color:0x176b9d,weight:2,model:'coach'},
- {kind:'double',w:2.6,h:4.05,d:9.2,color:0x27764c,weight:1},
- {kind:'car',w:1.75,h:1.25,d:3.8,color:0xe8e8e8,weight:6},
+ {kind:'sleeper',w:2.6,h:3.2,d:12.0,color:0x176b9d,weight:2,model:'sleeper'},
+ {kind:'double',w:2.6,h:4.05,d:9.2,color:0x27764c,weight:1,model:'doubleDeck'},
+ {kind:'car',w:1.8,h:1.45,d:4.5,color:0xe8e8e8,weight:6,model:'car'},
+ {kind:'pickup',w:2.0,h:1.85,d:5.3,color:0xd8d2c5,weight:4,model:'pickup'},
  {kind:'cng',w:1.35,h:1.65,d:2.5,color:0x27764c,weight:7},
- {kind:'truck',w:2.45,h:2.65,d:6.8,wheels:4,color:0x9b3c36,weight:2},
- {kind:'truck',w:2.5,h:2.8,d:8.2,wheels:6,color:0x9b3c36,weight:3},
- {kind:'truck',w:2.6,h:3.1,d:10.5,wheels:10,color:0x9b3c36,weight:2,model:'semiTruck'},
- {kind:'truck',w:2.6,h:3.1,d:15.5,wheels:20,color:0x9b3c36,weight:1,trailer:true,model:'semiTruck'}
+ {kind:'truck',w:2.45,h:2.65,d:6.8,wheels:4,color:0x9b3c36,weight:2,model:'cargoTruck'},
+ {kind:'truck',w:2.5,h:2.8,d:8.2,wheels:6,color:0x9b3c36,weight:3,model:'cargoTruck'},
+ {kind:'truck',w:2.6,h:3.5,d:10.5,wheels:10,color:0x9b3c36,weight:2,model:'semiTruck'},
+ {kind:'truck',w:2.6,h:3.5,d:15.5,wheels:20,color:0x9b3c36,weight:1,trailer:true,model:'containerTruck'}
 ];
 const operatorLiveries=[
  {name:'HANIF',base:0xd9e8ed,band:0x145d9b,accent:0xe0b43b},
@@ -538,7 +570,7 @@ function makeTrafficVehicle(spec,index){
  }
  root.rotation.y=0;
  scene.add(root);
- return {root,kind:spec.kind,speed:0,currentSpeed:0,dir:1,lane:0,baseX:0,offset:0,phase:Math.random()*Math.PI*2,spec,wheelMeshes,livery:livery?.name||spec.kind};
+ return {root,kind:spec.kind,speed:0,currentSpeed:0,dir:1,lane:0,baseX:0,offset:0,phase:Math.random()*Math.PI*2,spec,wheelMeshes,livery:livery?.name||spec.kind,skinIndex:index};
 }
 const totalWeight=trafficKinds.reduce((a,b)=>a+b.weight,0);
 function chooseTraffic(){let n=Math.random()*totalWeight;for(const k of trafficKinds){n-=k.weight;if(n<=0)return k}return trafficKinds[0]}
