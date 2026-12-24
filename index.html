@@ -591,13 +591,13 @@ function makeBangladeshBusShell(width,height,length,material,parent,centerY,mode
   // Actual openings in both RM2 side walls: passenger glazing plus the right-side entry door.
   for(const side of [-1,1]){
    const shape=new THREE.Shape();shape.moveTo(profile[0][0],profile[0][1]);for(let i=1;i<profile.length;i++)shape.lineTo(profile[i][0],profile[i][1]);shape.closePath();
-   const span=length*.76,step=span/5,winH=height*.35,winY=base+height*.69;
+   const span=length*.76,step=span/5,winH=height*.35,winY=base+height*.74;
    for(let j=0;j<6;j++){
     const z=-span*.5+j*step,hw=step*.43;
     const hole=new THREE.Path();hole.moveTo(z-hw,winY-winH*.5);hole.lineTo(z-hw,winY+winH*.5);hole.lineTo(z+hw,winY+winH*.5);hole.lineTo(z+hw,winY-winH*.5);hole.closePath();shape.holes.push(hole);
    }
    if(side===1){
-    const hole=new THREE.Path(),z=-length*.31,lo=base+.10,hi=base+height*.76,hw=length*.045;
+    const hole=new THREE.Path(),z=-length*.31,lo=base+.25,hi=top-.06,hw=length*.045;
     hole.moveTo(z-hw,lo);hole.lineTo(z-hw,hi);hole.lineTo(z+hw,hi);hole.lineTo(z+hw,lo);hole.closePath();shape.holes.push(hole);
    }
    const sg=new THREE.ShapeGeometry(shape,2),pos=sg.attributes.position;
@@ -811,11 +811,11 @@ function makeTrafficVehicle(spec,index){
   if(model==='hino1J'||model==='hino8J')add(w*.90,.11,d*.90,dark,0,h*.84,0);
   for(const side of [-1,1]){
    for(let row=0;row<rows;row++){
-    const wy=rows===2?h*.72-row*h*.34:h*(nonAc?.77:.78),ph=rows===2?h*.20:h*(nonAc?.25:.28);
+    const wy=model==='hinoRM2'?h*.70:rows===2?h*.72-row*h*.34:h*(nonAc?.77:.78),ph=model==='hinoRM2'?h*.24:rows===2?h*.20:h*(nonAc?.25:.28);
     const span=d*.76,step=span/Math.max(1,panes-1),glassLen=step*(nonAc?.78:.88);
     for(let j=0;j<panes;j++){
      const z=-span*.5+j*step;
-     pane(.045,ph,glassLen,side*w*.49,wy+frameY,z);
+     pane(.045,ph,glassLen,side*w*(model==='hinoRM2'?.505:.49),wy+frameY,z);
      add(.055,.045,glassLen+.045,chrome,side*w*.50,wy-ph*.58+frameY,z);
      if(nonAc&&j%2===1){
       // Small sliding vent pane creates a visibly different older non-AC window rhythm.
