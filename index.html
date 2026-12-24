@@ -100,7 +100,7 @@ const MAP_CHUNK_LENGTH=100, MAP_KEEP_BEHIND=2, MAP_KEEP_AHEAD=4, MAP_CACHE_LIMIT
 const mapChunks=new Map();
 let mapLoadCount=0;
 const mapLampGlow=mat(0xffe5a3,.35);
-const streamedConcrete=mat(0x969993),streamCurb=mat(0xc9c5b9),streamShopMats=[mat(0xc58b55),mat(0x8b9f9b),mat(0xd1b36e),mat(0x9a7771),mat(0x8d9cbd)],streamRoof=mat(0x625b50),streamLamp=mat(0x444b50),streamSign=mat(0xe8d69a);
+const streamedConcrete=mat(0x969993),streamCurb=mat(0xc9c5b9),streamShopMats=[mat(0xc58b55),mat(0x8b9f9b),mat(0xd1b36e),mat(0x9a7771),mat(0x8d9cbd)],streamRoof=mat(0x625b50),streamLamp=mat(0x444b50),streamSign=mat(0xe8d69a),signalHousing=mat(0x303b40);
 function buildMapChunk(index){
  const group=new THREE.Group();
  group.userData.colliders=[];
@@ -188,7 +188,7 @@ function buildMapChunk(index){
    const sx=side*7.15,sz=centerZ+30;
    addMapCollider(sx,sz,.24,.24);
    box(.16,4.2,.16,streamLamp,sx,2.1,sz,group);
-   box(.52,1.5,.38,trim,sx,4.25,sz,group);
+   box(.52,1.5,.38,signalHousing,sx,4.25,sz,group);
    for(let k=0;k<3;k++){
     const lamp=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),mat(k===0?0xe5483f:k===1?0xe9b83d:0x48b96a));
     lamp.position.set(sx,4.72-k*.45,sz+.22);group.add(lamp);
