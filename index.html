@@ -96,9 +96,13 @@ for(const side of [-1,1]){
  box(.085,1.45,.72,trim,side*1.49,1.95,-2.35,busBody);
  box(.09,1.05,.55,glass,side*1.50,2.05,-2.35,busBody);
  box(.16,.14,.16,trim,side*1.62,2.86,-3.05,busBody);
- const mirrorArm=box(.12,.12,.62,trim,side*1.58,2.72,-3.25,busBody);
- mirrorArm.rotation.x=.18;
- box(.18,.42,.22,glass,side*1.65,2.73,-3.53,busBody);
+ const mirrorArm=box(.12,.12,.72,trim,side*1.58,2.72,-3.25,busBody);
+ mirrorArm.rotation.x=.12;mirrorArm.rotation.y=side*.08;
+ const mirrorHousing=box(.24,.48,.30,trim,side*1.68,2.75,-3.62,busBody);
+ mirrorHousing.rotation.y=side*.10;
+ const mirrorGlass=box(.035,.36,.22,glass,side*1.81,2.76,-3.62,busBody);
+ mirrorGlass.rotation.y=side*.10;
+ box(.08,.07,.16,headlamp,side*1.82,2.55,-3.62,busBody);
  // Thin continuous coach waistline.
  box(.045,.09,6.8,silver,side*1.50,1.93,0,busBody);
 }
@@ -112,14 +116,41 @@ for(const z of [-2.3,2.3])for(const x of [-1.48,1.48]){
 }
 // Right-hand-drive cockpit and passenger cabin. Components are separate for later animation.
 const floorMat=mat(0x26343b),dashMat=mat(0x17252d),seatFabric=mat(0x354e5d),seatTrim=mat(0x9bb0b8);
+const displayMat=mat(0x07151c,.3),gaugeFace=mat(0x09141b,.4),gaugeGlow=mat(0x55d9f2,.35),rubber=mat(0x10171b);
 box(2.58,.16,6.45,floorMat,0,1.12,0,busBody);
-box(2.48,.32,.72,dashMat,0,1.76,-2.88,busBody);
-box(1.05,.16,.55,trim,.72,1.95,-2.82,busBody);
-box(.42,.16,.24,mat(0x101820),.72,2.08,-2.82,busBody);
-const steeringWheel=new THREE.Mesh(new THREE.TorusGeometry(.29,.035,10,28),trim);
-steeringWheel.position.set(.78,2.12,-2.48);steeringWheel.rotation.x=Math.PI/2;busBody.add(steeringWheel);
+// Sculpted dashboard, driver binnacle and passenger-side fascia.
+box(2.58,.18,.92,dashMat,0,1.68,-2.98,busBody);
+box(1.22,.34,.52,trim,.70,1.91,-2.82,busBody);
+box(1.12,.12,.42,dashMat,.70,2.12,-2.82,busBody);
+box(.42,.12,.30,displayMat,.70,2.20,-2.82,busBody);
+box(.66,.08,.28,silver,.70,2.29,-2.82,busBody);
+box(.74,.12,.38,dashMat,-.62,1.91,-2.82,busBody);
+box(.62,.22,.12,displayMat,-.62,2.08,-2.84,busBody);
+// Instrument cluster with illuminated dial rings and simple needles.
+for(const x of [.35,1.02]){
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.19,.018,8,24),gaugeGlow);
+ ring.position.set(x,2.18,-2.57);busBody.add(ring);
+ const face=new THREE.Mesh(new THREE.CircleGeometry(.17,24),gaugeFace);
+ face.position.set(x,2.18,-2.555);busBody.add(face);
+ const needle=box(.018,.20,.025,white,x,2.18,-2.525,busBody);needle.rotation.z=-.28;
+}
+for(let i=0;i<4;i++){
+ const vent=box(.22,.035,.025,trim,-.88+i*.25,2.05,-2.66,busBody);
+ vent.rotation.z=0;
+}
+for(let i=0;i<5;i++)box(.12,.10,.12,blue,-.38+i*.18,1.84,-2.62,busBody);
+// Steering assembly: vertical wheel plane facing the windscreen, animated around its axle.
+const steeringAssembly=new THREE.Group();steeringAssembly.position.set(.78,2.12,-2.48);busBody.add(steeringAssembly);
+const steeringWheel=new THREE.Mesh(new THREE.TorusGeometry(.29,.035,10,28),rubber);
+steeringAssembly.add(steeringWheel);
 const steeringHub=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.09,12),silver);
-steeringHub.rotation.x=Math.PI/2;steeringHub.position.set(.78,2.12,-2.48);busBody.add(steeringHub);
+steeringHub.rotation.x=Math.PI/2;steeringHub.position.z=-.015;steeringAssembly.add(steeringHub);
+for(let i=0;i<3;i++){
+ const spoke=box(.045,.25,.045,silver,0,0,0,steeringAssembly);
+ spoke.position.set(i===0?0:(i===1?-.13:.13),i===0?-.13:.065,-.025);
+ spoke.rotation.z=i===0?0:(i===1?.75:-.75);
+}
+box(.62,.08,1.15,dashMat,-.55,1.18,-2.38,busBody);
 for(let i=0;i<12;i++){
  const rowZ=-1.75+i*.43;
  for(const x of [-.72,.05]){
@@ -466,7 +497,7 @@ function animate(){
   const nextDpr=Math.min(devicePixelRatio,perfProfile.maxDpr)*renderScale;
   if(Math.abs(renderer.getPixelRatio()-nextDpr)>.025){renderer.setPixelRatio(nextDpr);renderer.setSize(innerWidth,innerHeight,false);}
  }if(started){const g=gas||keys.arrowup||keys.w,b=brake||keys.arrowdown||keys.s,l=steerInput||((keys.arrowleft||keys.a)?-1:0)||((keys.arrowright||keys.d)?1:0);
- steer=THREE.MathUtils.damp(steer,l,2.7,dt);steeringWheel.rotation.z=-steer*.82;
+ steer=THREE.MathUtils.damp(steer,l,2.7,dt);steeringAssembly.rotation.z=-steer*.82;
  // Six-speed automatic gearbox: engine torque falls as gears rise; shifts use vehicle speed.
  const upshift=[16,31,49,70,92],downshift=[0,12,25,42,62];
  while(currentGear<6&&speed>upshift[currentGear-1])currentGear++;
