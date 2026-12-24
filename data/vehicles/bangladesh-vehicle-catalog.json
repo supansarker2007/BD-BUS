@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "project": "BD BUS",
+  "scope": "Bangladesh road-vehicle reference catalogue for future original 3D models",
+  "rules": {
+    "trafficSide": "left",
+    "steeringSide": "right",
+    "vehicleSelection": "Only vehicle types documented or commonly observed on roads in Bangladesh",
+    "modeling": "Create distinct Bangladesh-appropriate body shapes; do not reuse one generic body for every bus",
+    "liveries": "Use original fictional operator liveries inspired by local visual patterns unless licensed reference artwork is available",
+    "accuracy": "Do not claim exact model-year or trim accuracy until checked against clear reference photographs and specifications"
+  },
+  "categories": [
+    {
+      "id": "city_bus",
+      "label": "City service bus",
+      "periods": ["older", "current"],
+      "referenceModels": ["Ashok Leyland Titan", "Hino AK-series", "Tata bus chassis"],
+      "visualRequirements": ["locally-built or locally-refurbished body variants", "route boards and Bangla destination text", "varied window and door layouts", "right-hand-drive cabin", "worn and refurbished condition variants"],
+      "sources": ["https://www1.classicbuses.co.uk/+++Bangladesh.html", "https://rhd.gov.bd/Documents/ConvDocs/Traffic%20Counts%20Manual.pdf"]
+    },
+    {
+      "id": "intercity_coach",
+      "label": "Intercity coach",
+      "periods": ["older", "current"],
+      "referenceModels": ["Hino AK-series", "Volvo coach fleets", "Scania coach fleets", "Mercedes-Benz OH-1836 historic fleet"],
+      "visualRequirements": ["distinct coach body silhouettes", "luggage-bay doors", "AC and non-AC variants", "operator-specific but fictional liveries", "Bangla route boards"],
+      "sources": ["https://greenlinebd.com/index.php/about-us", "https://businessinspection.com.bd/bangladesh-sleeper-buses/", "https://www1.classicbuses.co.uk/+++Bangladesh.html"]
+    },
+    {
+      "id": "minibus",
+      "label": "Minibus",
+      "periods": ["older", "current"],
+      "referenceModels": ["Tata LP909", "locally-bodied Isuzu and Hino chassis"],
+      "visualRequirements": ["shorter wheelbase and body than full-size buses", "locally-built body proportions", "route signage and practical passenger doors"],
+      "sources": ["https://oldweb.lged.gov.bd/uploadeddocument/ProjectLibraryGallery/999/RoadUserCost_LGED_2018.pdf", "https://openjicareport.jica.go.jp/pdf/11996782_05.pdf"]
+    },
+    {
+      "id": "double_decker",
+      "label": "Double-decker bus",
+      "periods": ["older", "current"],
+      "referenceModels": ["BRTC Ashok Leyland Titan double-decker"],
+      "visualRequirements": ["two passenger decks", "Bangladesh-appropriate BRTC-inspired fictional livery", "right-hand-drive cabin"],
+      "sources": ["https://www.ifadgroup.com/ifad-autos-plc", "https://commons.wikimedia.org/wiki/Category:Double-decker_buses_in_Bangladesh"]
+    },
+    {
+      "id": "truck",
+      "label": "Goods truck",
+      "periods": ["older", "current"],
+      "referenceModels": ["Bedford-style older trucks", "Tata medium and heavy trucks", "Hino trucks", "Isuzu light trucks"],
+      "visualRequirements": ["separate light, medium and heavy chassis", "open cargo body, covered cargo body and container variants", "locally seen paint and decoration styles"],
+      "sources": ["https://oldweb.lged.gov.bd/uploadeddocument/ProjectLibraryGallery/999/RoadUserCost_LGED_2018.pdf", "https://www.tatamotors.com.bd/buses", "https://rhd.gov.bd/Documents/ConvDocs/Traffic%20Counts%20Manual.pdf"]
+    },
+    {
+      "id": "pickup_van",
+      "label": "Pickup and light commercial vehicle",
+      "periods": ["current"],
+      "referenceModels": ["Tata Ace", "Tata Intra", "Mahindra Supro pickup"],
+      "visualRequirements": ["compact cab and cargo bed", "covered and uncovered cargo variants"],
+      "sources": ["https://www.tatamotors.com.bd/buses"]
+    },
+    {
+      "id": "microbus_van",
+      "label": "Microbus and passenger van",
+      "periods": ["older", "current"],
+      "referenceModels": ["Toyota HiAce", "Toyota LiteAce", "Mitsubishi L300"],
+      "visualRequirements": ["distinct van roof heights and wheelbases", "passenger and commercial variants"],
+      "sources": ["https://oldweb.lged.gov.bd/uploadeddocument/ProjectLibraryGallery/999/RoadUserCost_LGED_2018.pdf", "https://openjicareport.jica.go.jp/pdf/11996782_05.pdf"]
+    },
+    {
+      "id": "cng_auto_rickshaw",
+      "label": "CNG auto-rickshaw",
+      "periods": ["current"],
+      "referenceModels": ["Bajaj RE", "TVS King", "Piaggio Ape"],
+      "visualRequirements": ["three-wheel proportions", "Bangladesh CNG body and passenger cabin details", "locally seen green body treatment where appropriate"],
+      "sources": ["https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-sec/2024/12/460362539d2c4231867fc8d445ed52a7.pdf"]
+    },
+    {
+      "id": "car",
+      "label": "Passenger car and taxi",
+      "periods": ["older", "current"],
+      "referenceModels": ["Toyota Corolla", "Toyota Noah", "Suzuki Wagon"],
+      "visualRequirements": ["sedan, wagon and MPV silhouettes", "right-hand-drive interior", "Bangladesh-appropriate local condition and paint variants"],
+      "sources": ["https://oldweb.lged.gov.bd/uploadeddocument/ProjectLibraryGallery/999/RoadUserCost_LGED_2018.pdf", "https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-sec/2024/12/460362539d2c4231867fc8d445ed52a7.pdf"]
+    },
+    {
+      "id": "motorcycle",
+      "label": "Motorcycle",
+      "periods": ["older", "current"],
+      "referenceModels": ["Honda 125-class motorcycles", "Suzuki Gixxer", "TVS Victor", "Bajaj Discover"],
+      "visualRequirements": ["commuter and standard motorcycle silhouettes", "rider and passenger poses to be modeled separately"],
+      "sources": ["https://oldweb.lged.gov.bd/uploadeddocument/ProjectLibraryGallery/999/RoadUserCost_LGED_2018.pdf", "https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-sec/2024/12/460362539d2c4231867fc8d445ed52a7.pdf"]
+    }
+  ],
+  "notYetModeled": true,
+  "assetPolicy": "This catalogue is research metadata, not a set of finished 3D assets. Each vehicle needs verified Bangladesh reference photos, multiple views, proportion checks, and performance LODs before being marked complete.",
+  "attribution": "References are listed per category. Verify image and data licences before copying any source asset into the game."
+}
