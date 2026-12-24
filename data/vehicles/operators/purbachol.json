@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "project": "BD BUS",
+  "operatorId": "purbachol",
+  "operatorName": "Purbachol Logistics and Transport",
+  "category": "Bangladesh local/city bus service",
+  "modelGeometry": {
+    "editable": false,
+    "sourceOfTruth": "vehicle model files",
+    "note": "Livery configuration must not change body geometry, dimensions, door/window layout, wheelbase, chassis or cockpit."
+  },
+  "livery": {
+    "status": "reference_pending",
+    "baseColours": null,
+    "stripePattern": null,
+    "logoPlacement": null,
+    "frontText": null,
+    "sideText": null,
+    "rearText": null,
+    "routeBoardStyle": null,
+    "interiorBranding": null
+  },
+  "fleetReferences": [],
+  "routeReferences": [],
+  "referencePhotos": [],
+  "referenceSources": [
+    "https://dhakatc.com/info/localbus/all",
+    "https://dhakabusservice.com/dhaka-local-bus-routes/",
+    "https://allofbd.com/bn/bus-operators/?pg=1&scope=city",
+    "https://smartroutebd.com/en/buses"
+  ],
+  "accuracyChecklist": [
+    "operator existence and spelling verified",
+    "current fleet photos collected",
+    "older fleet photos collected where applicable",
+    "front/left/right/rear views checked",
+    "bus body/chassis identified separately from operator livery",
+    "door and window positions checked",
+    "paint and logo sampled from reference",
+    "route boards checked",
+    "permissions/licensing reviewed"
+  ],
+  "notes": "Catalogue entry only. Do not invent exact livery colours, logos or bus model. Some operator fleets may use multiple body builders/chassis; create separate vehicle model records for each verified body variant."
+}
