@@ -57,7 +57,7 @@ const farVillageMat=new THREE.SpriteMaterial({map:makeDistantTexture('village'),
 // Dynamic map streaming proof-of-concept.
 // Each 100 m chunk owns its terrain, road, markings and lightweight distant scenery.
 // Keep one chunk behind and two ahead; evict anything outside the small active/cache window.
-const MAP_CHUNK_LENGTH=100, MAP_KEEP_BEHIND=1, MAP_KEEP_AHEAD=2, MAP_CACHE_LIMIT=6;
+const MAP_CHUNK_LENGTH=100, MAP_KEEP_BEHIND=1, MAP_KEEP_AHEAD=2, MAP_CACHE_LIMIT=8;
 const mapChunks=new Map();
 let mapLoadCount=0;
 function buildMapChunk(index){
@@ -91,10 +91,14 @@ function buildMapChunk(index){
  scene.add(group);mapLoadCount++;
  return group;
 }
-function updateMapStreaming(busZ){
+function updateMapStreaming(busZ,busSpeed=0){
  const current=Math.floor(-busZ/MAP_CHUNK_LENGTH);
+ // Bus moves toward negative Z in this prototype. Increase look-ahead at higher speeds
+ // so the next terrain/road chunks are ready before the player reaches them.
+ const speedAhead=Math.min(5,MAP_KEEP_AHEAD+Math.floor(Math.max(0,busSpeed)/30));
+ const keepBehind=busSpeed>70?0:MAP_KEEP_BEHIND;
  const wanted=new Set();
- for(let i=current-MAP_KEEP_BEHIND;i<=current+MAP_KEEP_AHEAD;i++)wanted.add(i);
+ for(let i=current-keepBehind;i<=current+speedAhead;i++)wanted.add(i);
  for(const index of wanted){
   if(!mapChunks.has(index))mapChunks.set(index,buildMapChunk(index));
   else {
@@ -108,7 +112,7 @@ function updateMapStreaming(busZ){
  }
  // Retain a tiny recent cache to avoid rebuilding chunks during small reversals.
  const all=[...mapChunks.keys()].sort((a,b)=>Math.abs(a-current)-Math.abs(b-current));
- for(const index of all.slice(MAP_CACHE_LIMIT)){
+ for(const index of all.slice(Math.max(MAP_CACHE_LIMIT,speedAhead+keepBehind+2))){
   const group=mapChunks.get(index);scene.remove(group);
   group.traverse(o=>{if(o.geometry)o.geometry.dispose();});
   mapChunks.delete(index);
@@ -305,7 +309,7 @@ let speed=0,dist=0,steer=0,gas=0,brake=0,started=false;const keys={};function ho
 hold('left',v=>steer=v?-1:0);hold('right',v=>steer=v?1:0);hold('gas',v=>gas=v?1:0);hold('brake',v=>brake=v?1:0);
 addEventListener('keydown',e=>{keys[e.key]=true});addEventListener('keyup',e=>{keys[e.key]=false});
 document.getElementById('go').onclick=()=>{started=true;document.getElementById('start').style.display='none';if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});};
-const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(started){updateMapStreaming(bus.position.z);updateTraffic(dt);const g=gas||keys.ArrowUp||keys.w,b=brake||keys.ArrowDown||keys.s,l=steer||((keys.ArrowLeft||keys.a)?-1:0)||((keys.ArrowRight||keys.d)?1:0);speed+= (g?10:0)*dt;speed-= (b?22:3.5)*dt;speed=THREE.MathUtils.clamp(speed,0,105);bus.position.x=THREE.MathUtils.clamp(bus.position.x+l*speed*.012,-5.0,-1.5);bus.rotation.z=THREE.MathUtils.lerp(bus.rotation.z,-l*.06,.08);bus.position.z-=speed*dt*.12;dist+=speed*dt/3600;document.getElementById('speed').textContent=Math.round(speed);document.getElementById('gear').textContent=speed<1?'N':speed<25?'1':speed<50?'2':'3';document.getElementById('dist').textContent=dist.toFixed(2);
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(started){updateMapStreaming(bus.position.z,speed);updateTraffic(dt);const g=gas||keys.ArrowUp||keys.w,b=brake||keys.ArrowDown||keys.s,l=steer||((keys.ArrowLeft||keys.a)?-1:0)||((keys.ArrowRight||keys.d)?1:0);speed+= (g?10:0)*dt;speed-= (b?22:3.5)*dt;speed=THREE.MathUtils.clamp(speed,0,105);bus.position.x=THREE.MathUtils.clamp(bus.position.x+l*speed*.012,-5.0,-1.5);bus.rotation.z=THREE.MathUtils.lerp(bus.rotation.z,-l*.06,.08);bus.position.z-=speed*dt*.12;dist+=speed*dt/3600;document.getElementById('speed').textContent=Math.round(speed);document.getElementById('gear').textContent=speed<1?'N':speed<25?'1':speed<50?'2':'3';document.getElementById('dist').textContent=dist.toFixed(2);
  const avgTraffic=trafficVehicles.reduce((a,v)=>a+(v.currentSpeed??v.speed)/Math.max(1,v.speed),0)/trafficVehicles.length;
  document.getElementById('traffic').textContent=avgTraffic<.28?'TRAFFIC: GRIDLOCK':avgTraffic<.58?'TRAFFIC: HEAVY':avgTraffic<.82?'TRAFFIC: BUSY':'TRAFFIC: MOVING';if(bus.position.z < -430){bus.position.z=0;dist+=.43}}
 camera.position.lerp(new THREE.Vector3(bus.position.x*.55,7.5,bus.position.z+13),.07);camera.lookAt(bus.position.x,1.7,bus.position.z-8);renderer.render(scene,camera)}
