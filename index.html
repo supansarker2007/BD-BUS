@@ -1219,6 +1219,24 @@ addEventListener('pointermove',e=>{if(vehicleLabMode&&vehicleLabDrag&&vehicleLab
 lab.querySelectorAll('[data-angle]').forEach(b=>b.onclick=()=>vehicleLabSetAngle(Number(b.dataset.angle)));
 const labButton=document.createElement('button');labButton.id='labOpen';labButton.textContent='VEHICLE LAB';
 labButton.onclick=vehicleLabOpen;document.body.appendChild(labButton);
+// 2D oriented-box collision test in the XZ plane (vehicle footprint).
+function vehicleFootprintsOverlap(ax,az,ayaw,ahw,ahl,bx,bz,byaw,bhw,bhl){
+ const axes=[
+  [Math.cos(ayaw),-Math.sin(ayaw)],
+  [Math.sin(ayaw),Math.cos(ayaw)],
+  [Math.cos(byaw),-Math.sin(byaw)],
+  [Math.sin(byaw),Math.cos(byaw)]
+ ];
+ const dx=bx-ax,dz=bz-az;
+ for(const axis of axes){
+  const [ux,uz]=axis;
+  const distance=Math.abs(dx*ux+dz*uz);
+  const ar=ahw*Math.abs(Math.cos(ayaw)*ux-Math.sin(ayaw)*uz)+ahl*Math.abs(Math.sin(ayaw)*ux+Math.cos(ayaw)*uz);
+  const br=bhw*Math.abs(Math.cos(byaw)*ux-Math.sin(byaw)*uz)+bhl*Math.abs(Math.sin(byaw)*ux+Math.cos(byaw)*uz);
+  if(distance>ar+br)return false;
+ }
+ return true;
+}
 function updateTraffic(dt){
  const jamPulse=(Math.sin(dist*.17)+1)*.5;
  for(const v of trafficVehicles){
@@ -1231,11 +1249,16 @@ function updateTraffic(dt){
   const congestion=stopZone?(v.kind==='mini'?.18:.34):(jamPulse>.72?.48:1);
   const finalFactor=Math.min(congestion,signalFactor);
   let target=v.speed*finalFactor;
-  // Follow the vehicle ahead in the same lane; never drift into the opposing lane.
+  // Follow traffic and the player coach with a safe longitudinal gap.
   for(const other of trafficVehicles){
    if(other===v||other.dir!==v.dir||Math.abs(other.baseX-v.baseX)>1.25)continue;
    const gap=v.dir===1?v.root.position.z-other.root.position.z:other.root.position.z-v.root.position.z;
-   if(gap>0&&gap<18)target=Math.min(target,Math.max(0,(gap-5)*1.15*3.6));
+   if(gap>0&&gap<22)target=Math.min(target,Math.max(0,(gap-6)*1.05*3.6));
+  }
+  const playerGap=v.dir===1?v.root.position.z-bus.position.z:bus.position.z-v.root.position.z;
+  const playerHalfWidth=1.43,trafficHalfWidth=(v.spec.w||2.5)*.5;
+  if(playerGap>0&&Math.abs(v.root.position.x-bus.position.x)<playerHalfWidth+trafficHalfWidth+.35&&playerGap<30){
+   target=Math.min(target,Math.max(0,(playerGap-((v.spec.d||6)*.5+6.5))*1.4*3.6));
   }
   v.currentSpeed??=target;
   v.currentSpeed=THREE.MathUtils.lerp(v.currentSpeed,target,Math.min(1,dt*1.8));
@@ -1294,7 +1317,7 @@ function animate(){
  const acceleration=engineForce-serviceBrake-rolling;
  speed=THREE.MathUtils.clamp(speed+acceleration*3.6*dt,0,110);
  engineRpm=g?Math.min(2850,850+speed*[3.5,2.35,1.75,1.35,1.08,.88][currentGear-1]*15):Math.max(850,engineRpm-950*dt);gaugeNeedles[0].rotation.z=THREE.MathUtils.lerp(-1.05,1.05,THREE.MathUtils.clamp(speed/120,0,1));gaugeNeedles[1].rotation.z=THREE.MathUtils.lerp(-1.05,1.05,THREE.MathUtils.clamp((engineRpm-850)/2000,0,1));
- const wheelbase=6.2,maxSteer=.34,steerAngle=steer*maxSteer*(1-Math.min(speed/125,.62));const targetYawRate=-(speedMS/wheelbase)*Math.tan(steerAngle);yawRate=THREE.MathUtils.damp(yawRate,targetYawRate,2.8,dt);yaw+=yawRate*dt;bus.rotation.y=yaw;forward.set(-Math.sin(yaw),0,-Math.cos(yaw));bus.position.addScaledVector(forward,speedMS*dt);bus.position.x=THREE.MathUtils.clamp(bus.position.x,-4.85,4.85);for(const item of wheelMeshes){if(item.front)item.pivot.rotation.y=steerAngle;item.mesh.rotation.x-=speedMS*dt/.48;}const lateralAccel=speedMS*yawRate;bodyRoll=THREE.MathUtils.damp(bodyRoll,THREE.MathUtils.clamp(-lateralAccel*.022,-.12,.12),3.2,dt);const roadInput=sampleRoadBump(bus.position.z);const suspensionAccel=(roadInput-verticalBob)*42-suspensionVelocity*9;suspensionVelocity+=suspensionAccel*dt;verticalBob=THREE.MathUtils.clamp(verticalBob+suspensionVelocity*dt,-.16,.16);const pitchTarget=THREE.MathUtils.clamp((b?-.055:0)+(g?.018:0)+THREE.MathUtils.clamp(-yawRate*.025,-.025,.025),-.075,.045);bodyPitch=THREE.MathUtils.damp(bodyPitch,pitchTarget,4.5,dt);busBody.rotation.z=bodyRoll;busBody.rotation.x=bodyPitch;busBody.position.y=verticalBob;for(const item of wheelMeshes){item.pivot.position.y=.55-verticalBob*.55;}updateMapStreaming(bus.position.z,speed);updateTraffic(dt);let collision=false;for(const v of trafficVehicles){const dx=Math.abs(v.root.position.x-bus.position.x),dz=Math.abs(v.root.position.z-bus.position.z);if(dx<2.25&&dz<4.8){collision=true;}}if(collision){busBody.rotation.x=THREE.MathUtils.damp(busBody.rotation.x,-.025,5,dt);}else{busBody.rotation.x=THREE.MathUtils.damp(busBody.rotation.x,0,2,dt);}dist+=speedMS*dt/1000;document.getElementById('speed').textContent=Math.round(speed);document.getElementById('gear').textContent=speed<.5?'N':String(currentGear);document.getElementById('rpm').textContent=Math.round(engineRpm);document.getElementById('dist').textContent=dist.toFixed(2);const avgTraffic=trafficVehicles.reduce((a,v)=>a+(v.currentSpeed??v.speed)/Math.max(1,v.speed),0)/trafficVehicles.length;document.getElementById('traffic').textContent=avgTraffic<.28?'TRAFFIC: GRIDLOCK':avgTraffic<.58?'TRAFFIC: HEAVY':avgTraffic<.82?'TRAFFIC: BUSY':'TRAFFIC: MOVING';// No artificial end-of-road teleport: streamed road chunks continue ahead.
+ const wheelbase=6.2,maxSteer=.34,steerAngle=steer*maxSteer*(1-Math.min(speed/125,.62));const targetYawRate=-(speedMS/wheelbase)*Math.tan(steerAngle);yawRate=THREE.MathUtils.damp(yawRate,targetYawRate,2.8,dt);yaw+=yawRate*dt;bus.rotation.y=yaw;forward.set(-Math.sin(yaw),0,-Math.cos(yaw));const previousBusPosition=bus.position.clone();bus.position.addScaledVector(forward,speedMS*dt);bus.position.x=THREE.MathUtils.clamp(bus.position.x,-4.85,4.85);for(const item of wheelMeshes){if(item.front)item.pivot.rotation.y=steerAngle;item.mesh.rotation.x-=speedMS*dt/.48;}const lateralAccel=speedMS*yawRate;bodyRoll=THREE.MathUtils.damp(bodyRoll,THREE.MathUtils.clamp(-lateralAccel*.022,-.12,.12),3.2,dt);const roadInput=sampleRoadBump(bus.position.z);const suspensionAccel=(roadInput-verticalBob)*42-suspensionVelocity*9;suspensionVelocity+=suspensionAccel*dt;verticalBob=THREE.MathUtils.clamp(verticalBob+suspensionVelocity*dt,-.16,.16);const pitchTarget=THREE.MathUtils.clamp((b?-.055:0)+(g?.018:0)+THREE.MathUtils.clamp(-yawRate*.025,-.025,.025),-.075,.045);bodyPitch=THREE.MathUtils.damp(bodyPitch,pitchTarget,4.5,dt);busBody.rotation.z=bodyRoll;busBody.rotation.x=bodyPitch;busBody.position.y=verticalBob;for(const item of wheelMeshes){item.pivot.position.y=.55-verticalBob*.55;}updateMapStreaming(bus.position.z,speed);updateTraffic(dt);let collision=false;for(const v of trafficVehicles){const hit=vehicleFootprintsOverlap(bus.position.x,bus.position.z,yaw,1.43,6.05,v.root.position.x,v.root.position.z,v.root.rotation.y,(v.spec.w||2.5)*.5,(v.spec.d||6)*.5);if(hit){collision=true;break;}}if(collision){bus.position.copy(previousBusPosition);speed=0;yawRate*=.35;busBody.rotation.x=THREE.MathUtils.damp(busBody.rotation.x,-.035,6,dt);}else{busBody.rotation.x=THREE.MathUtils.damp(busBody.rotation.x,0,2,dt);}dist+=speedMS*dt/1000;document.getElementById('speed').textContent=Math.round(speed);document.getElementById('gear').textContent=speed<.5?'N':String(currentGear);document.getElementById('rpm').textContent=Math.round(engineRpm);document.getElementById('dist').textContent=dist.toFixed(2);const avgTraffic=trafficVehicles.reduce((a,v)=>a+(v.currentSpeed??v.speed)/Math.max(1,v.speed),0)/trafficVehicles.length;document.getElementById('traffic').textContent=avgTraffic<.28?'TRAFFIC: GRIDLOCK':avgTraffic<.58?'TRAFFIC: HEAVY':avgTraffic<.82?'TRAFFIC: BUSY':'TRAFFIC: MOVING';// No artificial end-of-road teleport: streamed road chunks continue ahead.
 }
 if(vehicleLabMode){
  const spec=vehicleLabSpecs[vehicleLabIndex%vehicleLabSpecs.length];
