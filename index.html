@@ -61,7 +61,11 @@ document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe5f6ff,0x53634a,2));const sun=new THREE.DirectionalLight(0xfff1d5,2.2);sun.position.set(-35,65,25);sun.castShadow=false;scene.add(sun);
 const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 const grass=mat(0x668b55),road=mat(0x343a40),line=mat(0xf5f0d7);
-glass.transparent=true;glass.opacity=.82;glass.depthWrite=false;glass.side=THREE.DoubleSide;
+// Shared primitive helper for streamed map buildings and roadside structures.
+function box(w,h,d,material,x,y,z,parent=scene){
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
+ mesh.position.set(x,y,z);parent.add(mesh);return mesh;
+}
 // Terrain and road are created in streamed chunks below; the full route is never built as one giant mesh.
 // Hybrid scenery: keep nearby landmarks in 3D; represent distant countryside as lightweight 2D billboard layers.
 function makeDistantTexture(kind){
