@@ -140,7 +140,7 @@ for(const x of [.35,1.02]){
 for(let i=0;i<4;i++)box(.22,.035,.025,trim,-.88+i*.25,1.82,-2.66,busBody);
 for(let i=0;i<5;i++)box(.12,.10,.12,blue,-.38+i*.18,1.62,-2.62,busBody);
 // Steering wheel lowered with the dashboard.
-const steeringAssembly=new THREE.Group();steeringAssembly.position.set(.78,1.94,-2.48);busBody.add(steeringAssembly);
+const steeringAssembly=new THREE.Group();steeringAssembly.position.set(.78,1.91,-2.78);steeringAssembly.scale.setScalar(.78);busBody.add(steeringAssembly);
 const steeringWheel=new THREE.Mesh(new THREE.TorusGeometry(.29,.035,10,28),rubber);
 steeringAssembly.add(steeringWheel);
 const steeringHub=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.09,12),silver);
