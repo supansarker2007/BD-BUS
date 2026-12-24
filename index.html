@@ -547,6 +547,7 @@ function upgradePlayerBusModel(){
  playerShell.userData.modelLoaded=true;
 }
 upgradePlayerBusModel();
+const playerCoachShell=playerShell.getObjectByName('sculpted_Bangladesh_intercity_coach_shell');
 function makeSideLabel(textValue,color){
  const c=document.createElement('canvas');c.width=512;c.height=96;
  const ctx=c.getContext('2d');ctx.fillStyle='#f5f1e5';ctx.fillRect(0,0,512,96);
@@ -1341,11 +1342,14 @@ if(vehicleLabMode){
  camera.position.set(a[0]*radius,Math.max(2.1,(spec.h||3)*.52)+a[1]*radius,a[2]*radius);
  camera.lookAt(0,(spec.h||3)*.48,0);
 }else if(cameraMode==='cockpit'){
+ // In-cabin camera must see through the coach shell; retain windows, frames and cockpit details.
+ if(playerCoachShell)playerCoachShell.visible=false;
  const eye=busBody.localToWorld(new THREE.Vector3(.78,2.42,-1.72));
  const aim=busBody.localToWorld(new THREE.Vector3(.78,2.34,-24));
  camera.position.copy(eye);
  camera.lookAt(aim);
  }else{
+ if(playerCoachShell)playerCoachShell.visible=true;
  // CarX Street-inspired low, close chase camera with speed-aware distance and steering-side framing.
  const speedBlend=THREE.MathUtils.clamp(speed/110,0,1);
  const chaseDistance=13.2+speedBlend*2.8;
