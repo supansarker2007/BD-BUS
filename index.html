@@ -211,6 +211,60 @@ function buildMapChunk(index){
   const crown=new THREE.Mesh(new THREE.ConeGeometry(1.35,3.3,7),mat(index%2?0x397c43:0x27613b));crown.position.y=3.45;tree.add(crown);
   group.add(tree);
  }
+
+ // Bangladesh floodplain: paddy plots, homestead ponds and winding canals.
+ const fieldMats=[mat(0x7fa34f),mat(0x91ad5c),mat(0x668b45),mat(0xb0a45c)];
+ for(let side of [-1,1]){
+  for(let j=0;j<3;j++){
+   const fx=side*(48+j*34+(index%3)*3),fz=centerZ+(j-1)*27;
+   const field=new THREE.Mesh(new THREE.PlaneGeometry(27,21),fieldMats[(index+j+(side>0?1:0))%fieldMats.length]);
+   field.rotation.x=-Math.PI/2;field.position.set(fx,-.035,fz);group.add(field);
+   for(let k=0;k<3;k++){
+    const ridge=new THREE.Mesh(new THREE.BoxGeometry(27,.045,.16),streamedConcrete);
+    ridge.position.set(fx,-.005,fz-8+k*8);group.add(ridge);
+   }
+  }
+ }
+ // A meandering canal/river belt changes bank position by chunk; bridge crossings align with road.
+ const riverX=Math.sin(index*.31)*112+Math.cos(index*.13)*38;
+ const river=new THREE.Mesh(new THREE.PlaneGeometry(34,MAP_CHUNK_LENGTH+8),new THREE.MeshStandardMaterial({color:0x287f9b,roughness:.24,metalness:.04}));
+ river.rotation.x=-Math.PI/2;river.position.set(riverX,-.12,centerZ);group.add(river);
+ for(const bankSide of [-1,1]){
+  const bank=new THREE.Mesh(new THREE.BoxGeometry(1.8,.28,MAP_CHUNK_LENGTH),streamedConcrete);
+  bank.position.set(riverX+bankSide*18,.02,centerZ);group.add(bank);
+ }
+ if(Math.abs(riverX)<95){
+  const bridge=new THREE.Mesh(new THREE.BoxGeometry(15,.65,24),streamedConcrete);
+  bridge.position.set(0,.42,centerZ);group.add(bridge);
+  const bridgeSurface=new THREE.Mesh(new THREE.PlaneGeometry(13.5,24),road);
+  bridgeSurface.rotation.x=-Math.PI/2;bridgeSurface.position.set(0,.76,centerZ);group.add(bridgeSurface);
+  for(const side of [-1,1]){
+   const parapet=new THREE.Mesh(new THREE.BoxGeometry(.24,.8,24),streamCurb);
+   parapet.position.set(side*7.1,1.12,centerZ);group.add(parapet);
+  }
+ }
+ // Rural homesteads: raised plinth, tin roof, shaded veranda and pond.
+ for(let side of [-1,1]){
+  const hx=side*(78+(index%4)*8),hz=centerZ+(side>0?29:-31);
+  const plinth=new THREE.Mesh(new THREE.BoxGeometry(13,.42,11),streamedConcrete);
+  plinth.position.set(hx,.12,hz);group.add(plinth);
+  const houseMat=streamShopMats[(index+(side>0?2:0))%streamShopMats.length];
+  box(10,3.1,7.5,houseMat,hx,1.85,hz,group);
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(11,.32,8.5),streamRoof);
+  roof.position.set(hx,3.58,hz);roof.rotation.z=(index%2?-.035:.035);group.add(roof);
+  box(3.2,1.65,.12,streamLamp,hx,1.15,hz+3.82,group);
+  for(let w=-1;w<=1;w++)box(.95,1.05,.08,glassShopMat,hx+w*2.8,2.05,hz+3.84,group);
+  const pond=new THREE.Mesh(new THREE.PlaneGeometry(12,7),new THREE.MeshStandardMaterial({color:0x347f91,roughness:.3}));
+  pond.rotation.x=-Math.PI/2;pond.position.set(hx+side*12,-.025,hz-8);group.add(pond);
+  // Coconut/palm-like trees around homesteads.
+  for(let p=0;p<3;p++){
+   const tx=hx+side*(7+p*2),tz=hz-5+p*5;
+   const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.24,5.2,7),mat(0x765438));
+   trunk.position.set(tx,2.6,tz);group.add(trunk);
+   const crown=new THREE.Mesh(new THREE.SphereGeometry(1.35,7,5),mat(0x397347));
+   crown.scale.set(1.2,.45,1.2);crown.position.set(tx,5.35,tz);group.add(crown);
+  }
+ }
  group.userData.chunkIndex=index;
  scene.add(group);mapLoadCount++;
  return group;
