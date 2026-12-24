@@ -14,9 +14,7 @@
 #rotate{display:none;position:fixed;inset:0;z-index:10;background:#06101d;color:#fff;place-items:center;text-align:center;padding:24px}#rotate .inner{max-width:300px}#rotate .symbol{font-size:52px;color:#7ce7ff}#traffic{font-size:11px;color:#ffd27d}
 @media(orientation:portrait){#rotate{display:grid}#hud,#start,canvas{visibility:hidden}}
 </style>
-<script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
-</script>
+
 </head>
 <body>
 <div id="rotate"><div class="inner"><div class="symbol">↻</div><h2>ROTATE YOUR DEVICE</h2><p>BD BUS is designed for landscape screens only.</p></div></div>
@@ -37,7 +35,6 @@ window.addEventListener('unhandledrejection',function(e){
 </script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 // Performance profile: prioritize frame time on mobile; 120 FPS requires a 120 Hz display and thermal headroom.
 const perfProfile=(()=>{
  const gl=document.createElement('canvas').getContext('webgl2')||document.createElement('canvas').getContext('webgl');
@@ -503,7 +500,7 @@ function makeTrafficVehicle(spec,index){
  const root=new THREE.Group(),dark=mat(0x171c20),rubber=mat(0x17191b),hub=mat(0xb8c0c3),windowMat=mat(0x183c50,.22),chrome=mat(0xb9c3c8);
  const w=spec.w,h=spec.h,d=spec.d;
  const isBus=['mini','local','city','sleeper','double'].includes(spec.kind),isTruck=spec.kind==='truck',isCng=spec.kind==='cng',isDouble=spec.kind==='double';
- const livery=isBus?{base:0xe8eceb,band:0x123b5b,accent:0xc49a45}:null;
+ const livery=isBus?{name:'BD BUS',base:0xe8eceb,band:0x123b5b,accent:0xc49a45}:null;
  const bodyMat=mat(livery?livery.base:spec.color),bandMat=mat(livery?livery.band:spec.kind==='truck'?0x9b3c36:spec.color);
  const accentMat=mat(livery?livery.accent:0xe1b94a);
  // Main chassis and distinct body types.
