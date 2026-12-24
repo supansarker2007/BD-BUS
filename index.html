@@ -48,7 +48,7 @@ const perfProfile=(()=>{
 })();
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc6df);scene.fog=new THREE.Fog(0x9bc6df,145,850);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,1200);
-const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',alpha:false,stencil:false,depth:true});
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:false,stencil:false,depth:true});
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,perfProfile.maxDpr));
 renderer.shadowMap.enabled=false;renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
@@ -405,16 +405,18 @@ function recolorVehicleTexture(sourceTexture,skin){
   const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
   const pixels=ctx.getImageData(0,0,canvas.width,canvas.height),data=pixels.data;
-  const base=new THREE.Color(skin.base),band=new THREE.Color(skin.band);
+  const base=new THREE.Color(skin.base),band=new THREE.Color(skin.band),accent=new THREE.Color(skin.accent);
   for(let i=0;i<data.length;i+=4){
    const r=data[i]/255,g=data[i+1]/255,b=data[i+2]/255;
    const max=Math.max(r,g,b),min=Math.min(r,g,b),sat=max-min,lum=(r+g+b)/3;
+   const coolGlass=b>r*1.24&&g>r*1.12&&lum<.46;
    if(lum>.62&&sat<.23){
     const shade=Math.min(1.08,Math.max(.68,lum/.88));
     data[i]=Math.round(base.r*255*shade);data[i+1]=Math.round(base.g*255*shade);data[i+2]=Math.round(base.b*255*shade);
-   }else if(sat>.22&&lum>.30&&lum<.88){
-    const shade=Math.min(1.12,Math.max(.62,lum/.58));
-    data[i]=Math.round(band.r*255*shade);data[i+1]=Math.round(band.g*255*shade);data[i+2]=Math.round(band.b*255*shade);
+   }else if(!coolGlass&&sat>.22&&lum>.34&&lum<.88){
+    const shade=Math.min(1.10,Math.max(.66,lum/.58));
+    const target=(r>g*1.18&&g>b*1.08)?accent:band;
+    data[i]=Math.round(target.r*255*shade);data[i+1]=Math.round(target.g*255*shade);data[i+2]=Math.round(target.b*255*shade);
    }
   }
   ctx.putImageData(pixels,0,0);
@@ -426,9 +428,9 @@ function recolorVehicleTexture(sourceTexture,skin){
 function applyBangladeshVehicleSkin(model,vehicle){
  const kind=vehicle.spec.kind;
  const list=kind==='truck'?vehicleSkinPalettes.truck:kind==='pickup'?vehicleSkinPalettes.pickup:kind==='car'?vehicleSkinPalettes.car:null;
- const skin=kind==='mini'||kind==='local'||kind==='city'||kind==='sleeper'||kind==='double'
+ const skin=vehicle.customSkin||(kind==='mini'||kind==='local'||kind==='city'||kind==='sleeper'||kind==='double'
   ?(operatorLiveries.find(x=>x.name===vehicle.livery)||operatorLiveries[0])
-  :list?list[Math.abs(vehicle.skinIndex||0)%list.length]:null;
+  :list?list[Math.abs(vehicle.skinIndex||0)%list.length]:null);
  if(!skin)return;
  model.traverse(node=>{
   if(!node.isMesh)return;
@@ -486,6 +488,45 @@ const operatorLiveries=[
 ];
 // Upgrade the player's own bus body to a sourced 3D coach model.
 // The procedural shell remains as a fallback; cockpit, steering, gauges and seats stay separate.
+function tunePlayerCoachGlassAndFinish(model){
+ const glassPattern=/(glass|window|windscreen|windshield|glazing)/i;
+ const maxAnisotropy=renderer.capabilities.getMaxAnisotropy();
+ model.traverse(node=>{
+  if(!node.isMesh)return;
+  const sourceMats=Array.isArray(node.material)?node.material:[node.material];
+  const tuned=sourceMats.map(source=>{
+   if(!source)return source;
+   const label=(node.name+' '+source.name).toLowerCase();
+   const color=source.color;
+   const blueTint=!!color&&color.b>color.r*1.22&&color.g>color.r*1.08&&color.b>.12;
+   const isGlass=glassPattern.test(label)||source.transparent===true||(blueTint&&(source.roughness??.8)<.48);
+   const material=source.clone();
+   if(material.map){
+    material.map.anisotropy=maxAnisotropy;
+    material.map.minFilter=THREE.LinearMipmapLinearFilter;
+    material.map.magFilter=THREE.LinearFilter;
+    material.map.generateMipmaps=true;
+    material.map.needsUpdate=true;
+   }
+   if(isGlass){
+    material.color.set(0xd6e7ef);
+    material.transparent=true;
+    material.opacity=Math.min(source.opacity??1,.38);
+    material.roughness=.14;
+    material.metalness=.08;
+    material.depthWrite=false;
+    material.side=THREE.DoubleSide;
+   }else if(/paint|body|shell|exterior|coach/i.test(label)){
+    material.roughness=.34;
+    material.metalness=.16;
+    if('clearcoat' in material){material.clearcoat=.28;material.clearcoatRoughness=.24;}
+   }
+   material.needsUpdate=true;
+   return material;
+  });
+  node.material=Array.isArray(node.material)?tuned:tuned[0];
+ });
+}
 function upgradePlayerBusModel(){
  loadTrafficModel('playerCoach').then(template=>{
   if(!template)return;
@@ -497,7 +538,8 @@ function upgradePlayerBusModel(){
   // Keep the imported coach's own wheels and proportions. Hide the old blockout wheels
   // so a second set cannot stick out beyond the sourced model body.
   wheelMeshes.forEach(item=>{item.pivot.visible=false;});
-  applyBangladeshVehicleSkin(model,{spec:{kind:'local'},livery:'HANIF',skinIndex:0});
+  applyBangladeshVehicleSkin(model,{spec:{kind:'local'},livery:'HANIF',skinIndex:0,customSkin:{name:'HANIF_REALISTIC',base:0xe8eceb,band:0x173d63,accent:0xd9ad48}});
+  tunePlayerCoachGlassAndFinish(model);
   playerShell.clear();
   playerShell.add(model);
   playerShell.userData.modelLoaded=true;
