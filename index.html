@@ -369,6 +369,8 @@ const trafficModelAssets={};
 const trafficModelLoader=null;
 const trafficModelPromises=new Map();
 function loadTrafficModel(){return Promise.resolve(null);}
+// External GLB upgrades are disabled; traffic uses the current local fallback meshes.
+function upgradeTrafficVehicleModel(){return;}
 const trafficMats=[0xe4e0d2,0x1877a8,0xd9b33f,0x27764c,0x9b3c36,0xe8e8e8,0x4d5662,0x236b83];
 const trafficKinds=[
  {kind:'mini',w:2.05,h:2.35,d:6.2,color:0xd9b33f,weight:9,model:'minibus'},
