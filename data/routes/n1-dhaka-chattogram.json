@@ -1,0 +1,47 @@
+{
+  "id": "bd-n1-dhaka-chattogram",
+  "name": "Dhaka to Chattogram",
+  "road": {
+    "number": "N1",
+    "officialName": "Dhaka (Jatrabari)-Cumilla (Mainamati)-Chattogram-Teknaf Road",
+    "classification": "National Highway",
+    "officialTotalLengthKm": 462.254,
+    "authority": "Roads and Highways Department, Bangladesh",
+    "officialRoadUrl": "https://rhd.gov.bd/OnlineRoadNetwork/roaddetail.asp?RoadID=1958",
+    "chainageUrl": "https://rhd.gov.bd/OnlineRoadNetwork/roadlocation.asp?RoadID=1958&RoadName=Dhaka%20%28Jatrabari%29-Cumilla%20%28Mainamati%29-Chattogram-Teknaf%20Road&RoadNo=N1"
+  },
+  "gameSegment": {
+    "start": "Dhaka (Jatrabari)",
+    "destination": "Chattogram (Alangkar Mor)",
+    "geometryStatus": "pending",
+    "note": "This is route-planning metadata, not a navigable road geometry. Do not render straight-line waypoint connections as the real highway."
+  },
+  "officialDivisionChainages": [
+    { "division": "Narayanganj", "startKm": 0.000, "endKm": 38.040, "lengthKm": 38.040 },
+    { "division": "Cumilla", "startKm": 38.040, "endKm": 138.010, "lengthKm": 99.970 },
+    { "division": "Feni", "startKm": 138.010, "endKm": 165.325, "lengthKm": 27.315 },
+    { "division": "Chattogram", "startKm": 165.325, "endKm": 247.893, "lengthKm": 82.568 },
+    { "division": "Chattogram South", "startKm": 247.893, "endKm": 313.381, "lengthKm": 65.488 },
+    { "division": "Cox's Bazar", "startKm": 313.381, "endKm": 462.254, "lengthKm": 148.873 }
+  ],
+  "routePlanningWaypoints": [
+    "Jatrabari",
+    "Madanpur",
+    "Gazaria",
+    "Daudkandi",
+    "Nimsar",
+    "Suagazi Bazar",
+    "Mohammad Ali Bazar",
+    "Baraiyarhat",
+    "Barabkunda",
+    "Salimpur",
+    "City Gate",
+    "Alangkar Mor"
+  ],
+  "waypointSource": "Dhaka-Chattogram National Highway project location map, RHD project study.",
+  "attribution": [
+    "Roads and Highways Department (RHD), Bangladesh: https://rhd.gov.bd/OnlineRoadNetwork/roaddetail.asp?RoadID=1958",
+    "RHD N1 location chainages: https://rhd.gov.bd/OnlineRoadNetwork/roadlocation.asp?RoadID=1958&RoadNo=N1",
+    "Dhaka-Chattogram N1 project location map: https://gims.oneacebd.com/n1exp/storage/reports/2025-01-16_3.1_General%20Drawing.pdf"
+  ]
+}
