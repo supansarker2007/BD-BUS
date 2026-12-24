@@ -570,6 +570,16 @@ function createTrafficCoachFromPlayer(spec){
  scene.add(root);
  return {root,kind:spec.kind,speed:0,currentSpeed:0,dir:1,lane:0,baseX:0,offset:0,phase:Math.random()*Math.PI*2,spec,wheelMeshes,livery:'Hyundai Universe AC coach',skinIndex:0};
 }
+function makeRoundedVehicleShell(width,height,length,material,parent,centerY=0,corner=.18){
+ const shape=new THREE.Shape(),x=width*.5,y=height*.5,c=Math.min(corner,width*.12,height*.20);
+ shape.moveTo(-x+c,-y);shape.lineTo(x-c,-y);shape.quadraticCurveTo(x,-y,x,-y+c);
+ shape.lineTo(x,y-c);shape.quadraticCurveTo(x,y,x-c,y);
+ shape.lineTo(-x+c,y);shape.quadraticCurveTo(-x,y,-x,y-c);
+ shape.lineTo(-x,-y+c);shape.quadraticCurveTo(-x,-y,-x+c,-y);
+ const geo=new THREE.ExtrudeGeometry(shape,{depth:length,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:Math.min(c*.28,.075),bevelThickness:Math.min(c*.22,.06),curveSegments:5});
+ geo.translate(0,centerY,-length*.5);
+ const mesh=new THREE.Mesh(geo,material);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+}
 function makeTrafficVehicle(spec,index){
  const root=new THREE.Group(),dark=mat(0x171c20),rubber=mat(0x111416,.95),hub=mat(0xb8c0c3,.28),chrome=mat(0xb9c3c8,.24);
  const windowMat=new THREE.MeshPhysicalMaterial({color:0x315568,roughness:.16,metalness:.12,transparent:true,opacity:.78,clearcoat:.8,side:THREE.DoubleSide});
@@ -681,7 +691,7 @@ function makeTrafficVehicle(spec,index){
    const shellH=model==='hino1J'?h*.64:model==='hino8J'?h*.67:model==='ashokLeylandViking'?h*.66:model==='ashokLeylandLocal'?h*.62:model==='tataBusChassis'?h*.65:model==='mitsubishiFuso'?h*.69:model==='scaniaCoach'?h*.70:model==='volvoCoach'?h*.72:model==='manCoach'?h*.68:model==='mercedesCoach'?h*.71:model==='daewooCoach'?h*.67:model==='cityBus'?h*.63:h*.68;
    const shellW=model==='hino1J'?w*.94:model==='mitsubishiFuso'?w*.97:model==='ashokLeylandLocal'?w*.93:model==='tataBusChassis'?w*.95:model==='manCoach'?w*.95:w*.96;
    const shellD=model==='hyundaiUniverse'?d*.92:model==='hino1J'?d*.90:model==='hino8J'?d*.93:model==='ashokLeylandViking'?d*.95:model==='ashokLeylandLocal'?d*.91:model==='tataBusChassis'?d*.93:model==='volvoCoach'?d*.96:model==='manCoach'?d*.91:model==='daewooCoach'?d*.93:d*.94;
-   add(shellW,shellH,shellD,body,0,h*.49,0);
+   makeRoundedVehicleShell(shellW,shellH,shellD,body,root,h*.49,model==='cityBus'?.24:.20);
    // Distinct roof and shoulder profiles for the seven AC coach families.
    if(model==='hyundaiUniverse'){add(w*.90,.18,d*.18,body,0,h*.84,-d*.37);add(w*.86,.12,d*.16,band,0,h*.88,d*.22);}
    else if(model==='scaniaCoach'){add(w*.94,.16,d*.22,body,0,h*.87,.02);add(w*.88,.12,d*.15,dark,0,h*.91,-d*.30);}
