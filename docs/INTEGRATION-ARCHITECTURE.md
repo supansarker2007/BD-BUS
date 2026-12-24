@@ -30,7 +30,7 @@ The table was created and verified using a read-only table listing after creatio
 
 ## Required next backend step
 
-The current Render deployment is a **static site**. Browser code must not connect directly to PostgreSQL or contain a database password.
+The current Render game deployment is a **static site**. The separate Node API is live at https://bd-bus-api.onrender.com (Render service `srv-dcmgbcuq1p3s73d7dol0`). Browser code must not connect directly to PostgreSQL or contain a database password. The API health check is `/healthz`.
 
 Add a small trusted API service (Render web service or equivalent) that:
 - verifies Google/Neon Auth identity tokens server-side;
@@ -41,7 +41,7 @@ Add a small trusted API service (Render web service or equivalent) that:
 - never accepts arbitrary account_id from an unauthenticated client;
 - keeps secrets in server environment variables, never in GitHub or browser JS.
 
-Then configure the game client to call that API. Add Google OAuth only after the OAuth client credentials and approved origins are configured.
+Then configure the game client to call that API. The API code and service are deployed, but Google OAuth is intentionally pending: `GOOGLE_CLIENT_ID` is set to a placeholder until the user supplies/configures a Google Web OAuth client ID. Authenticated player routes therefore return 503 for now. Reward writes additionally require a short-lived HMAC token minted by a trusted server-side game event issuer; that issuer is not yet implemented.
 
 ## Figma
 
