@@ -718,9 +718,8 @@ function makeTrafficVehicle(spec,index){
    else if(model==='daewooCoach'){add(w*.92,.18,.14,body,0,h*.88,-d*.43);add(w*.78,.15,.09,dark,0,h*.29,-d*.515);}
    else if(model==='hyundaiUniverse'){add(w*.94,.16,.17,body,0,h*.91,-d*.43);add(w*.76,.10,.08,chrome,0,h*.34,-d*.515);}
    add(grilleW,model==='volvoCoach'?.31:model==='ashokLeylandViking'?.29:.24,.055,dark,0,grilleY,-d*.505);
-  add(grilleW,model==='volvoCoach'?.31:model==='ashokLeylandViking'?.29:.24,.055,dark,0,grilleY,-d*.505);
+  
   if(model==='ashokLeylandViking'||model==='ashokLeylandLocal'){
-   // Viking has a wide lower intake; the older local Leyland uses a flatter front.
    add(w*(model==='ashokLeylandViking'?.70:.62),model==='ashokLeylandViking'?.11:.09,.07,dark,0,h*(model==='ashokLeylandViking'?.30:.31),-d*.525);
    for(const side of [-1,1]){
     add(w*.17,.13,.055,chrome,side*w*.34,h*.43,-d*.535);
@@ -734,8 +733,7 @@ function makeTrafficVehicle(spec,index){
     add(w*.16,.11,.055,dark,side*w*.34,h*.42,-d*.535);
     add(w*.13,.07,.035,mat(0xf1ead7,.2),side*w*.34,h*.43,-d*.57);
    }
-  }
-   // Broad centre badge strip and compact paired grille openings.
+  }else if(model==='mitsubishiFuso'){
    add(w*.42,.055,.045,chrome,0,h*.55,-d*.535);
    for(const side of [-1,1])add(w*.13,.12,.055,dark,side*w*.20,h*.37,-d*.535);
   }else if(model==='hino8J'){
