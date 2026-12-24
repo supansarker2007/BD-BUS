@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "title": "BD BUS authored vehicle model bindings",
+  "status": "loader-ready-assets-not-yet-in-repository",
+  "note": "The Hino RM2 and Tata 1615 GLB files were generated from user-supplied OBJ files with custom fallback materials because original MTL/texture files were unavailable. Put the two GLBs at the exact paths below to activate runtime loading. Until then the game keeps its procedural traffic fallback.",
+  "models": [
+    {
+      "id": "hinoRm2",
+      "name": "Hino RM2 AC",
+      "file": "assets/models/Hino-RM2-AC-runtime.glb",
+      "role": "standard intercity bus",
+      "uniformScale": 0.86,
+      "rotationY": 0,
+      "trafficKind": "local"
+    },
+    {
+      "id": "tata1615",
+      "name": "Tata 1615",
+      "file": "assets/models/Tata-1615-runtime.glb",
+      "role": "10-wheel rigid truck",
+      "uniformScale": 0.82,
+      "rotationY": 180,
+      "trafficKind": "truck"
+    }
+  ],
+  "limitations": [
+    "The runtime GLB files are not yet committed to this repository, so live traffic will continue to use procedural fallback meshes.",
+    "Imported model wheel animation is disabled until wheel pivot nodes are verified.",
+    "Player cockpit bus has not been replaced; Hino RM2 is currently bound to standard intercity traffic only."
+  ]
+}
