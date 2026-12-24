@@ -9,6 +9,13 @@
 #hud{position:fixed;inset:0;pointer-events:none;padding:14px;display:flex;flex-direction:column;justify-content:space-between;text-shadow:0 2px 5px #000}
 .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.panel{background:#07111fbb;border:1px solid #ffffff26;border-radius:12px;padding:9px 12px;backdrop-filter:blur(8px)}.brand{font-weight:900;letter-spacing:2px;color:#7ce7ff}.sub{font-size:11px;color:#c6d7e5}.speed{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}.bottom{display:flex;justify-content:space-between;align-items:end;gap:12px}.controls{pointer-events:auto;display:flex;gap:10px;align-items:end}.cluster{display:flex;gap:8px}.ctrl{width:66px;height:66px;border-radius:50%;border:1px solid #ffffff55;background:#0b243bcc;color:white;font-weight:800;font-size:13px;touch-action:none}.ctrl.primary{background:#087e9bde}.ctrl:active{background:#19a6c5}.hint{font-size:11px;color:#d8e7f0;text-align:right;max-width:150px}#steerReadout{font-size:10px;color:#a9d9e7}
 #start{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#06101dcc,#06101d99);z-index:4}#start .card{padding:24px;text-align:center;background:#0b1b2deF;border:1px solid #ffffff30;border-radius:18px;width:min(88vw,360px)}#start h1{margin:0;color:#7ce7ff;letter-spacing:3px}#start button{margin-top:16px;border:0;border-radius:12px;padding:14px 28px;background:#0ca3c2;color:#00131a;font-weight:900;font-size:16px}
+
+#labOpen{position:fixed;right:12px;top:108px;z-index:8;border:1px solid #78dff5;background:#09283aee;color:#dffaff;border-radius:10px;padding:10px 12px;font-weight:800}
+#vehicleLab{display:none;position:fixed;z-index:9;left:12px;right:12px;top:12px;flex-direction:column;gap:8px;padding:12px;background:#071522ee;border:1px solid #8ceaff88;border-radius:14px;backdrop-filter:blur(10px);pointer-events:auto}
+.labHead,.labMeta,.labControls,.labAngles{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
+.labHead b,.labName{color:#7ce7ff;font-weight:900;letter-spacing:1px}.labName{font-size:18px}.labMeta,#vehicleLab p{font-size:11px;color:#c3d6e1;margin:0}
+#vehicleLab button{background:#12344a;color:#fff;border:1px solid #7adcf066;border-radius:8px;padding:8px 10px;font-weight:700}
+.labAngles{justify-content:flex-start}
 @media(min-width:800px){.ctrl{width:76px;height:76px}}
 
 #rotate{display:none;position:fixed;inset:0;z-index:10;background:#06101d;color:#fff;place-items:center;text-align:center;padding:24px}#rotate .inner{max-width:300px}#rotate .symbol{font-size:52px;color:#7ce7ff}#traffic{font-size:11px;color:#ffd27d}
@@ -966,6 +973,64 @@ for(let i=0;i<30;i++){
  v.speed=v.dir===1?(spec.kind==='mini'?18:spec.kind==='local'?22:spec.kind==='city'?16:28):(spec.kind==='car'?32:24);
  trafficVehicles.push(v);
 }
+
+// VEHICLE LAB: isolated model viewer with front/rear/side/three-quarter inspection.
+let vehicleLabMode=false,vehicleLabIndex=0,vehicleLabAngle=4,vehicleLabRoot=null,vehicleLabSaved=[];
+const vehicleLabAngles=[
+ {label:'FRONT',pos:[0,0,-1]},{label:'REAR',pos:[0,0,1]},
+ {label:'LEFT',pos:[-1,0,0]},{label:'RIGHT',pos:[1,0,0]},
+ {label:'3/4',pos:[-1,0.55,-1]}
+];
+const vehicleLabSpecs=trafficKinds.filter((v,i,a)=>a.findIndex(x=>x.model===v.model)===i);
+function vehicleLabOpen(){
+ if(vehicleLabMode)return;
+ vehicleLabMode=true;
+ vehicleLabSaved=scene.children.map(o=>[o,o.visible]);
+ scene.children.forEach(o=>{if(o!==sun && !(o instanceof THREE.HemisphereLight))o.visible=false;});
+ if(vehicleLabRoot){scene.remove(vehicleLabRoot);vehicleLabRoot=null;}
+ const spec=vehicleLabSpecs[vehicleLabIndex%vehicleLabSpecs.length];
+ vehicleLabRoot=makeTrafficVehicle({...spec,weight:1},9000+vehicleLabIndex);
+ vehicleLabRoot.root.position.set(0,0,0);
+ vehicleLabRoot.root.rotation.set(0,0,0);
+ vehicleLabRoot.root.visible=true;
+ vehicleLabRoot.root.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});
+ scene.add(vehicleLabRoot.root);
+ document.getElementById('vehicleLab').style.display='flex';
+ vehicleLabUpdate();
+}
+function vehicleLabClose(){
+ vehicleLabMode=false;
+ if(vehicleLabRoot){scene.remove(vehicleLabRoot.root);vehicleLabRoot=null;}
+ vehicleLabSaved.forEach(([o,v])=>o.visible=v);
+ document.getElementById('vehicleLab').style.display='none';
+}
+function vehicleLabUpdate(){
+ if(!vehicleLabRoot)return;
+ const spec=vehicleLabSpecs[vehicleLabIndex%vehicleLabSpecs.length];
+ document.getElementById('labName').textContent=(spec.model||spec.kind).replace(/([A-Z])/g,' $1').toUpperCase();
+ document.getElementById('labCount').textContent=(vehicleLabIndex+1)+' / '+vehicleLabSpecs.length;
+ document.getElementById('labAngle').textContent=vehicleLabAngles[vehicleLabAngle].label;
+ vehicleLabRoot.root.rotation.y=vehicleLabAngle===0?0:vehicleLabAngle===1?Math.PI:vehicleLabAngle===2?Math.PI/2:vehicleLabAngle===3?-Math.PI/2:Math.PI/4;
+}
+function vehicleLabStep(dir){
+ if(!vehicleLabMode)return;
+ vehicleLabIndex=(vehicleLabIndex+dir+vehicleLabSpecs.length)%vehicleLabSpecs.length;
+ if(vehicleLabRoot)scene.remove(vehicleLabRoot.root);
+ const spec=vehicleLabSpecs[vehicleLabIndex];
+ vehicleLabRoot=makeTrafficVehicle({...spec,weight:1},9000+vehicleLabIndex);
+ vehicleLabRoot.root.position.set(0,0,0);scene.add(vehicleLabRoot.root);
+ vehicleLabUpdate();
+}
+function vehicleLabSetAngle(n){vehicleLabAngle=n;vehicleLabUpdate();}
+const lab=document.createElement('div');lab.id='vehicleLab';
+lab.innerHTML='<div class="labHead"><b>BD BUS · VEHICLE LAB</b><button id="labClose">CLOSE</button></div><div class="labName" id="labName">MODEL</div><div class="labMeta"><span id="labCount"></span><span id="labAngle"></span></div><div class="labControls"><button id="labPrev">‹ PREV</button><button id="labNext">NEXT ›</button></div><div class="labAngles"><button data-angle="0">FRONT</button><button data-angle="1">REAR</button><button data-angle="2">LEFT</button><button data-angle="3">RIGHT</button><button data-angle="4">3/4</button></div><p>Model preview only · inspect each side before final approval</p>';
+document.body.appendChild(lab);
+document.getElementById('labClose').onclick=vehicleLabClose;
+document.getElementById('labPrev').onclick=()=>vehicleLabStep(-1);
+document.getElementById('labNext').onclick=()=>vehicleLabStep(1);
+lab.querySelectorAll('[data-angle]').forEach(b=>b.onclick=()=>vehicleLabSetAngle(Number(b.dataset.angle)));
+const labButton=document.createElement('button');labButton.id='labOpen';labButton.textContent='VEHICLE LAB';
+labButton.onclick=vehicleLabOpen;document.body.appendChild(labButton);
 function updateTraffic(dt){
  const jamPulse=(Math.sin(dist*.17)+1)*.5;
  for(const v of trafficVehicles){
@@ -1043,7 +1108,13 @@ function animate(){
  engineRpm=g?Math.min(2850,850+speed*[3.5,2.35,1.75,1.35,1.08,.88][currentGear-1]*15):Math.max(850,engineRpm-950*dt);gaugeNeedles[0].rotation.z=THREE.MathUtils.lerp(-1.05,1.05,THREE.MathUtils.clamp(speed/120,0,1));gaugeNeedles[1].rotation.z=THREE.MathUtils.lerp(-1.05,1.05,THREE.MathUtils.clamp((engineRpm-850)/2000,0,1));
  const wheelbase=6.2,maxSteer=.34,steerAngle=steer*maxSteer*(1-Math.min(speed/125,.62));const targetYawRate=-(speedMS/wheelbase)*Math.tan(steerAngle);yawRate=THREE.MathUtils.damp(yawRate,targetYawRate,2.8,dt);yaw+=yawRate*dt;bus.rotation.y=yaw;forward.set(-Math.sin(yaw),0,-Math.cos(yaw));bus.position.addScaledVector(forward,speedMS*dt);bus.position.x=THREE.MathUtils.clamp(bus.position.x,-4.85,4.85);for(const item of wheelMeshes){if(item.front)item.pivot.rotation.y=steerAngle;item.mesh.rotation.x-=speedMS*dt/.48;}const lateralAccel=speedMS*yawRate;bodyRoll=THREE.MathUtils.damp(bodyRoll,THREE.MathUtils.clamp(-lateralAccel*.022,-.12,.12),3.2,dt);const roadInput=sampleRoadBump(bus.position.z);const suspensionAccel=(roadInput-verticalBob)*42-suspensionVelocity*9;suspensionVelocity+=suspensionAccel*dt;verticalBob=THREE.MathUtils.clamp(verticalBob+suspensionVelocity*dt,-.16,.16);const pitchTarget=THREE.MathUtils.clamp((b?-.055:0)+(g?.018:0)+THREE.MathUtils.clamp(-yawRate*.025,-.025,.025),-.075,.045);bodyPitch=THREE.MathUtils.damp(bodyPitch,pitchTarget,4.5,dt);busBody.rotation.z=bodyRoll;busBody.rotation.x=bodyPitch;busBody.position.y=verticalBob;for(const item of wheelMeshes){item.pivot.position.y=.55-verticalBob*.55;}updateMapStreaming(bus.position.z,speed);updateTraffic(dt);let collision=false;for(const v of trafficVehicles){const dx=Math.abs(v.root.position.x-bus.position.x),dz=Math.abs(v.root.position.z-bus.position.z);if(dx<2.25&&dz<4.8){collision=true;}}if(collision){busBody.rotation.x=THREE.MathUtils.damp(busBody.rotation.x,-.025,5,dt);}else{busBody.rotation.x=THREE.MathUtils.damp(busBody.rotation.x,0,2,dt);}dist+=speedMS*dt/1000;document.getElementById('speed').textContent=Math.round(speed);document.getElementById('gear').textContent=speed<.5?'N':String(currentGear);document.getElementById('rpm').textContent=Math.round(engineRpm);document.getElementById('dist').textContent=dist.toFixed(2);const avgTraffic=trafficVehicles.reduce((a,v)=>a+(v.currentSpeed??v.speed)/Math.max(1,v.speed),0)/trafficVehicles.length;document.getElementById('traffic').textContent=avgTraffic<.28?'TRAFFIC: GRIDLOCK':avgTraffic<.58?'TRAFFIC: HEAVY':avgTraffic<.82?'TRAFFIC: BUSY':'TRAFFIC: MOVING';// No artificial end-of-road teleport: streamed road chunks continue ahead.
 }
-if(cameraMode==='cockpit'){
+if(vehicleLabMode){
+ const spec=vehicleLabSpecs[vehicleLabIndex%vehicleLabSpecs.length];
+ const radius=Math.max(spec.d||8,spec.h||3)*1.18;
+ const a=vehicleLabAngles[vehicleLabAngle].pos;
+ camera.position.set(a[0]*radius,Math.max(2.1,(spec.h||3)*.52)+a[1]*radius,a[2]*radius);
+ camera.lookAt(0,(spec.h||3)*.48,0);
+}else if(cameraMode==='cockpit'){
  const eye=busBody.localToWorld(new THREE.Vector3(.78,2.43,-2.02));
  const aim=busBody.localToWorld(new THREE.Vector3(.78,2.30,-22));
  camera.position.copy(eye);
