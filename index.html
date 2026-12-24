@@ -27,10 +27,10 @@
 <body>
 <div id="rotate"><div class="inner"><div class="symbol">↻</div><h2>ROTATE YOUR DEVICE</h2><p>BD BUS is designed for landscape screens only.</p></div></div>
 \n<div id="hud">
- <div class="top"><div class="panel"><div class="brand">BD BUS</div><div class="sub">BANGLADESH CITY TRAFFIC · PROTOTYPE</div></div><div class="panel"><div class="sub">ROUTE · LEFT-HAND TRAFFIC</div><b>Dhaka City</b><div class="sub">LOCAL BUS · MIXED TRAFFIC</div><div class="sub">MAP · <span id="mapChunks">0</span> ACTIVE CHUNKS</div><div id="traffic">TRAFFIC: HEAVY</div></div></div>
- <div class="bottom"><div class="panel"><div class="speed"><span id="speed">0</span> <small style="font-size:12px">km/h</small></div><div class="sub">GEAR <span id="gear">N</span> · RPM <span id="rpm">850</span> · DIST <span id="dist">0.0</span> km</div></div><div class="controls"><div class="cluster"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div><div class="cluster"><button class="ctrl" id="cameraMode">FPP</button></div><div class="cluster"><button class="ctrl primary" id="brake">BRAKE</button><button class="ctrl" id="reverse">REV</button><button class="ctrl primary" id="gas">GAS</button></div></div><div class="hint">Touch controls or use ← → and ↑ ↓ keys</div></div>
+ <div class="top"><div class="panel"><div class="brand">BD BUS · MAP STUDIO</div><div class="sub">BANGLADESH WORLD BUILD · VEHICLES DISABLED</div></div><div class="panel"><div class="sub">MAP AREA</div><b>Dhaka Region · Blockout</b><div class="sub">ROAD NETWORK · STREAMED TERRAIN</div><div class="sub">ACTIVE MAP CHUNKS · <span id="mapChunks">0</span></div><div class="sub">DRAG TO PAN · WHEEL TO ZOOM</div></div></div>
+ <div class="bottom"><div class="panel"><b>MAP DEVELOPMENT MODE</b><div class="sub">Roads · Junctions · River crossing · Terrain</div></div><div class="hint">Vehicles removed for map and road construction</div></div>
 </div>
-<div id="start"><div class="card"><h1>BD BUS</h1><p>Dhaka city left-lane traffic test</p><p class="sub">Bangladesh left-hand traffic · physics & traffic test</p><p class="sub">Performance target: 70–120 FPS · Snapdragon 8 Gen 2 class or newer recommended</p><p id="bootError" class="sub" role="status" style="color:#ffbd9c;max-width:320px"></p><button id="go">START ENGINE</button></div></div>
+<div id="start"><div class="card"><h1>BD BUS · MAP STUDIO</h1><p>Bangladesh map and road foundation</p><p class="sub">Vehicles are temporarily removed. First build the road network, terrain, rivers, bridges and settlements.</p><p id="bootError" class="sub" role="status" style="color:#ffbd9c;max-width:320px"></p><button id="go">OPEN MAP</button></div></div>
 <script>
 window.addEventListener('error',function(e){
  const box=document.getElementById('bootError');
@@ -239,6 +239,16 @@ function buildMapChunk(index){
  terrain.rotation.x=-Math.PI/2;terrain.position.set(0,-.08,centerZ);group.add(terrain);
  const roadPart=new THREE.Mesh(new THREE.PlaneGeometry(13,MAP_CHUNK_LENGTH),road);
  roadPart.rotation.x=-Math.PI/2;roadPart.position.set(0,0,centerZ);group.add(roadPart);
+ if(index%2===0){
+  const crossRoad=new THREE.Mesh(new THREE.PlaneGeometry(700,13),road);crossRoad.rotation.x=-Math.PI/2;crossRoad.position.set(0,.012,centerZ);group.add(crossRoad);
+  for(let x=-340;x<340;x+=12){const mark=new THREE.Mesh(new THREE.PlaneGeometry(5,.18),line);mark.rotation.x=-Math.PI/2;mark.position.set(x,.028,centerZ);group.add(mark);}
+ }
+ if(index%6===3){
+  const water=new THREE.Mesh(new THREE.PlaneGeometry(700,28),new THREE.MeshStandardMaterial({color:0x287f9b,roughness:.22,metalness:.08}));water.rotation.x=-Math.PI/2;water.position.set(0,-.16,centerZ);group.add(water);
+  const deck=new THREE.Mesh(new THREE.BoxGeometry(13,.72,42),streamedConcrete);deck.position.set(0,.62,centerZ);group.add(deck);
+  const deckRoad=new THREE.Mesh(new THREE.PlaneGeometry(12.5,42),road);deckRoad.rotation.x=-Math.PI/2;deckRoad.position.set(0,1.0,centerZ);group.add(deckRoad);
+  for(const side of [-1,1]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.22,.72,42),streamCurb);rail.position.set(side*6.25,1.34,centerZ);group.add(rail);}
+ }
  // Moving footpaths and kerbs: every road segment owns its own roadside geometry.
  for(const side of [-1,1]){
   const path=new THREE.Mesh(new THREE.PlaneGeometry(3.2,MAP_CHUNK_LENGTH),streamedConcrete);
@@ -547,6 +557,8 @@ function upgradePlayerBusModel(){
  playerShell.userData.modelLoaded=true;
 }
 upgradePlayerBusModel();
+// Map-first development: remove the player vehicle from the active scene.
+scene.remove(bus);
 const playerCoachShell=playerShell.getObjectByName('sculpted_Bangladesh_intercity_coach_shell');
 function makeSideLabel(textValue,color){
  const c=document.createElement('canvas');c.width=512;c.height=96;
@@ -1149,7 +1161,7 @@ function makeTrafficVehicle(spec,index){
 }
 const totalWeight=trafficKinds.reduce((a,b)=>a+b.weight,0);
 function chooseTraffic(){let n=Math.random()*totalWeight;for(const k of trafficKinds){n-=k.weight;if(n<=0)return k}return trafficKinds[0]}
-for(let i=0;i<30;i++){
+for(let i=0;i<0;i++){
  const spec=chooseTraffic(),v=makeTrafficVehicle(spec,i);
  upgradeTrafficVehicleModel(v);
  v.dir=(i%5===0)?-1:1; // a smaller opposing stream
@@ -1303,6 +1315,13 @@ document.getElementById('go').addEventListener('click',()=>{
  started=true;document.getElementById('start').style.display='none';
  if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});
 });
+let mapFocusX=0,mapFocusZ=-200,mapZoom=1,mapDrag=null;
+renderer.domElement.style.touchAction='none';
+renderer.domElement.addEventListener('pointerdown',e=>{mapDrag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);});
+renderer.domElement.addEventListener('pointermove',e=>{if(!mapDrag)return;const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;mapDrag={x:e.clientX,y:e.clientY};mapFocusX=THREE.MathUtils.clamp(mapFocusX-dx*.42*mapZoom,-260,260);mapFocusZ+=dy*.42*mapZoom;});
+renderer.domElement.addEventListener('pointerup',()=>mapDrag=null);
+renderer.domElement.addEventListener('pointercancel',()=>mapDrag=null);
+renderer.domElement.addEventListener('wheel',e=>{mapZoom=THREE.MathUtils.clamp(mapZoom+(e.deltaY>0?.08:-.08),.65,2.2);},{passive:true});
 let cameraMode='chase';
 document.getElementById('cameraMode').addEventListener('click',()=>{
  cameraMode=cameraMode==='chase'?'cockpit':'chase';
@@ -1321,49 +1340,11 @@ function animate(){
   else if(measuredFps>88&&renderScale<1)renderScale=Math.min(1,renderScale+.04);
   const nextDpr=Math.min(devicePixelRatio,perfProfile.maxDpr)*renderScale;
   if(Math.abs(renderer.getPixelRatio()-nextDpr)>.025){renderer.setPixelRatio(nextDpr);renderer.setSize(innerWidth,innerHeight,false);}
- }if(started&&!vehicleLabMode){const g=gas||keys.arrowup||keys.w,b=brake||keys.arrowdown||keys.s,r=reverseInput||keys.q,l=steerInput||((keys.arrowleft||keys.a)?-1:0)||((keys.arrowright||keys.d)?1:0);
- steer=THREE.MathUtils.damp(steer,l,2.7,dt);steeringAssembly.rotation.z=-steer*.82;
- // Six-speed automatic gearbox: engine torque falls as gears rise; shifts use vehicle speed.
- const upshift=[16,31,49,70,92],downshift=[0,12,25,42,62];
- if(speed<-.2)currentGear=0;else{if(currentGear<1)currentGear=1;while(currentGear<6&&speed>upshift[currentGear-1])currentGear++;while(currentGear>1&&speed<downshift[currentGear-1])currentGear--;}
- const gearPull=[1,.73,.54,.42,.34,.28][Math.max(0,currentGear-1)];
- const speedMS=speed/3.6,rolling=.13+Math.abs(speedMS)*.018;
- let acceleration=0;
- if(r){acceleration=speed>0?-7.2:-1.05;}else if(g){acceleration=speed<0?7.2:1.65*gearPull;}else{acceleration=speed>0?-rolling:speed<0?rolling:0;}
- if(b)acceleration+=speed>0?-7.2:speed<0?7.2:0;
- speed=THREE.MathUtils.clamp(speed+acceleration*3.6*dt,-10,95);
- engineRpm=g?Math.min(2850,1050+Math.abs(speed)*[3.5,2.35,1.75,1.35,1.08,.88][Math.max(0,currentGear-1)]*15+(Math.abs(speed)<2?850:0)):Math.max(850,engineRpm-950*dt);gaugeNeedles[0].rotation.z=THREE.MathUtils.lerp(-1.05,1.05,THREE.MathUtils.clamp(Math.abs(speed)/120,0,1));gaugeNeedles[1].rotation.z=THREE.MathUtils.lerp(-1.05,1.05,THREE.MathUtils.clamp((engineRpm-850)/2000,0,1));
- const wheelbase=6.2,maxSteer=.34,steerAngle=steer*maxSteer*(1-Math.min(speed/125,.62));const targetYawRate=-(speedMS/wheelbase)*Math.tan(steerAngle);yawRate=THREE.MathUtils.damp(yawRate,targetYawRate,2.8,dt);yaw+=yawRate*dt;bus.rotation.y=yaw;forward.set(-Math.sin(yaw),0,-Math.cos(yaw));const previousBusPosition=bus.position.clone();bus.position.addScaledVector(forward,speedMS*dt);bus.position.x=THREE.MathUtils.clamp(bus.position.x,-4.85,4.85);for(const item of wheelMeshes){if(item.front)item.pivot.rotation.y=steerAngle;item.mesh.rotation.x-=speedMS*dt/.48;}const lateralAccel=speedMS*yawRate;bodyRoll=THREE.MathUtils.damp(bodyRoll,THREE.MathUtils.clamp(-lateralAccel*.022,-.12,.12),3.2,dt);const roadInput=sampleRoadBump(bus.position.z);const suspensionAccel=(roadInput-verticalBob)*42-suspensionVelocity*9;suspensionVelocity+=suspensionAccel*dt;verticalBob=THREE.MathUtils.clamp(verticalBob+suspensionVelocity*dt,-.16,.16);const pitchTarget=THREE.MathUtils.clamp((b?-.055:0)+(g?.018:0)+THREE.MathUtils.clamp(-yawRate*.025,-.025,.025),-.075,.045);bodyPitch=THREE.MathUtils.damp(bodyPitch,pitchTarget,4.5,dt);busBody.rotation.z=bodyRoll;busBody.rotation.x=bodyPitch;busBody.position.y=verticalBob;for(const item of wheelMeshes){item.pivot.position.y=.55-verticalBob*.55;}updateMapStreaming(bus.position.z,speed);updateTraffic(dt);let collision=false;for(const v of trafficVehicles){const hit=vehicleFootprintsOverlap(bus.position.x,bus.position.z,yaw,1.43,6.05,v.root.position.x,v.root.position.z,v.root.rotation.y,(v.spec.w||2.5)*.5,(v.spec.d||6)*.5);if(hit){collision=true;if(v.hitCooldown<=0){let nx=v.root.position.x-bus.position.x,nz=v.root.position.z-bus.position.z;const nl=Math.hypot(nx,nz)||1;nx/=nl;nz/=nl;const impact=Math.max(3,Math.abs(speedMS)*.72);v.impactVX+=nx*impact;v.impactVZ+=nz*impact;v.hitCooldown=.42;v.currentSpeed=Math.max(0,(v.currentSpeed||0)-Math.min(14,Math.abs(speed)*.22));}break;}}if(!collision){for(const chunk of mapChunks.values()){if(chunk.parent!==scene)continue;for(const obstacle of chunk.userData.colliders||[]){if(vehicleFootprintsOverlap(bus.position.x,bus.position.z,yaw,1.43,6.05,obstacle.x,obstacle.z,0,obstacle.halfW,obstacle.halfD)){collision=true;break;}}if(collision)break;}}if(collision){bus.position.copy(previousBusPosition);speed*=.25;engineRpm=Math.max(engineRpm,1450);yawRate*=.55;busBody.rotation.x=THREE.MathUtils.damp(busBody.rotation.x,-.065,6,dt);bodyRoll=THREE.MathUtils.damp(bodyRoll,steer*.055,7,dt);suspensionVelocity+=.65;}else{busBody.rotation.x=THREE.MathUtils.damp(busBody.rotation.x,0,2,dt);}dist+=Math.abs(speedMS)*dt/1000;document.getElementById('speed').textContent=Math.round(speed);document.getElementById('gear').textContent=speed<-.2?'R':speed<.5?'N':String(currentGear);document.getElementById('rpm').textContent=Math.round(engineRpm);document.getElementById('dist').textContent=dist.toFixed(2);const avgTraffic=trafficVehicles.reduce((a,v)=>a+(v.currentSpeed??v.speed)/Math.max(1,v.speed),0)/trafficVehicles.length;document.getElementById('traffic').textContent=avgTraffic<.28?'TRAFFIC: GRIDLOCK':avgTraffic<.58?'TRAFFIC: HEAVY':avgTraffic<.82?'TRAFFIC: BUSY':'TRAFFIC: MOVING';// No artificial end-of-road teleport: streamed road chunks continue ahead.
-}
-if(vehicleLabMode){
- const spec=vehicleLabSpecs[vehicleLabIndex%vehicleLabSpecs.length];
- const radius=Math.max(spec.d||8,spec.h||3)*1.18*vehicleLabZoom;
- const a=vehicleLabAngles[vehicleLabAngle].pos;
- camera.position.set(a[0]*radius,Math.max(2.1,(spec.h||3)*.52)+a[1]*radius,a[2]*radius);
- camera.lookAt(0,(spec.h||3)*.48,0);
-}else if(cameraMode==='cockpit'){
- // In-cabin camera must see through the coach shell; retain windows, frames and cockpit details.
- if(playerCoachShell)playerCoachShell.visible=false;
- const eye=busBody.localToWorld(new THREE.Vector3(.78,2.42,-1.72));
- const aim=busBody.localToWorld(new THREE.Vector3(.78,2.34,-24));
- camera.position.copy(eye);
- camera.lookAt(aim);
- }else{
- if(playerCoachShell)playerCoachShell.visible=true;
- // CarX Street-inspired low, close chase camera with speed-aware distance and steering-side framing.
- const speedBlend=THREE.MathUtils.clamp(speed/110,0,1);
- const chaseDistance=13.2+speedBlend*2.8;
- const chaseHeight=4.35+speedBlend*.55;
- const chaseSide=THREE.MathUtils.clamp(steer*.95,-.95,.95);
- const camTarget=bus.localToWorld(new THREE.Vector3(chaseSide,chaseHeight,chaseDistance));
- camera.position.lerp(camTarget,1-Math.exp(-5.4*dt));
- const lookTarget=bus.localToWorld(new THREE.Vector3(0,1.65,-7.5-speedBlend*2.2));
- camera.lookAt(lookTarget);
- camera.fov=THREE.MathUtils.damp(camera.fov,65+speedBlend*6,2.4,dt);
- camera.updateProjectionMatrix();
- }
-horizonRing.position.set(bus.position.x,0,bus.position.z);renderer.render(scene,camera)}
-updateMapStreaming(bus.position.z,0);animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+ }if(started){updateMapStreaming(mapFocusZ,0);}
+ camera.position.set(mapFocusX,105*mapZoom,mapFocusZ+115*mapZoom);
+ camera.lookAt(mapFocusX,0,mapFocusZ);
+ renderer.render(scene,camera)}
+updateMapStreaming(mapFocusZ,0);animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 addEventListener('error',e=>{const box=document.getElementById('bootError');if(box){box.textContent='Game error: '+(e.message||'Unable to load graphics module');document.getElementById('start').style.display='grid';}});
 addEventListener('unhandledrejection',e=>{const box=document.getElementById('bootError');if(box){box.textContent='Startup error: '+String(e.reason?.message||e.reason||'unknown');document.getElementById('start').style.display='grid';}});
 </script>
