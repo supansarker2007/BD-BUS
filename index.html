@@ -153,7 +153,7 @@ function buildMapChunk(index){
  roadPart.rotation.x=-Math.PI/2;roadPart.position.set(0,0,centerZ);group.add(roadPart);
  // Moving footpaths and kerbs: every road segment owns its own roadside geometry.
  for(const side of [-1,1]){
-  const path=new THREE.Mesh(new THREE.PlaneGeometry(3.2,MAP_CHUNK_LENGTH),streamConcrete);
+  const path=new THREE.Mesh(new THREE.PlaneGeometry(3.2,MAP_CHUNK_LENGTH),streamedConcrete);
   path.rotation.x=-Math.PI/2;path.position.set(side*8.1,.035,centerZ);group.add(path);
   const kerb=new THREE.Mesh(new THREE.BoxGeometry(.22,.22,MAP_CHUNK_LENGTH),streamCurb);
   kerb.position.set(side*6.62,.11,centerZ);group.add(kerb);
