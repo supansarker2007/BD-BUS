@@ -119,6 +119,234 @@
       "name": "Tisha Group Transport",
       "file": "data/vehicles/operators/tisha.json",
       "status": "reference_pending"
+    },
+    {
+      "id": "achim",
+      "name": "Achim Paribahan",
+      "file": "data/vehicles/operators/achim.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "active",
+      "name": "Active Paribahan",
+      "file": "data/vehicles/operators/active.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "agradut",
+      "name": "Agradut",
+      "file": "data/vehicles/operators/agradut.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "alif",
+      "name": "Alif Bus",
+      "file": "data/vehicles/operators/alif.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "anabil",
+      "name": "Anabil Super",
+      "file": "data/vehicles/operators/anabil.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "balaka",
+      "name": "Balaka Paribahan",
+      "file": "data/vehicles/operators/balaka.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "basumati",
+      "name": "Basumati Transport",
+      "file": "data/vehicles/operators/basumati.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "bhuiyan",
+      "name": "Bhuiyan Paribahan",
+      "file": "data/vehicles/operators/bhuiyan.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "bihanga",
+      "name": "Bihanga Paribahan",
+      "file": "data/vehicles/operators/bihanga.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "bikalpa-auto",
+      "name": "Bikalpa Auto Service",
+      "file": "data/vehicles/operators/bikalpa-auto.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "bikalpa-city",
+      "name": "Bikalpa City Super Service",
+      "file": "data/vehicles/operators/bikalpa-city.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "projapati",
+      "name": "Projapati Paribahan",
+      "file": "data/vehicles/operators/projapati.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "provati-banasree",
+      "name": "Provati Banasree",
+      "file": "data/vehicles/operators/provati-banasree.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "purbachol",
+      "name": "Purbachol Logistics and Transport",
+      "file": "data/vehicles/operators/purbachol.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "raida",
+      "name": "Raida",
+      "file": "data/vehicles/operators/raida.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "trust-city",
+      "name": "Trust Transport Services",
+      "file": "data/vehicles/operators/trust-city.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "turag",
+      "name": "Great Turag",
+      "file": "data/vehicles/operators/turag.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "victor-classic",
+      "name": "Victor Classic",
+      "file": "data/vehicles/operators/victor-classic.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "victor",
+      "name": "Victor Paribahan",
+      "file": "data/vehicles/operators/victor.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "vip-27",
+      "name": "VIP 27",
+      "file": "data/vehicles/operators/vip-27.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "welcome",
+      "name": "Welcome Paribahan",
+      "file": "data/vehicles/operators/welcome.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "ajmeri-glory",
+      "name": "Ajmeri Glory",
+      "file": "data/vehicles/operators/ajmeri-glory.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "akash",
+      "name": "Akash Paribahan",
+      "file": "data/vehicles/operators/akash.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "ashulia-classic",
+      "name": "Ashulia Classic",
+      "file": "data/vehicles/operators/ashulia-classic.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "bikash",
+      "name": "Bikash Paribahan",
+      "file": "data/vehicles/operators/bikash.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "boishakhi",
+      "name": "Boishakhi Paribahan",
+      "file": "data/vehicles/operators/boishakhi.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "paristhan",
+      "name": "Paristhan",
+      "file": "data/vehicles/operators/paristhan.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "shikhor",
+      "name": "Shikhor Paribahan",
+      "file": "data/vehicles/operators/shikhor.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "trans-silva",
+      "name": "Trans Silva",
+      "file": "data/vehicles/operators/trans-silva.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "supravat",
+      "name": "Supravat",
+      "file": "data/vehicles/operators/supravat.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "taranga-plus",
+      "name": "Taranga Plus",
+      "file": "data/vehicles/operators/taranga-plus.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "rajdhani-super",
+      "name": "Rajdhani Super",
+      "file": "data/vehicles/operators/rajdhani-super.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "sakalpa",
+      "name": "Sakalpa Transport",
+      "file": "data/vehicles/operators/sakalpa.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "thikana-express",
+      "name": "Thikana Express",
+      "file": "data/vehicles/operators/thikana-express.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "airport-bangabandhu",
+      "name": "Airport Bangabandhu Avenue Paribahan",
+      "file": "data/vehicles/operators/airport-bangabandhu.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "asmani",
+      "name": "Asmani Paribahan",
+      "file": "data/vehicles/operators/asmani.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "arnob",
+      "name": "Arnob Paribahan",
+      "file": "data/vehicles/operators/arnob.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "9-no",
+      "name": "9 No. Bus",
+      "file": "data/vehicles/operators/9-no.json",
+      "status": "reference_pending"
     }
   ]
 }
