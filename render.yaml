@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: bd-bus
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: .
+    autoDeploy: true
