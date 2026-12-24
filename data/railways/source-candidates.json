@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "dataset": "bangladesh-railway-network",
+  "status": "candidate-sources-only-not-approved-for-game-import",
+  "authoritativePreferredSource": {
+    "publisher": "Bangladesh Railway",
+    "description": "Request current field-measured East Zone and West Zone GIS railway data and confirm commercial redistribution permission.",
+    "geometryImported": false,
+    "licenseConfirmed": false
+  },
+  "candidates": [
+    {
+      "id": "lged-bgd-trs-railways",
+      "service": "https://services.arcgis.com/5T5nSi527N4F7luB/ArcGIS/rest/services/Bangladesh_GIS_Base_Data/FeatureServer/11",
+      "crs": "EPSG:3857",
+      "geometry": "polyline",
+      "coverage": "needs-validation",
+      "license": "unverified",
+      "approvedForGame": false
+    },
+    {
+      "id": "biwta-topo-railroads",
+      "service": "https://services.arcgis.com/zmBQLV64TsFvEpV0/ArcGIS/rest/services/BIWTA_Topo/FeatureServer/5",
+      "crs": "EPSG:3857",
+      "geometry": "polyline",
+      "coverage": "needs-validation",
+      "license": "unverified",
+      "approvedForGame": false
+    },
+    {
+      "id": "icimod-bangladesh-basemap-railroad",
+      "service": "https://geoapps.icimod.org/icimodarcgis/rest/services/Bangladesh/Basemap/MapServer/3",
+      "crs": "EPSG:4326",
+      "geometry": "polyline",
+      "coverage": "partial-or-unknown",
+      "license": "unverified",
+      "approvedForGame": false
+    },
+    {
+      "id": "global-map-bangladesh-2016-railroads",
+      "service": "https://geodata.lib.utexas.edu/catalog/stanford-wb391rx6323",
+      "crs": "unknown",
+      "geometry": "polyline",
+      "coverage": "national-historical",
+      "license": "non-commercial-only-unless-permission",
+      "approvedForGame": false
+    }
+  ],
+  "runtimePlan": {
+    "streaming": true,
+    "nearPlayer": "3d",
+    "stationsBridgesAndLevelCrossings": "detailed-3d",
+    "distant": "simplified-lod",
+    "wholeCountryLoadedAtOnce": false
+  }
+}
