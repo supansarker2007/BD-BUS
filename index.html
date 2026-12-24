@@ -19,7 +19,7 @@
 <div id="rotate"><div class="inner"><div class="symbol">↻</div><h2>ROTATE YOUR DEVICE</h2><p>BD BUS is designed for landscape screens only.</p></div></div>
 \n<div id="hud">
  <div class="top"><div class="panel"><div class="brand">BD BUS</div><div class="sub">BANGLADESH CITY TRAFFIC · PROTOTYPE</div></div><div class="panel"><div class="sub">ROUTE · LEFT-HAND TRAFFIC</div><b>Dhaka City</b><div class="sub">LOCAL BUS · MIXED TRAFFIC</div><div class="sub">MAP · <span id="mapChunks">0</span> ACTIVE CHUNKS</div><div id="traffic">TRAFFIC: HEAVY</div></div></div>
- <div class="bottom"><div class="panel"><div class="speed"><span id="speed">0</span> <small style="font-size:12px">km/h</small></div><div class="sub">GEAR <span id="gear">N</span> · RPM <span id="rpm">850</span> · DIST <span id="dist">0.0</span> km</div></div><div class="controls"><div class="cluster"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div><div class="cluster"><button class="ctrl" id="cameraMode">CAM</button></div><div class="cluster"><button class="ctrl primary" id="brake">BRAKE</button><button class="ctrl primary" id="gas">GAS</button></div></div><div class="hint">Touch controls or use ← → and ↑ ↓ keys</div></div>
+ <div class="bottom"><div class="panel"><div class="speed"><span id="speed">0</span> <small style="font-size:12px">km/h</small></div><div class="sub">GEAR <span id="gear">N</span> · RPM <span id="rpm">850</span> · DIST <span id="dist">0.0</span> km</div></div><div class="controls"><div class="cluster"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div><div class="cluster"><button class="ctrl" id="cameraMode">FPP</button></div><div class="cluster"><button class="ctrl primary" id="brake">BRAKE</button><button class="ctrl primary" id="gas">GAS</button></div></div><div class="hint">Touch controls or use ← → and ↑ ↓ keys</div></div>
 </div>
 <div id="start"><div class="card"><h1>BD BUS</h1><p>Dhaka city left-lane traffic test</p><p class="sub">Bangladesh left-hand traffic · physics & traffic test</p><p class="sub">Performance target: 70–120 FPS · Snapdragon 8 Gen 2 class or newer recommended</p><p id="bootError" class="sub" role="status" style="color:#ffbd9c;max-width:320px"></p><button id="go">START ENGINE</button></div></div>
 <script>
@@ -450,7 +450,7 @@ document.getElementById('go').addEventListener('click',()=>{
 let cameraMode='chase';
 document.getElementById('cameraMode').addEventListener('click',()=>{
  cameraMode=cameraMode==='chase'?'cockpit':'chase';
- document.getElementById('cameraMode').textContent=cameraMode==='chase'?'CAM':'EXT';
+ document.getElementById('cameraMode').textContent=cameraMode==='chase'?'FPP':'EXT';
 });
 const clock=new THREE.Clock();const forward=new THREE.Vector3();
 let perfFrames=0,perfElapsed=0,renderScale=1,measuredFps=0;
