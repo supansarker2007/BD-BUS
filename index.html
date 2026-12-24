@@ -1287,11 +1287,17 @@ if(vehicleLabMode){
  camera.position.copy(eye);
  camera.lookAt(aim);
  }else{
- // Elevated, wider chase framing keeps the full coach visible in landscape view.
- const camTarget=bus.localToWorld(new THREE.Vector3(0,8.2,22.5));
- camera.position.lerp(camTarget,1-Math.exp(-3.2*dt));
- const lookTarget=bus.localToWorld(new THREE.Vector3(0,1.75,-7));
+ // CarX Street-inspired low, close chase camera with speed-aware distance and steering-side framing.
+ const speedBlend=THREE.MathUtils.clamp(speed/110,0,1);
+ const chaseDistance=13.2+speedBlend*2.8;
+ const chaseHeight=4.35+speedBlend*.55;
+ const chaseSide=THREE.MathUtils.clamp(steer*.95,-.95,.95);
+ const camTarget=bus.localToWorld(new THREE.Vector3(chaseSide,chaseHeight,chaseDistance));
+ camera.position.lerp(camTarget,1-Math.exp(-5.4*dt));
+ const lookTarget=bus.localToWorld(new THREE.Vector3(0,1.65,-7.5-speedBlend*2.2));
  camera.lookAt(lookTarget);
+ camera.fov=THREE.MathUtils.damp(camera.fov,65+speedBlend*6,2.4,dt);
+ camera.updateProjectionMatrix();
  }
 horizonRing.position.set(bus.position.x,0,bus.position.z);renderer.render(scene,camera)}
 updateMapStreaming(bus.position.z,0);animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
