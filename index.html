@@ -668,10 +668,17 @@ function makeTrafficVehicle(spec,index){
   const double=spec.kind==='double',rows=double?2:1,model=spec.model||'localBus';
   const panes=spec.windowCount||(spec.kind==='mini'?3:spec.kind==='city'?5:6);
   const nonAc=spec.ac===false,frameY=nonAc?.06:0;
-  const shellH=model==='hino1J'?h*.64:model==='hino8J'?h*.67:model==='ashokLeylandViking'?h*.66:model==='mitsubishiFuso'?h*.69:model==='scaniaCoach'?h*.70:model==='cityBus'?h*.63:h*.68;
-  const shellW=model==='hino1J'?w*.94:model==='mitsubishiFuso'?w*.97:w*.96;
-  const shellD=model==='hyundaiUniverse'?d*.92:model==='hino1J'?d*.90:model==='hino8J'?d*.93:model==='ashokLeylandViking'?d*.95:d*.94;
-  add(shellW,shellH,shellD,body,0,h*.49,0);
+   const shellH=model==='hino1J'?h*.64:model==='hino8J'?h*.67:model==='ashokLeylandViking'?h*.66:model==='mitsubishiFuso'?h*.69:model==='scaniaCoach'?h*.70:model==='volvoCoach'?h*.72:model==='manCoach'?h*.68:model==='mercedesCoach'?h*.71:model==='daewooCoach'?h*.67:model==='cityBus'?h*.63:h*.68;
+   const shellW=model==='hino1J'?w*.94:model==='mitsubishiFuso'?w*.97:model==='manCoach'?w*.95:w*.96;
+   const shellD=model==='hyundaiUniverse'?d*.92:model==='hino1J'?d*.90:model==='hino8J'?d*.93:model==='ashokLeylandViking'?d*.95:model==='volvoCoach'?d*.96:model==='manCoach'?d*.91:model==='daewooCoach'?d*.93:d*.94;
+   add(shellW,shellH,shellD,body,0,h*.49,0);
+   // Distinct roof and shoulder profiles for the seven AC coach families.
+   if(model==='hyundaiUniverse'){add(w*.90,.18,d*.18,body,0,h*.84,-d*.37);add(w*.86,.12,d*.16,band,0,h*.88,d*.22);}
+   else if(model==='scaniaCoach'){add(w*.94,.16,d*.22,body,0,h*.87,.02);add(w*.88,.12,d*.15,dark,0,h*.91,-d*.30);}
+   else if(model==='volvoCoach'){add(w*.88,.22,d*.20,body,0,h*.88,.02);add(w*.92,.10,d*.24,band,0,h*.90,d*.18);}
+   else if(model==='manCoach'){add(w*.92,.12,d*.18,body,0,h*.85,-d*.02);add(w*.84,.10,d*.12,dark,0,h*.89,d*.28);}
+   else if(model==='mercedesCoach'){add(w*.90,.17,d*.16,body,0,h*.88,-d*.04);add(w*.86,.09,d*.12,chrome,0,h*.91,d*.28);}
+   else if(model==='daewooCoach'){add(w*.90,.12,d*.16,body,0,h*.84,.02);add(w*.82,.10,d*.18,band,0,h*.87,-d*.25);}
   add(w*.98,.17,d*.94,band,0,h*.31,0);add(w*.97,.07,d*.94,accent,0,h*.42,0);add(w*.92,.13,d*.88,chrome,0,.50,0);
   // Distinct roof crowns and front/rear shoulder shapes by chassis family.
   if(model==='hyundaiUniverse'||model==='volvoCoach')add(w*.88,.09,d*.82,body,0,h*.86,0);
@@ -698,11 +705,17 @@ function makeTrafficVehicle(spec,index){
   pane(w*.78,h*.27,.05,0,h*.78,-d*.48);pane(w*.74,h*.22,.05,0,h*.76,d*.48);
   add(w*.74,.16,.06,dark,0,h*.98,-d*.49);
   // Brand-family-specific fascia signatures and non-AC/AC roof treatment (unlicensed, abstract details).
-  const grilleY=h*(model==='hino1J'||model==='hino8J'||model==='ashokLeylandViking'?.39:.43);
-  const grilleW=w*(model==='scaniaCoach'?.31:model==='volvoCoach'?.42:model==='mercedesCoach'?.34:model==='hino1J'?.30:model==='ashokLeylandViking'?.44:.38);
-  const frontScreenW=w*(model==='hyundaiUniverse'?.90:model==='scaniaCoach'?.84:model==='hino1J'?.72:model==='hino8J'?.78:model==='mitsubishiFuso'?.86:.80);
-  const screenH=h*(nonAc?.22:model==='volvoCoach'?.30:.27);
-  pane(frontScreenW,screenH,.055,0,h*(nonAc?.75:.78),-d*.48);
+   const grilleY=h*(model==='hino1J'||model==='hino8J'||model==='ashokLeylandViking'?.39:model==='scaniaCoach'?.42:.43);
+   const grilleW=w*(model==='scaniaCoach'?.31:model==='volvoCoach'?.42:model==='manCoach'?.36:model==='mercedesCoach'?.34:model==='hino1J'?.30:model==='ashokLeylandViking'?.44:model==='daewooCoach'?.46:.38);
+   const frontScreenW=w*(model==='hyundaiUniverse'?.90:model==='scaniaCoach'?.84:model==='volvoCoach'?.88:model==='manCoach'?.82:model==='mercedesCoach'?.86:model==='daewooCoach'?.78:model==='hino1J'?.72:model==='hino8J'?.78:model==='mitsubishiFuso'?.86:.80);
+   const screenH=h*(nonAc?.22:model==='volvoCoach'?.31:model==='scaniaCoach'?.29:model==='manCoach'?.27:.27);
+   pane(frontScreenW,screenH,.055,0,h*(nonAc?.75:model==='volvoCoach'?.80:.78),-d*.48);
+   if(model==='volvoCoach'||model==='scaniaCoach'){add(w*.90,.16,.18,body,0,h*.91,-d*.43);add(w*.82,.12,.10,dark,0,h*.31,-d*.515);}
+   else if(model==='manCoach'){add(w*.86,.14,.16,body,0,h*.89,-d*.43);add(w*.72,.12,.10,dark,0,h*.30,-d*.515);}
+   else if(model==='mercedesCoach'){add(w*.90,.12,.14,body,0,h*.90,-d*.43);add(w*.60,.10,.08,dark,0,h*.32,-d*.515);}
+   else if(model==='daewooCoach'){add(w*.92,.18,.14,body,0,h*.88,-d*.43);add(w*.78,.15,.09,dark,0,h*.29,-d*.515);}
+   else if(model==='hyundaiUniverse'){add(w*.94,.16,.17,body,0,h*.91,-d*.43);add(w*.76,.10,.08,chrome,0,h*.34,-d*.515);}
+   add(grilleW,model==='volvoCoach'?.31:model==='ashokLeylandViking'?.29:.24,.055,dark,0,grilleY,-d*.505);
   add(grilleW,model==='volvoCoach'?.31:model==='ashokLeylandViking'?.29:.24,.055,dark,0,grilleY,-d*.505);
   if(model==='ashokLeylandViking'){
    // Tall, wide lower intake and split rectangular lamp pockets.
@@ -728,8 +741,11 @@ function makeTrafficVehicle(spec,index){
     add(.13,.09,.07,chrome,gx,grilleY+(k%2?.12:-.12),-d*.54);
    }else add(model==='mercedesCoach'?.055:grilleW*.075,.035,.06,chrome,gx,grilleY+(model==='mercedesCoach'?-.12+k*.048:0),-d*.54);
   }
-  if(model==='hyundaiUniverse')add(w*.54,.055,.045,chrome,0,h*.57,-d*.535);
-  if(model==='daewooCoach')add(w*.25,.07,.06,chrome,0,h*.31,-d*.535);
+   if(model==='hyundaiUniverse')add(w*.54,.055,.045,chrome,0,h*.57,-d*.535);
+   if(model==='manCoach'){add(w*.22,.14,.07,chrome,0,h*.52,-d*.54);for(const side of [-1,1])add(w*.18,.10,.06,dark,side*w*.27,h*.32,-d*.53);}
+   if(model==='mercedesCoach'){add(.18,.18,.07,chrome,0,h*.55,-d*.545);for(let a=0;a<3;a++){const spoke=add(.018,.12,.025,chrome,0,h*.55,-d*.57);spoke.rotation.z=a*Math.PI/3;}}
+   if(model==='scaniaCoach'){add(w*.16,.12,.06,chrome,0,h*.55,-d*.55);for(let j=0;j<3;j++)add(w*.72,.025,.05,chrome,0,h*.28+j*.055,-d*.54);}
+   if(model==='daewooCoach'){add(w*.25,.07,.06,chrome,0,h*.31,-d*.535);for(const side of [-1,1])add(w*.16,.07,.05,chrome,side*w*.31,h*.35,-d*.54);}
   if(spec.ac!==false){add(w*.48,.16,d*.22,dark,0,h*1.04,d*.13);add(w*.30,.07,d*.16,chrome,0,h*1.13,d*.13);}
   else {for(const side of [-1,1])for(let j=0;j<3;j++)add(.035,.07,.24,chrome,side*w*.505,h*.96,-d*.30+j*.28);}
  }else if(isPickup){
