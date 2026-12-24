@@ -396,7 +396,7 @@ const vehicleSkinPalettes={
 function recolorVehicleTexture(sourceTexture,skin){
  const image=sourceTexture&&sourceTexture.image;
  if(!image||!image.width||!image.height)return null;
- const cacheKey=[skin.name,image.src||image.currentSrc||image.width+'x'+image.height].join(':');
+ const cacheKey=[skin.name,sourceTexture.uuid,image.width+'x'+image.height].join(':');
  if(vehicleSkinTextureCache.has(cacheKey))return vehicleSkinTextureCache.get(cacheKey);
  try{
   const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
