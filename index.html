@@ -758,12 +758,55 @@ function makeTrafficVehicle(spec,index){
    add(.28,.07,.42,chrome,side*w*.48,.31,cabZ+cabD*.32);
   }
  }else if(isVan){
-  // Tall MPV/van silhouettes: Noah has a tapered greenhouse; HiAce has a cab-forward square profile.
-  const hiace=spec.model==='toyotaHiAce',cabD=hiace?d*.72:d*.62,cabZ=hiace?-d*.02:-d*.01;
-  add(w*.98,h*.42,d*.94,body,0,h*.38,0);add(w*.91,h*.48,cabD,body,0,h*.79,cabZ);
-  pane(w*.82,h*.25,.05,0,h*.86,cabZ-cabD*.5-.025);pane(w*.78,h*.23,.05,0,h*.84,cabZ+cabD*.5+.025);
-  for(const side of [-1,1]){for(let j=0;j<(hiace?3:2);j++){const z=-cabD*.30+j*cabD*.30;pane(.045,h*.27,cabD*.25,side*w*.49,h*.82,z);}add(.055,.05,cabD*.72,chrome,side*w*.50,h*.58,cabZ);}
-  add(w*.78,.12,.08,chrome,0,h*.29,-d*.48);
+  const hiace=spec.model==='toyotaHiAce';
+  // Noah: low-nose family MPV with swept windscreen, large greenhouse and sliding doors.
+  // HiAce: upright cab-forward commercial van with short nose and tall square cargo cabin.
+  if(hiace){
+   add(w*.98,h*.48,d*.94,body,0,h*.39,0);
+   add(w*.96,h*.45,d*.70,body,0,h*.78,-d*.015);
+   add(w*.92,h*.17,d*.22,body,0,h*.43,-d*.39);
+   pane(w*.83,h*.30,.055,0,h*.82,-d*.372);
+   pane(w*.82,h*.27,.055,0,h*.82,d*.372);
+   for(const side of [-1,1]){
+    for(let j=0;j<3;j++){
+     const z=-d*.29+j*d*.29;
+     pane(.05,h*.28,d*.23,side*w*.49,h*.82,z);
+     add(.035,h*.32,.035,dark,side*w*.505,h*.82,z+d*.115);
+    }
+    // Sliding side door, recessed handle and lower protective rub strip.
+    add(.025,h*.59,d*.43,dark,side*w*.495,h*.60,d*.015);
+    add(.04,.045,.16,chrome,side*w*.515,h*.70,-d*.04);
+    add(.025,.07,d*.78,chrome,side*w*.505,h*.26,0);
+    add(.07,.06,.20,chrome,side*w*.52,h*.55,-d*.30);
+   }
+   add(w*.72,.11,.08,chrome,0,h*.29,-d*.495);
+   add(w*.78,.13,.08,chrome,0,h*.29,d*.495);
+   // Tall rear door split and vertical tail lamps.
+   add(.025,h*.48,.035,dark,0,h*.64,d*.481);
+   for(const side of [-1,1])add(.10,h*.34,.055,mat(0xc5322b,.3),side*w*.42,h*.58,d*.49);
+  }else{
+   const cabinD=d*.66;
+   add(w*.98,h*.37,d*.94,body,0,h*.37,0);
+   // Sloped front and rear roof transitions give the MPV a softer one-box profile.
+   add(w*.91,h*.47,cabinD,body,0,h*.78,-d*.015);
+   pane(w*.84,h*.29,.055,0,h*.84,-d*.35);
+   pane(w*.78,h*.25,.055,0,h*.83,d*.35);
+   for(const side of [-1,1]){
+    for(let j=0;j<2;j++){
+     const z=-d*.20+j*d*.40;
+     pane(.05,h*.29,d*.31,side*w*.49,h*.81,z);
+     add(.035,h*.33,.035,dark,side*w*.505,h*.81,z+d*.155);
+    }
+    // Sliding rear passenger door and its track are distinct from HiAce's cargo door.
+    add(.025,h*.53,d*.40,dark,side*w*.495,h*.60,d*.06);
+    add(.04,.045,.14,chrome,side*w*.515,h*.70,-d*.08);
+    add(.025,.035,d*.65,chrome,side*w*.505,h*.25,.02);
+    add(.065,.065,.18,chrome,side*w*.52,h*.55,-d*.29);
+   }
+   add(w*.80,.12,.07,chrome,0,h*.30,-d*.48);
+   add(w*.76,.10,.07,chrome,0,h*.29,d*.48);
+   for(const side of [-1,1])add(.09,h*.30,.055,mat(0xc5322b,.3),side*w*.42,h*.55,d*.49);
+  }
  }else if(isCar){
   const model=spec.model||'sedan';
   const german=model==='bmw3Series'||model==='audiA4'||model==='mercedesCClass';
