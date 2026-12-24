@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "project": "BD BUS",
+  "operatorId": "shyamoli",
+  "operatorName": "Shyamoli Paribahan",
+  "category": "Bangladesh bus operator / livery reference",
+  "modelGeometry": {
+    "editable": false,
+    "sourceOfTruth": "vehicle model files",
+    "note": "Operator livery must never change the underlying bus body, dimensions, window layout, door positions, chassis or cockpit."
+  },
+  "livery": {
+    "status": "reference_pending",
+    "baseColours": null,
+    "stripePattern": null,
+    "logoPlacement": null,
+    "frontText": null,
+    "sideText": null,
+    "rearText": null,
+    "routeBoardStyle": null,
+    "interiorBranding": null
+  },
+  "fleetReferences": [],
+  "referencePhotos": [],
+  "accuracyChecklist": [
+    "front view verified",
+    "left side view verified",
+    "right side view verified",
+    "rear view verified",
+    "interior/cockpit verified where available",
+    "fleet model and approximate era verified",
+    "paint and stripe colours sampled from references",
+    "logo use and permissions reviewed"
+  ],
+  "notes": "Do not invent exact colours or logos. Populate only after checking real Bangladesh fleet photos. Keep older and newer fleet liveries as separate variants when verified."
+}
