@@ -389,97 +389,114 @@ const trafficKinds=[
 // The procedural shell remains as a fallback; cockpit, steering, gauges and seats stay separate.
 function createBDBusIntercityCoach(){
  const root=new THREE.Group();
- const paint=new THREE.MeshPhysicalMaterial({color:0xe8eceb,metalness:.20,roughness:.30,clearcoat:.62,clearcoatRoughness:.24});
- const navy=new THREE.MeshPhysicalMaterial({color:0x123b5b,metalness:.22,roughness:.31,clearcoat:.48});
- const gold=new THREE.MeshStandardMaterial({color:0xc49a45,metalness:.68,roughness:.28});
- const rubber=new THREE.MeshStandardMaterial({color:0x15191c,roughness:.94});
- const chrome=new THREE.MeshStandardMaterial({color:0xb6c2c8,metalness:.82,roughness:.23});
- const dark=new THREE.MeshStandardMaterial({color:0x202a31,roughness:.72});
- const glass=new THREE.MeshPhysicalMaterial({color:0x8eafbd,metalness:.12,roughness:.10,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide,clearcoat:.8,clearcoatRoughness:.08});
- const lamp=new THREE.MeshPhysicalMaterial({color:0xeaf3f5,emissive:0x718b94,emissiveIntensity:.18,roughness:.16,metalness:.15});
- const redLamp=new THREE.MeshStandardMaterial({color:0xb9282b,emissive:0x2c0808});
- const L=12.0,W=2.62,H=3.42;
+ const paint=new THREE.MeshPhysicalMaterial({color:0xe8eceb,metalness:.16,roughness:.28,clearcoat:.8,clearcoatRoughness:.18});
+ const navy=new THREE.MeshPhysicalMaterial({color:0x123b5b,metalness:.2,roughness:.3,clearcoat:.55});
+ const gold=new THREE.MeshStandardMaterial({color:0xc49a45,metalness:.7,roughness:.25});
+ const rubber=new THREE.MeshStandardMaterial({color:0x101416,roughness:.92});
+ const chrome=new THREE.MeshStandardMaterial({color:0xb6c2c8,metalness:.82,roughness:.22});
+ const dark=new THREE.MeshStandardMaterial({color:0x18232b,roughness:.7});
+ const glass=new THREE.MeshPhysicalMaterial({color:0x83adbf,metalness:.08,roughness:.08,transparent:true,opacity:.48,depthWrite:false,side:THREE.DoubleSide,clearcoat:1,clearcoatRoughness:.05});
+ const lamp=new THREE.MeshPhysicalMaterial({color:0xeaf3f5,emissive:0x8299a0,emissiveIntensity:.28,roughness:.12,metalness:.1});
+ const redLamp=new THREE.MeshStandardMaterial({color:0xc51f2b,emissive:0x45080c});
  const addBox=(name,w,h,d,x,y,z,material,parent=root)=>{
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.name=name;m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
  };
- // One-piece rounded coach shell, with a gently curved roof and rounded corners.
- const shape=new THREE.Shape();
- shape.moveTo(-1.24,.42);shape.lineTo(1.24,.42);shape.lineTo(1.29,.49);shape.lineTo(1.29,3.18);
- shape.quadraticCurveTo(1.29,3.38,1.08,3.40);shape.lineTo(-1.08,3.40);
- shape.quadraticCurveTo(-1.29,3.38,-1.29,3.18);shape.lineTo(-1.29,.49);shape.quadraticCurveTo(-1.29,.42,-1.24,.42);
- const bodyGeo=new THREE.ExtrudeGeometry(shape,{depth:L-.42,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.035,bevelThickness:.035,curveSegments:8});
- bodyGeo.translate(0,0,-(L-.42)/2);
- const body=new THREE.Mesh(bodyGeo,paint);body.name='BD_BUS_rounded_monocoque';body.castShadow=true;body.receiveShadow=true;root.add(body);
- // Lower skirt and a continuous dark-blue operator band with fine gold pinstripe.
- addBox('lower_chassis',2.58,.34,11.25,0,.47,0,dark);
+ const addQuad=(name,pts,material)=>{
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts.flat(),3));g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();
+  const m=new THREE.Mesh(g,material);m.name=name;m.material.side=THREE.DoubleSide;root.add(m);return m;
+ };
+ // Sculpted coach shell: changing cross-sections taper the nose, shoulders and rear.
+ // This replaces the old constant-width rectangular/extruded bus body.
+ const stations=[
+  {z:-6.00,w:1.04,r:0.91,b:.54,s:1.38,t:2.22},
+  {z:-5.82,w:1.20,r:1.02,b:.48,s:1.48,t:2.48},
+  {z:-5.40,w:1.29,r:1.09,b:.45,s:1.55,t:3.10},
+  {z:-4.90,w:1.31,r:1.10,b:.44,s:1.57,t:3.34},
+  {z:-3.80,w:1.32,r:1.11,b:.44,s:1.58,t:3.40},
+  {z:0.00,w:1.32,r:1.11,b:.44,s:1.58,t:3.40},
+  {z:4.80,w:1.32,r:1.11,b:.44,s:1.58,t:3.40},
+  {z:5.45,w:1.30,r:1.09,b:.44,s:1.56,t:3.34},
+  {z:5.88,w:1.22,r:1.02,b:.48,s:1.49,t:3.10},
+  {z:6.00,w:1.08,r:.92,b:.55,s:1.39,t:2.55}
+ ];
+ const ringProfile=s=>[
+  [-s.w*.88,s.b],[s.w*.88,s.b],[s.w,s.b+.12],[s.w,s.s],[s.r,s.t],[ -s.r,s.t],[-s.w,s.s],[-s.w,s.b+.12]
+ ];
+ const verts=[],indices=[],N=8;
+ for(const s of stations)for(const [x,y] of ringProfile(s))verts.push(x,y,s.z);
+ for(let j=0;j<stations.length-1;j++)for(let k=0;k<N;k++){
+  const a=j*N+k,b=j*N+(k+1)%N,c=(j+1)*N+(k+1)%N,d=(j+1)*N+k;
+  indices.push(a,b,d,b,c,d);
+ }
+ const shellGeo=new THREE.BufferGeometry();shellGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));shellGeo.setIndex(indices);shellGeo.computeVertexNormals();
+ const shell=new THREE.Mesh(shellGeo,paint);shell.name='sculpted_Bangladesh_intercity_coach_shell';shell.castShadow=true;shell.receiveShadow=true;root.add(shell);
+ // Dark glazed panoramic front screen follows the sloped nose rather than a flat upright pane.
+ addQuad('curved_swept_front_windshield',[[-1.08,2.30,-5.83],[1.08,2.30,-5.83],[1.00,3.12,-5.05],[-1.00,3.12,-5.05]],glass);
+ addQuad('rear_tinted_glass',[[-1.00,2.34,5.91],[1.00,2.34,5.91],[.91,3.05,5.52],[-.91,3.05,5.52]],glass);
+ // Destination board, sculpted fascia, grille, bumper and distinct headlamp pods.
+ addBox('destination_display',1.62,.22,.07,0,3.17,-5.91,dark);
+ addBox('front_grille_surround',.82,.32,.09,0,1.34,-5.98,dark);
+ for(let i=0;i<6;i++)addBox('grille_horizontal_chrome',.72,.018,.035,0,1.22+i*.045,-6.035,chrome);
+ addBox('front_bumper',2.48,.16,.20,0,.66,-5.91,chrome);
+ addBox('rear_bumper',2.48,.16,.20,0,.66,5.91,chrome);
  for(const side of [-1,1]){
-  addBox('deep_navy_side_livery',.035,.34,10.45,side*1.305,1.77,0,navy);
-  addBox('gold_side_pinstripe',.045,.045,10.45,side*1.31,1.57,0,gold);
-  addBox('lower_chrome_sill',.045,.055,10.7,side*1.31,.82,0,chrome);
-  // Separate dark gasket + blue-tinted laminated glass panes.
-  for(let i=0;i<12;i++){
-   const z=-4.55+i*.79;
-   addBox('window_rubber_gasket',.052,.88,.68,side*1.307,2.63,z,dark);
-   addBox('tinted_passenger_glass',.058,.79,.59,side*1.312,2.63,z,glass);
-   addBox('window_pillar',.065,.91,.055,side*1.32,2.63,z+.37,chrome);
+  addBox('front_headlamp_bezel',.46,.25,.10,side*1.00,1.61,-5.91,dark);
+  addBox('front_headlamp_lens',.36,.15,.035,side*1.00,1.63,-5.98,lamp);
+  addBox('front_indicator',.22,.075,.04,side*1.00,1.43,-5.99,gold);
+  addBox('rear_vertical_tail_lamp',.16,.64,.09,side*1.10,1.55,5.91,redLamp);
+  addBox('navy_lower_side_skirt',.045,.31,10.8,side*1.31,.69,0,navy);
+  addBox('gold_side_pinstripe',.035,.035,10.7,side*1.325,1.57,0,gold);
+  addBox('chrome_waistline',.035,.045,10.6,side*1.326,1.82,0,chrome);
+  // Individually framed, slightly inset passenger windows with black seals.
+  for(let i=0;i<11;i++){
+   const z=-4.45+i*.86;
+   const x=side*(1.326-(Math.abs(z)>4.8?.035:0));
+   addBox('passenger_window_gasket',.042,.91,.73,x,2.61,z,dark);
+   addBox('blue_tinted_passenger_window',.048,.82,.64,x+side*.012,2.61,z,glass);
+   addBox('window_vertical_divider',.045,.91,.035,x+side*.025,2.61,z+.37,chrome);
   }
-  // Lower luggage-bay doors, hinges and handles.
+  // Separate luggage doors and handles below the glazing.
   for(let i=0;i<4;i++){
-   const z=-3.95+i*2.05;
-   addBox('luggage_door_seam',.018,.36,1.80,side*1.315,1.12,z,chrome);
-   addBox('luggage_handle',.035,.045,.18,side*1.33,1.18,z+.70,dark);
+   const z=-3.9+i*2.05;
+   addBox('luggage_bay_panel_seam',.018,.34,1.72,side*1.327,1.12,z,chrome);
+   addBox('luggage_bay_handle',.026,.04,.15,side*1.345,1.18,z+.68,dark);
   }
-  // Mirrors on long support arms.
-  const arm=addBox('mirror_support',.07,.07,.56,side*1.43,2.83,-5.18,dark);arm.rotation.y=side*.12;
-  addBox('mirror_housing',.17,.34,.25,side*1.49,2.87,-5.38,dark);
-  addBox('mirror_glass',.025,.25,.17,side*1.58,2.87,-5.38,glass);
+  const arm=addBox('extended_rear_view_mirror_arm',.065,.065,.58,side*1.43,2.82,-5.13,dark);arm.rotation.y=side*.10;
+  addBox('large_bus_mirror_housing',.18,.39,.27,side*1.50,2.86,-5.42,dark);
+  addBox('mirror_reflective_glass',.025,.30,.19,side*1.60,2.86,-5.42,glass);
  }
- // Panoramic sloped windshield and rear window, with proper transparent material.
- const windGeo=new THREE.BufferGeometry();
- windGeo.setAttribute('position',new THREE.Float32BufferAttribute([-1.13,2.27,-5.84, 1.13,2.27,-5.84, 1.13,3.24,-5.49, -1.13,3.24,-5.49],3));
- windGeo.setIndex([0,1,2,0,2,3]);windGeo.computeVertexNormals();
- const wind=new THREE.Mesh(windGeo,glass);wind.name='laminated_front_windshield';wind.material.side=THREE.DoubleSide;root.add(wind);
- const rearGeo=new THREE.BufferGeometry();
- rearGeo.setAttribute('position',new THREE.Float32BufferAttribute([-1.10,2.32,5.79,1.10,2.32,5.79,1.10,3.20,5.79,-1.10,3.20,5.79],3));
- rearGeo.setIndex([0,1,2,0,2,3]);rearGeo.computeVertexNormals();
- const rear=new THREE.Mesh(rearGeo,glass);rear.name='rear_laminated_glass';root.add(rear);
- // Front fascia, destination display, grille, lamps and bumper.
- addBox('front_destination_sign',1.72,.25,.09,0,3.10,-5.92,dark);
- addBox('front_navy_fascia',2.48,.58,.14,0,1.46,-5.91,navy);
- addBox('front_grille',.76,.28,.055,0,1.28,-6.00,dark);
- for(let i=0;i<7;i++)addBox('grille_chrome_slats',.70,.018,.065,0,1.17+i*.035,-6.025,chrome);
- for(const side of [-1,1]){
-  addBox('headlamp_cluster',.39,.24,.10,side*1.02,1.60,-5.98,lamp);
-  addBox('indicator_lamp',.20,.09,.10,side*1.02,1.42,-5.99,gold);
-  addBox('rear_tail_lamp',.18,.50,.10,side*1.08,1.45,5.90,redLamp);
- }
- addBox('front_bumper',2.56,.17,.22,0,.66,-5.99,chrome);
- addBox('rear_bumper',2.56,.17,.22,0,.66,5.98,chrome);
- // Roof-mounted AC pods and cooling vents.
+ // Bangladesh coach entry door: tall glass panel and visible lower step.
+ addBox('passenger_door_black_frame',.045,1.92,.86,1.326,2.06,-4.58,dark);
+ addBox('passenger_door_glass',.055,1.64,.70,1.34,2.16,-4.58,glass);
+ addBox('passenger_door_handle',.035,.18,.045,1.38,1.95,-4.30,chrome);
+ addBox('entry_step_upper',.54,.09,.74,1.10,.66,-4.58,chrome);
+ addBox('entry_step_lower',.64,.08,.82,1.08,.48,-4.58,dark);
+ // Roof crown and separate air-conditioning pods; subtle curvature follows coach roof.
  for(let i=0;i<3;i++){
   const z=-3.5+i*3.5;
-  addBox('roof_air_conditioner',1.05,.20,1.18,0,3.52,z,chrome);
-  addBox('roof_ac_vent',.78,.035,.76,0,3.64,z,dark);
+  const pod=addBox('roof_air_conditioner_pod',.88,.17,1.10,0,3.48,z,chrome);
+  const vent=addBox('roof_ac_vent_grille',.70,.025,.78,0,3.58,z,dark);
  }
- // Front and rear wheel sets are individual pivots for steering/rotation.
- for(const z of [-3.75,3.72])for(const side of [-1,1]){
+ // Rear engine service grille, exhaust outlet and registration panel.
+ addBox('rear_engine_vent_panel',1.28,.48,.055,0,1.78,5.94,dark);
+ for(let i=0;i<7;i++)addBox('rear_engine_vent_slats',1.12,.022,.035,0,1.59+i*.055,5.98,chrome);
+ addBox('rear_registration_panel',.62,.20,.05,0,1.02,5.98,dark);
+ // Independent four wheel pivots; keep existing steering and wheel animation wiring.
+ for(const z of [-3.78,3.72])for(const side of [-1,1]){
   const pivot=new THREE.Group();pivot.name='wheel_pivot_'+(z<0?'front':'rear')+'_'+side;pivot.position.set(side*1.34,.57,z);busBody.add(pivot);
-  const tyre=new THREE.Mesh(new THREE.CylinderGeometry(.49,.49,.29,32),rubber);tyre.name='wheel_tyre';tyre.rotation.z=Math.PI/2;tyre.castShadow=true;pivot.add(tyre);
-  const rim=new THREE.Mesh(new THREE.CylinderGeometry(.29,.29,.30,24),chrome);rim.name='wheel_rim';rim.rotation.z=Math.PI/2;rim.castShadow=true;pivot.add(rim);
-  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,.315,20),dark);hub.name='wheel_hub';hub.rotation.z=Math.PI/2;pivot.add(hub);
-  for(let k=0;k<8;k++){
-   const bolt=new THREE.Mesh(new THREE.SphereGeometry(.025,8,8),gold);bolt.position.set(side*.16,Math.cos(k*Math.PI/4)*.19,Math.sin(k*Math.PI/4)*.19);pivot.add(bolt);
+  const tyre=new THREE.Mesh(new THREE.CylinderGeometry(.49,.49,.30,40),rubber);tyre.name='wheel_tyre';tyre.rotation.z=Math.PI/2;tyre.castShadow=true;pivot.add(tyre);
+  const sidewall=new THREE.Mesh(new THREE.CylinderGeometry(.37,.37,.312,32),dark);sidewall.rotation.z=Math.PI/2;pivot.add(sidewall);
+  const rim=new THREE.Mesh(new THREE.CylinderGeometry(.29,.29,.32,32),chrome);rim.name='wheel_rim';rim.rotation.z=Math.PI/2;pivot.add(rim);
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.34,24),dark);hub.name='wheel_hub';hub.rotation.z=Math.PI/2;pivot.add(hub);
+  for(let k=0;k<10;k++){
+   const bolt=new THREE.Mesh(new THREE.SphereGeometry(.026,8,8),gold);
+   bolt.position.set(side*.175,Math.cos(k*Math.PI/5)*.205,Math.sin(k*Math.PI/5)*.205);pivot.add(bolt);
   }
   wheelMeshes.push({pivot,mesh:tyre,front:z<0});
  }
- // Side door and lower step on the right-hand side for Bangladesh traffic.
- addBox('passenger_entry_door_frame',.045,1.95,.90,1.315,2.05,-4.55,dark);
- addBox('passenger_entry_glass',.052,1.52,.72,1.32,2.20,-4.55,glass);
- addBox('entry_step',.66,.10,.82,1.10,.60,-4.55,chrome);
  return root;
 }
 function upgradePlayerBusModel(){
- // Retire the old third-party bus mesh and all old theme recolouring.
  wheelMeshes.forEach(item=>{item.pivot.visible=false;});
  wheelMeshes.length=0;
  playerShell.clear();
