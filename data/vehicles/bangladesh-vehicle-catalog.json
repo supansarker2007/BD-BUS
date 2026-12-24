@@ -6,93 +6,142 @@
     "trafficSide": "left",
     "steeringSide": "right",
     "vehicleSelection": "Only vehicle types documented or commonly observed on roads in Bangladesh",
-    "modeling": "Create distinct Bangladesh-appropriate body shapes; do not reuse one generic body for every bus",
+    "modeling": "Never use one generic box body across categories. Separate silhouettes, wheelbases, glazing, doors, rooflines, front/rear fascia and chassis proportions. Use low-detail proxies only for distant LOD, not as the visible near-player vehicle.",
     "liveries": "Use original fictional operator liveries inspired by local visual patterns unless licensed reference artwork is available",
     "accuracy": "Do not claim exact model-year or trim accuracy until checked against clear reference photographs and specifications"
   },
   "categories": [
     {
-      "id": "city_bus",
-      "label": "City service bus",
-      "periods": ["older", "current"],
-      "referenceModels": ["Ashok Leyland Titan", "Hino AK-series", "Tata bus chassis"],
-      "visualRequirements": ["locally-built or locally-refurbished body variants", "route boards and Bangla destination text", "varied window and door layouts", "right-hand-drive cabin", "worn and refurbished condition variants"],
-      "sources": ["https://www1.classicbuses.co.uk/+++Bangladesh.html", "https://rhd.gov.bd/Documents/ConvDocs/Traffic%20Counts%20Manual.pdf"]
+      "id": "ac_intercity_coach",
+      "label": "AC intercity coach",
+      "periods": [
+        "current"
+      ],
+      "referenceModels": [
+        "Hyundai Universe / Hyundai coach family",
+        "Scania coach (K-series platform; Bangladesh body variants)",
+        "Volvo B-series coach platform",
+        "MAN coach platform",
+        "Hino RM2",
+        "Mercedes-Benz coach (additional reference)",
+        "Daewoo coach (additional reference)"
+      ],
+      "visualRequirements": [
+        "6-7 visibly distinct coach body variants, not recolours of one mesh",
+        "accurate front fascia, windshield rake, roof crown, side glazing, rear engine vents and luggage-bay layout per reference",
+        "separate chassis/platform proportions from locally-built coach body",
+        "AC roof HVAC and underfloor luggage doors",
+        "Bangladesh operator-inspired fictional liveries; no unlicensed logos"
+      ],
+      "sources": [
+        "https://greenlinebd.com/index.php/about-us",
+        "https://businessinspection.com.bd/bangladesh-sleeper-buses/",
+        "https://www1.classicbuses.co.uk/+++Bangladesh.html"
+      ]
     },
     {
-      "id": "intercity_coach",
-      "label": "Intercity coach",
-      "periods": ["older", "current"],
-      "referenceModels": ["Hino AK-series", "Volvo coach fleets", "Scania coach fleets", "Mercedes-Benz OH-1836 historic fleet"],
-      "visualRequirements": ["distinct coach body silhouettes", "luggage-bay doors", "AC and non-AC variants", "operator-specific but fictional liveries", "Bangla route boards"],
-      "sources": ["https://greenlinebd.com/index.php/about-us", "https://businessinspection.com.bd/bangladesh-sleeper-buses/", "https://www1.classicbuses.co.uk/+++Bangladesh.html"]
+      "id": "non_ac_intercity_coach",
+      "label": "Non-AC intercity coach",
+      "periods": [
+        "older",
+        "current"
+      ],
+      "referenceModels": [
+        "Hino 1J",
+        "Hino 8J",
+        "Ashok Leyland Viking / 12M family",
+        "Mitsubishi Fuso bus chassis"
+      ],
+      "visualRequirements": [
+        "distinct older non-AC coach bodies and chassis proportions",
+        "larger opening/sliding windows and ventilator details where present",
+        "no roof AC pod on non-AC variants",
+        "separate front masks, rear engine access and wheelbase per chassis",
+        "Bangladesh route boards and worn/refurbished paint variants"
+      ],
+      "sources": [
+        "https://www1.classicbuses.co.uk/+++Bangladesh.html",
+        "https://rhd.gov.bd/Documents/ConvDocs/Traffic%20Counts%20Manual.pdf"
+      ]
     },
     {
-      "id": "minibus",
-      "label": "Minibus",
-      "periods": ["older", "current"],
-      "referenceModels": ["Tata LP909", "locally-bodied Isuzu and Hino chassis"],
-      "visualRequirements": ["shorter wheelbase and body than full-size buses", "locally-built body proportions", "route signage and practical passenger doors"],
-      "sources": ["https://oldweb.lged.gov.bd/uploadeddocument/ProjectLibraryGallery/999/RoadUserCost_LGED_2018.pdf", "https://openjicareport.jica.go.jp/pdf/11996782_05.pdf"]
+      "id": "local_non_ac_bus",
+      "label": "Local non-AC bus and goods truck",
+      "periods": [
+        "older",
+        "current"
+      ],
+      "referenceModels": [
+        "Ashok Leyland standard bus",
+        "Buller bus (user-specified local type; exact manufacturer/model to verify)",
+        "Tata bus chassis",
+        "Ashok Leyland goods truck",
+        "Tata goods truck"
+      ],
+      "visualRequirements": [
+        "shorter local bus body with distinct door and window spacing",
+        "local bus roofline, route board, openable passenger windows and worn condition variants",
+        "truck cab separate from cargo body; open deck, covered cargo and tipper variants",
+        "do not reuse coach body for local buses or trucks"
+      ],
+      "sources": [
+        "https://www.tatamotors.com.bd/buses",
+        "https://rhd.gov.bd/Documents/ConvDocs/Traffic%20Counts%20Manual.pdf"
+      ]
     },
     {
-      "id": "double_decker",
-      "label": "Double-decker bus",
-      "periods": ["older", "current"],
-      "referenceModels": ["BRTC Ashok Leyland Titan double-decker"],
-      "visualRequirements": ["two passenger decks", "Bangladesh-appropriate BRTC-inspired fictional livery", "right-hand-drive cabin"],
-      "sources": ["https://www.ifadgroup.com/ifad-autos-plc", "https://commons.wikimedia.org/wiki/Category:Double-decker_buses_in_Bangladesh"]
+      "id": "mini_van_pickup",
+      "label": "Mini van and pickup",
+      "periods": [
+        "current"
+      ],
+      "referenceModels": [
+        "Tata Ace",
+        "Tata Intra",
+        "Tata Super Ace / light commercial family"
+      ],
+      "visualRequirements": [
+        "compact cab-forward silhouette and short wheelbase",
+        "separate mini-van box body, passenger van and open/covered pickup bed",
+        "Bangladesh commercial paint, cargo and passenger variants"
+      ],
+      "sources": [
+        "https://www.tatamotors.com.bd/buses"
+      ]
     },
     {
-      "id": "truck",
-      "label": "Goods truck",
-      "periods": ["older", "current"],
-      "referenceModels": ["Bedford-style older trucks", "Tata medium and heavy trucks", "Hino trucks", "Isuzu light trucks"],
-      "visualRequirements": ["separate light, medium and heavy chassis", "open cargo body, covered cargo body and container variants", "locally seen paint and decoration styles"],
-      "sources": ["https://oldweb.lged.gov.bd/uploadeddocument/ProjectLibraryGallery/999/RoadUserCost_LGED_2018.pdf", "https://www.tatamotors.com.bd/buses", "https://rhd.gov.bd/Documents/ConvDocs/Traffic%20Counts%20Manual.pdf"]
-    },
-    {
-      "id": "pickup_van",
-      "label": "Pickup and light commercial vehicle",
-      "periods": ["current"],
-      "referenceModels": ["Tata Ace", "Tata Intra", "Mahindra Supro pickup"],
-      "visualRequirements": ["compact cab and cargo bed", "covered and uncovered cargo variants"],
-      "sources": ["https://www.tatamotors.com.bd/buses"]
-    },
-    {
-      "id": "microbus_van",
-      "label": "Microbus and passenger van",
-      "periods": ["older", "current"],
-      "referenceModels": ["Toyota HiAce", "Toyota LiteAce", "Mitsubishi L300"],
-      "visualRequirements": ["distinct van roof heights and wheelbases", "passenger and commercial variants"],
-      "sources": ["https://oldweb.lged.gov.bd/uploadeddocument/ProjectLibraryGallery/999/RoadUserCost_LGED_2018.pdf", "https://openjicareport.jica.go.jp/pdf/11996782_05.pdf"]
-    },
-    {
-      "id": "cng_auto_rickshaw",
-      "label": "CNG auto-rickshaw",
-      "periods": ["current"],
-      "referenceModels": ["Bajaj RE", "TVS King", "Piaggio Ape"],
-      "visualRequirements": ["three-wheel proportions", "Bangladesh CNG body and passenger cabin details", "locally seen green body treatment where appropriate"],
-      "sources": ["https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-sec/2024/12/460362539d2c4231867fc8d445ed52a7.pdf"]
-    },
-    {
-      "id": "car",
-      "label": "Passenger car and taxi",
-      "periods": ["older", "current"],
-      "referenceModels": ["Toyota Corolla", "Toyota Noah", "Suzuki Wagon"],
-      "visualRequirements": ["sedan, wagon and MPV silhouettes", "right-hand-drive interior", "Bangladesh-appropriate local condition and paint variants"],
-      "sources": ["https://oldweb.lged.gov.bd/uploadeddocument/ProjectLibraryGallery/999/RoadUserCost_LGED_2018.pdf", "https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-sec/2024/12/460362539d2c4231867fc8d445ed52a7.pdf"]
-    },
-    {
-      "id": "motorcycle",
-      "label": "Motorcycle",
-      "periods": ["older", "current"],
-      "referenceModels": ["Honda 125-class motorcycles", "Suzuki Gixxer", "TVS Victor", "Bajaj Discover"],
-      "visualRequirements": ["commuter and standard motorcycle silhouettes", "rider and passenger poses to be modeled separately"],
-      "sources": ["https://oldweb.lged.gov.bd/uploadeddocument/ProjectLibraryGallery/999/RoadUserCost_LGED_2018.pdf", "https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-sec/2024/12/460362539d2c4231867fc8d445ed52a7.pdf"]
+      "id": "passenger_car_hiace",
+      "label": "Passenger cars and Toyota HiAce",
+      "periods": [
+        "older",
+        "current"
+      ],
+      "referenceModels": [
+        "Toyota Corolla (E140/E160 family)",
+        "Toyota Premio",
+        "Toyota Allion",
+        "Toyota Axio",
+        "Toyota Noah",
+        "Toyota HiAce (H200/H300 family)",
+        "Hyundai sedan/SUV family",
+        "Honda sedan family",
+        "BMW 3 Series",
+        "Audi A4",
+        "Mercedes-Benz C-Class"
+      ],
+      "visualRequirements": [
+        "Toyota gets 5-6 distinct models including HiAce, with separate sedan, MPV and van meshes",
+        "Hyundai, Honda, BMW, Audi and Mercedes each get distinct brand/model silhouettes",
+        "right-hand-drive cabin, realistic glass, lights, mirrors, wheels and panel gaps",
+        "Bangladesh-appropriate road condition, colours and traffic variants"
+      ],
+      "sources": [
+        "https://oldweb.lged.gov.bd/uploadeddocument/ProjectLibraryGallery/999/RoadUserCost_LGED_2018.pdf",
+        "https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-sec/2024/12/460362539d2c4231867fc8d445ed52a7.pdf"
+      ]
     }
   ],
   "notYetModeled": true,
-  "assetPolicy": "This catalogue is research metadata, not a set of finished 3D assets. Each vehicle needs verified Bangladesh reference photos, multiple views, proportion checks, and performance LODs before being marked complete.",
+  "assetPolicy": "This is a prioritized Bangladesh vehicle build list, not a claim that finished accurate 3D assets exist. Build each listed family as a distinct mesh from verified front, side, rear and 3/4 references; verify exact chassis/model naming and licensing before marking an asset complete.",
   "attribution": "References are listed per category. Verify image and data licences before copying any source asset into the game."
 }
