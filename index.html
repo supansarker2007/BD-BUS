@@ -342,6 +342,7 @@ const trafficVehicles=[];
 const trafficModelAssets={
  cityBus:{url:'https://cdn.mint.gg/owned-artifacts/61cc50d5a53f04b70873b4048280e19dcd3c07806ef19a7b7fe96adb1ad4b49a',target:{w:2.6,h:2.85,d:8.6},rotationY:Math.PI},
  coach:{url:'https://cdn.mint.gg/owned-artifacts/cb30c12a64bee62d2b3ae7763b1aff64142e26140fd932b47b27c2c5741ef3ea',target:{w:2.6,h:3.15,d:12.0},rotationY:Math.PI},
+  playerCoach:{url:'https://cdn.mint.gg/owned-artifacts/cb30c12a64bee62d2b3ae7763b1aff64142e26140fd932b47b27c2c5741ef3ea',target:{w:2.82,h:3.30,d:8.20},rotationY:Math.PI},
  sleeper:{url:'https://cdn.mint.gg/owned-artifacts/45f686e5d93462426ffb8c39623a8b4064128e51271a49f2776653786f5438ef',target:{w:2.6,h:3.2,d:12.0},rotationY:Math.PI},
  minibus:{url:'https://cdn.mint.gg/owned-artifacts/d5ed252d5266c47c8040d65b7b82014cf98abe9dc535b2e647331df6b4ce11fa',target:{w:2.05,h:2.35,d:6.2},rotationY:Math.PI},
  doubleDeck:{url:'https://cdn.mint.gg/owned-artifacts/810671ed1004d31df1ac5f1945894beaa661b477451f52ce9b371a54da4c140e',target:{w:2.6,h:4.05,d:9.2},rotationY:Math.PI},
@@ -364,7 +365,8 @@ function loadTrafficModel(key){
    model.position.set(0,0,0);
    let bounds=new THREE.Box3().setFromObject(model);
    const size=bounds.getSize(new THREE.Vector3());
-   model.scale.set(config.target.w/Math.max(.001,size.x),config.target.h/Math.max(.001,size.y),config.target.d/Math.max(.001,size.z));
+   const fitScale=Math.min(config.target.w/Math.max(.001,size.x),config.target.h/Math.max(.001,size.y),config.target.d/Math.max(.001,size.z));
+    model.scale.setScalar(fitScale); // preserve each source model's true proportions; target values are maximum envelopes.
    bounds=new THREE.Box3().setFromObject(model);
    const center=bounds.getCenter(new THREE.Vector3());
    model.position.set(-center.x,-bounds.min.y,-center.z);
@@ -485,15 +487,16 @@ const operatorLiveries=[
 // Upgrade the player's own bus body to a sourced 3D coach model.
 // The procedural shell remains as a fallback; cockpit, steering, gauges and seats stay separate.
 function upgradePlayerBusModel(){
- loadTrafficModel('coach').then(template=>{
+ loadTrafficModel('playerCoach').then(template=>{
   if(!template)return;
   const model=template.clone(true);
-  model.scale.multiply(new THREE.Vector3(1.02,1.02,.92));
   model.traverse(node=>{
    if(!node.isMesh)return;
    node.castShadow=false;node.receiveShadow=false;
-   if(node.name&&/wheel|tyre/i.test(node.name))node.visible=false;
   });
+  // Keep the imported coach's own wheels and proportions. Hide the old blockout wheels
+  // so a second set cannot stick out beyond the sourced model body.
+  wheelMeshes.forEach(item=>{item.pivot.visible=false;});
   applyBangladeshVehicleSkin(model,{spec:{kind:'local'},livery:'HANIF',skinIndex:0});
   playerShell.clear();
   playerShell.add(model);
