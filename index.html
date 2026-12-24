@@ -385,12 +385,24 @@ const trafficKinds=[
  {kind:'city',w:2.6,h:2.85,d:8.6,color:0x27764c,weight:3,model:'cityBus'},
  {kind:'sleeper',w:2.6,h:3.2,d:12.0,color:0x176b9d,weight:2,model:'sleeper'},
  {kind:'double',w:2.6,h:4.05,d:9.2,color:0x27764c,weight:1,model:'doubleDeck'},
- {kind:'car',w:1.8,h:1.45,d:4.5,color:0xe8e8e8,weight:6,model:'car'},
- {kind:'pickup',w:2.0,h:1.85,d:5.3,color:0xd8d2c5,weight:4,model:'pickup'},
+ {kind:'car',w:1.78,h:1.43,d:4.45,color:0xe8e8e8,weight:2,model:'toyotaCorolla'},
+ {kind:'car',w:1.80,h:1.45,d:4.62,color:0x27384d,weight:2,model:'toyotaPremio'},
+ {kind:'car',w:1.80,h:1.45,d:4.62,color:0x9b3035,weight:1,model:'toyotaAllion'},
+ {kind:'car',w:1.72,h:1.42,d:4.35,color:0xd8d8d3,weight:2,model:'toyotaAxio'},
+ {kind:'van',w:1.88,h:2.05,d:4.65,color:0xeeeeea,weight:2,model:'toyotaNoah'},
+ {kind:'van',w:1.92,h:2.28,d:5.25,color:0xd7d9d8,weight:3,model:'toyotaHiAce'},
+ {kind:'car',w:1.82,h:1.48,d:4.55,color:0x657d91,weight:1,model:'hyundaiSedan'},
+ {kind:'car',w:1.78,h:1.44,d:4.48,color:0xb5b9bd,weight:1,model:'hondaSedan'},
+ {kind:'car',w:1.84,h:1.46,d:4.62,color:0x252b32,weight:1,model:'bmw3Series'},
+ {kind:'car',w:1.82,h:1.45,d:4.58,color:0x9fa8ae,weight:1,model:'audiA4'},
+ {kind:'car',w:1.84,h:1.47,d:4.63,color:0x27333c,weight:1,model:'mercedesCClass'},
+ {kind:'pickup',w:1.78,h:1.82,d:3.95,color:0xd8d2c5,weight:2,model:'tataAce'},
+ {kind:'pickup',w:1.86,h:1.88,d:4.35,color:0x477b91,weight:2,model:'tataIntra'},
+ {kind:'pickup',w:1.90,h:1.92,d:4.55,color:0xb5a78c,weight:1,model:'tataSuperAce'},
  {kind:'cng',w:1.35,h:1.65,d:2.5,color:0x27764c,weight:7,model:'cng'},
- {kind:'truck',w:2.45,h:2.65,d:6.8,wheels:4,color:0x9b3c36,weight:2,model:'cargoTruck'},
- {kind:'truck',w:2.5,h:2.8,d:8.2,wheels:6,color:0x9b3c36,weight:3,model:'cargoTruck'},
- {kind:'truck',w:2.6,h:3.5,d:10.5,wheels:10,color:0x9b3c36,weight:2,model:'semiTruck'},
+ {kind:'truck',w:2.45,h:2.65,d:6.8,wheels:4,color:0x9b3c36,weight:2,model:'ashokLeylandGoods'},
+ {kind:'truck',w:2.5,h:2.8,d:8.2,wheels:6,color:0x27764c,weight:3,model:'tataGoods'},
+ {kind:'truck',w:2.6,h:3.5,d:10.5,wheels:10,color:0x9b3c36,weight:2,model:'ashokLeylandHeavy'},
  {kind:'truck',w:2.6,h:3.5,d:15.5,wheels:20,color:0x9b3c36,weight:1,trailer:true,model:'containerTruck'}
 ];
 // Old operator colour themes removed; new authored BD BUS base finish is used.
@@ -552,7 +564,7 @@ function makeTrafficVehicle(spec,index){
  const root=new THREE.Group(),dark=mat(0x171c20),rubber=mat(0x111416,.95),hub=mat(0xb8c0c3,.28),chrome=mat(0xb9c3c8,.24);
  const windowMat=new THREE.MeshPhysicalMaterial({color:0x315568,roughness:.16,metalness:.12,transparent:true,opacity:.78,clearcoat:.8,side:THREE.DoubleSide});
  if(spec.kind==='sleeper')return createTrafficCoachFromPlayer(spec);
- const w=spec.w,h=spec.h,d=spec.d,isBus=['mini','local','city','double'].includes(spec.kind),isTruck=spec.kind==='truck',isCng=spec.kind==='cng',isPickup=spec.kind==='pickup',isCar=spec.kind==='car';
+ const w=spec.w,h=spec.h,d=spec.d,isBus=['mini','local','city','double'].includes(spec.kind),isTruck=spec.kind==='truck',isCng=spec.kind==='cng',isPickup=spec.kind==='pickup',isCar=spec.kind==='car',isVan=spec.kind==='van';
  const body=mat(spec.color,.34),band=mat(isBus?0x123b5b:spec.color,.38),accent=mat(index%2?0xd7b15d:0xe5e0d2,.32);
  const add=(ww,hh,dd,mm,x,y,z)=>box(ww,hh,dd,mm,x,y,z,root),pane=(ww,hh,dd,x,y,z)=>add(ww,hh,dd,windowMat,x,y,z);
  add(w*.88,.24,d*.91,dark,0,.38,0);add(w*.96,.12,d*.82,chrome,0,.49,0);
@@ -603,11 +615,22 @@ function makeTrafficVehicle(spec,index){
   for(const side of [-1,1]){pane(.045,h*.24,cabD*.42,side*w*.48,h*.73,cabZ);add(.06,.08,cabD*.68,chrome,side*w*.50,h*.52,cabZ);}
   const bedZ=cabZ+cabD*.5+d*.25,bedD=d*.42;add(w*.92,.13,bedD,dark,0,.73,bedZ);add(w*.92,h*.34,bedD,body,0,h*.80,bedZ);
   for(const side of [-1,1])add(.07,h*.38,bedD,chrome,side*w*.47,h*.80,bedZ);add(w*.94,h*.36,.08,body,0,h*.80,bedZ+bedD*.5);
+ }else if(isVan){
+  // Tall MPV/van silhouettes: Noah has a tapered greenhouse; HiAce has a cab-forward square profile.
+  const hiace=spec.model==='toyotaHiAce',cabD=hiace?d*.72:d*.62,cabZ=hiace?-d*.02:-d*.01;
+  add(w*.98,h*.42,d*.94,body,0,h*.38,0);add(w*.91,h*.48,cabD,body,0,h*.79,cabZ);
+  pane(w*.82,h*.25,.05,0,h*.86,cabZ-cabD*.5-.025);pane(w*.78,h*.23,.05,0,h*.84,cabZ+cabD*.5+.025);
+  for(const side of [-1,1]){for(let j=0;j<(hiace?3:2);j++){const z=-cabD*.30+j*cabD*.30;pane(.045,h*.27,cabD*.25,side*w*.49,h*.82,z);}add(.055,.05,cabD*.72,chrome,side*w*.50,h*.58,cabZ);}
+  add(w*.78,.12,.08,chrome,0,h*.29,-d*.48);
  }else if(isCar){
-  const cabinD=d*.53,cabinZ=-d*.02;
+  const cabinD=d*.53,cabinZ=-d*.02,model=spec.model||'sedan';
   add(w,h*.34,d*.94,body,0,h*.42,0);add(w*.78,h*.38,cabinD,body,0,h*.78,cabinZ);
   pane(w*.68,h*.27,.045,0,h*.82,cabinZ-cabinD*.5-.025);pane(w*.66,h*.25,.045,0,h*.82,cabinZ+cabinD*.5+.025);
   for(const side of [-1,1]){pane(.04,h*.23,cabinD*.42,side*w*.395,h*.82,cabinZ);add(.055,.045,cabinD*.46,chrome,side*w*.41,h*.69,cabinZ);add(.045,h*.31,.045,body,side*w*.40,h*.76,cabinZ-cabinD*.05);add(.07,.09,.34,dark,side*w*.52,h*.70,-d*.23);}
+  const grilleW=model==='bmw3Series'?w*.35:model==='audiA4'?w*.42:w*.32;
+  add(grilleW,.23,.06,dark,0,h*.42,-d*.505);
+  for(let j=0;j<(model==='bmw3Series'?2:model==='audiA4'?4:3);j++)add(grilleW*.78,.025,.07,chrome,0,h*.42-.08+j*.07,-d*.54);
+  for(const side of [-1,1]){add(w*.16,.10,.055,mat(0xf5f1dd,.18),side*w*.34,h*.51,-d*.51);add(w*.10,.08,.05,mat(0xc62d32,.24),side*w*.38,h*.34,d*.49);}
   add(w*.78,.09,d*.17,chrome,0,h*.30,-d*.40);add(w*.78,.09,d*.16,chrome,0,h*.30,d*.40);
  }else{
   add(w,h*.62,d*.92,body,0,h*.50,0);add(w*.78,h*.35,d*.44,body,0,h*.86,-d*.04);pane(w*.70,h*.25,.045,0,h*.86,-d*.27);pane(w*.68,h*.22,.045,0,h*.84,d*.20);
@@ -619,7 +642,7 @@ function makeTrafficVehicle(spec,index){
  const wheelMeshes=[],axleCount=isTruck?Math.max(2,Math.round((spec.wheels||4)/2)):isCng?1:2;
  const axleStart=isTruck?(spec.trailer?-d*.30:-d*.34):-d*.32,axleEnd=isTruck?(spec.trailer?d*.46:d*.34):d*.32;
  const axles=Array.from({length:axleCount},(_,i)=>axleStart+(axleEnd-axleStart)*(i/Math.max(1,axleCount-1)));
- for(const z of axles)for(const side of [-1,1]){const radius=isCng?.22:isCar?.29:isBus?.39:isTruck?.37:.31,pivot=new THREE.Group();pivot.position.set(side*(w*.49+radius*.10),radius,z);root.add(pivot);
+ for(const z of axles)for(const side of [-1,1]){const radius=isCng?.22:(isCar||isVan)?.29:isBus?.39:isTruck?.37:.31,pivot=new THREE.Group();pivot.position.set(side*(w*.49+radius*.10),radius,z);root.add(pivot);
   const tyre=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,.19,20),rubber);tyre.rotation.z=Math.PI/2;pivot.add(tyre);
   const rim=new THREE.Mesh(new THREE.CylinderGeometry(radius*.57,radius*.57,.205,18),hub);rim.rotation.z=Math.PI/2;pivot.add(rim);
   const cap=new THREE.Mesh(new THREE.CylinderGeometry(radius*.20,radius*.20,.215,12),chrome);cap.rotation.z=Math.PI/2;pivot.add(cap);wheelMeshes.push({tyre,pivot});
