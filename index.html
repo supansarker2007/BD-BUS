@@ -97,6 +97,14 @@ function updateMapStreaming(busZ){
  for(let i=current-MAP_KEEP_BEHIND;i<=current+MAP_KEEP_AHEAD;i++)wanted.add(i);
  for(const index of wanted){
   if(!mapChunks.has(index))mapChunks.set(index,buildMapChunk(index));
+  else {
+   const cached=mapChunks.get(index);
+   if(cached.parent!==scene)scene.add(cached);
+  }
+ }
+ // Detach non-visible cached chunks from the scene so they consume no draw calls.
+ for(const [index,group] of mapChunks){
+  if(!wanted.has(index)&&group.parent===scene)scene.remove(group);
  }
  // Retain a tiny recent cache to avoid rebuilding chunks during small reversals.
  const all=[...mapChunks.keys()].sort((a,b)=>Math.abs(a-current)-Math.abs(b-current));
