@@ -359,18 +359,8 @@ const trafficKinds=[
  {kind:'truck',w:2.6,h:3.5,d:10.5,wheels:10,color:0x9b3c36,weight:2,model:'semiTruck'},
  {kind:'truck',w:2.6,h:3.5,d:15.5,wheels:20,color:0x9b3c36,weight:1,trailer:true,model:'containerTruck'}
 ];
-const operatorLiveries=[
- {name:'HANIF',base:0xd9e8ed,band:0x145d9b,accent:0xe0b43b},
- {name:'SHYAMOLI',base:0xe8e3d5,band:0x176b9d,accent:0xe0a33a},
- {name:'ENA',base:0xe8e8e2,band:0x178c70,accent:0xe6c447},
- {name:'AKOTA',base:0xe9e0c9,band:0xa82f35,accent:0xf1c34b},
- {name:'SR',base:0xdedede,band:0x225c9a,accent:0xd9b64d},
- {name:'EAGLE',base:0xe9e5d8,band:0xb63b32,accent:0x253f75},
- {name:'SHAH FATEH ALI',base:0xe5e6dc,band:0x1b6d58,accent:0xe1b84c},
- {name:'ALHAMRA',base:0xe8e1d3,band:0x8b303b,accent:0xe7bc42},
- {name:'SAKURA',base:0xe9e4dd,band:0xc14e63,accent:0x3d668e},
- {name:'LOCAL',base:0xe5dfc9,band:0x247a8b,accent:0xd6a735}
-];
+// Old operator colour themes removed; new authored BD BUS base finish is used.
+
 // Upgrade the player's own bus body to a sourced 3D coach model.
 // The procedural shell remains as a fallback; cockpit, steering, gauges and seats stay separate.
 function createBDBusIntercityCoach(){
@@ -486,7 +476,7 @@ function makeTrafficVehicle(spec,index){
  const root=new THREE.Group(),dark=mat(0x171c20),rubber=mat(0x17191b),hub=mat(0xb8c0c3),windowMat=mat(0x183c50,.22),chrome=mat(0xb9c3c8);
  const w=spec.w,h=spec.h,d=spec.d;
  const isBus=['mini','local','city','sleeper','double'].includes(spec.kind),isTruck=spec.kind==='truck',isCng=spec.kind==='cng',isDouble=spec.kind==='double';
- const livery=isBus?operatorLiveries[index%operatorLiveries.length]:null;
+ const livery=isBus?{base:0xe8eceb,band:0x123b5b,accent:0xc49a45}:null;
  const bodyMat=mat(livery?livery.base:spec.color),bandMat=mat(livery?livery.band:spec.kind==='truck'?0x9b3c36:spec.color);
  const accentMat=mat(livery?livery.accent:0xe1b94a);
  // Main chassis and distinct body types.
