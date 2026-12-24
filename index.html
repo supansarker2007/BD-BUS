@@ -369,6 +369,44 @@ function loadTrafficModel(key){
  trafficModelPromises.set(key,task);
  return task;
 }
+function makeLiveryDecal(textValue,baseColor,accentColor,width,height){
+ const c=document.createElement('canvas');c.width=1024;c.height=256;
+ const ctx=c.getContext('2d');
+ ctx.fillStyle='#'+baseColor.toString(16).padStart(6,'0');ctx.fillRect(0,0,1024,256);
+ ctx.fillStyle='#'+accentColor.toString(16).padStart(6,'0');ctx.fillRect(0,0,1024,24);ctx.fillRect(0,222,1024,18);
+ ctx.fillStyle='#ffffff';ctx.font='900 112px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=8;ctx.fillText(textValue,512,132,960);
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+ const material=new THREE.MeshStandardMaterial({map:tex,roughness:.48,metalness:.08,side:THREE.DoubleSide});
+ return new THREE.Mesh(new THREE.PlaneGeometry(width,height),material);
+}
+function applyBangladeshVehicleSkin(model,vehicle){
+ const spec=vehicle.spec,w=spec.w,h=spec.h,d=spec.d;
+ const isTruck=spec.kind==='truck';
+ const livery=operatorLiveries.find(x=>x.name===vehicle.livery)||operatorLiveries[0];
+ const skin=new THREE.Group();skin.name='BD-BUS-Bangladesh-Skin';
+ if(!isTruck){
+  const stripe=new THREE.Mesh(new THREE.PlaneGeometry(d*.86,.20),new THREE.MeshStandardMaterial({color:livery.band,roughness:.42,metalness:.16,side:THREE.DoubleSide}));
+  const pinstripe=new THREE.Mesh(new THREE.PlaneGeometry(d*.86,.045),new THREE.MeshStandardMaterial({color:livery.accent,roughness:.4,metalness:.18,side:THREE.DoubleSide}));
+  for(const side of [-1,1]){
+   const a=stripe.clone();a.position.set(side*(w*.505),h*.34,0);a.rotation.y=side*Math.PI/2;skin.add(a);
+   const b=pinstripe.clone();b.position.set(side*(w*.508),h*.405,0);b.rotation.y=side*Math.PI/2;skin.add(b);
+   const logo=makeLiveryDecal(livery.name,livery.band,livery.accent,d*.58,.34);
+   logo.position.set(side*(w*.51),h*.54,0);logo.rotation.y=side*Math.PI/2;skin.add(logo);
+  }
+  const front=makeLiveryDecal('BANGLADESH  •  '+livery.name,livery.base,livery.band,w*.72,.22);
+  front.position.set(0,h*.69,-d*.505);skin.add(front);
+ }else{
+  const cargoColor=new THREE.MeshStandardMaterial({color:0x176b4a,roughness:.68,metalness:.06,side:THREE.DoubleSide});
+  for(const side of [-1,1]){
+   const stripe=new THREE.Mesh(new THREE.PlaneGeometry(d*.42,.16),new THREE.MeshStandardMaterial({color:0xc9a33a,roughness:.55,side:THREE.DoubleSide}));
+   stripe.position.set(side*(w*.505),h*.43,d*.16);stripe.rotation.y=side*Math.PI/2;skin.add(stripe);
+   const label=makeLiveryDecal('BD  •  GOODS CARRIER',0x176b4a,0xe5c45a,d*.36,.28);
+   label.position.set(side*(w*.508),h*.58,d*.16);label.rotation.y=side*Math.PI/2;skin.add(label);
+  }
+ }
+ skin.renderOrder=2;model.add(skin);
+}
 function upgradeTrafficVehicleModel(vehicle){
  const key=vehicle.spec.model;
  if(!key)return;
@@ -377,6 +415,7 @@ function upgradeTrafficVehicleModel(vehicle){
   const model=template.clone(true);
   vehicle.root.clear();
   vehicle.root.add(model);
+  applyBangladeshVehicleSkin(model,vehicle);
   vehicle.wheelMeshes.length=0;
   model.traverse(node=>{
    if(node.name&&/wheel|tyre/i.test(node.name))vehicle.wheelMeshes.push({tyre:node,pivot:node});
