@@ -715,11 +715,48 @@ function makeTrafficVehicle(spec,index){
   if(spec.ac!==false){add(w*.48,.16,d*.22,dark,0,h*1.04,d*.13);add(w*.30,.07,d*.16,chrome,0,h*1.13,d*.13);}
   else {for(const side of [-1,1])for(let j=0;j<3;j++)add(.035,.07,.24,chrome,side*w*.505,h*.96,-d*.30+j*.28);}
  }else if(isPickup){
-  const cabD=d*.48,cabZ=-d*.5+cabD*.55;
-  add(w*.94,h*.62,cabD,body,0,h*.48,cabZ);pane(w*.78,h*.27,.05,0,h*.76,cabZ-cabD*.5-.03);
-  for(const side of [-1,1]){pane(.045,h*.24,cabD*.42,side*w*.48,h*.73,cabZ);add(.06,.08,cabD*.68,chrome,side*w*.50,h*.52,cabZ);}
-  const bedZ=cabZ+cabD*.5+d*.25,bedD=d*.42;add(w*.92,.13,bedD,dark,0,.73,bedZ);add(w*.92,h*.34,bedD,body,0,h*.80,bedZ);
-  for(const side of [-1,1])add(.07,h*.38,bedD,chrome,side*w*.47,h*.80,bedZ);add(w*.94,h*.36,.08,body,0,h*.80,bedZ+bedD*.5);
+  const model=spec.model||'tataAce',ace=model==='tataAce',intra=model==='tataIntra';
+  // Distinct mini-truck cabs: Ace is cab-forward, Intra has a sloped bonnet,
+  // Super Ace uses a longer conventional cab and a wider loading deck.
+  const cabD=ace?d*.58:intra?d*.49:d*.46;
+  const cabZ=ace?-d*.18:-d*.24;
+  add(w*(ace?.98:.94),h*(ace?.58:.62),cabD,body,0,h*.49,cabZ);
+  if(!ace){
+   const bonnetD=intra?.58:.72,bonnetZ=-d*.5+bonnetD*.5;
+   add(w*.91,h*.24,bonnetD,body,0,h*.34,bonnetZ);
+   add(w*.89,.11,.10,dark,0,h*.27,-d*.505);
+   for(const side of [-1,1]){
+    add(w*.18,.13,.06,dark,side*w*.34,h*.43,-d*.51);
+    add(w*.14,.075,.035,mat(0xf2ead5,.2),side*w*.34,h*.44,-d*.55);
+   }
+  }
+  pane(w*(ace?.80:.77),h*.28,.05,0,h*.77,cabZ-cabD*.5-.03);
+  for(const side of [-1,1]){
+   pane(.045,h*.25,cabD*.40,side*w*.48,h*.73,cabZ);
+   add(.06,.08,cabD*.68,chrome,side*w*.50,h*.52,cabZ);
+   add(.055,.30,.055,dark,side*w*.48,h*.62,cabZ-cabD*.02);
+   add(.07,.08,.16,chrome,side*w*.50,h*.40,cabZ+cabD*.35);
+  }
+  // A clearly separated open loading bed with pressed drop-side panels.
+  const bedD=d*(ace?.34:.39),bedZ=d*.29,bedW=w*(ace?.91:.94),bedFloor=.73;
+  add(bedW,.13,bedD,dark,0,bedFloor,bedZ);
+  add(bedW*.96,.10,bedD*.94,chrome,0,bedFloor+.08,bedZ);
+  for(const side of [-1,1]){
+   add(.055,h*(ace?.27:.31),bedD*.96,body,side*bedW*.48,h*.80,bedZ);
+   add(.045,.055,bedD*.91,chrome,side*bedW*.51,h*(ace?.91:.94),bedZ);
+   for(let j=0;j<(ace?3:4);j++){
+    const z=bedZ-bedD*.39+j*bedD*.26;
+    add(.035,h*.23,.035,chrome,side*bedW*.515,h*.80,z);
+   }
+   add(.055,h*.30,.055,dark,side*bedW*.49,h*.80,bedZ-bedD*.48);
+  }
+  add(bedW*.96,h*(ace?.27:.31),.07,body,0,h*.80,bedZ+bedD*.49);
+  add(bedW*.96,.12,.07,chrome,0,h*(ace?.94:.97),bedZ+bedD*.50);
+  // Rear mudflaps and small side step make the mini-truck proportions legible.
+  for(const side of [-1,1]){
+   add(.08,.25,.07,dark,side*w*.43,.39,bedZ+bedD*.48);
+   add(.28,.07,.42,chrome,side*w*.48,.31,cabZ+cabD*.32);
+  }
  }else if(isVan){
   // Tall MPV/van silhouettes: Noah has a tapered greenhouse; HiAce has a cab-forward square profile.
   const hiace=spec.model==='toyotaHiAce',cabD=hiace?d*.72:d*.62,cabZ=hiace?-d*.02:-d*.01;
@@ -777,9 +814,11 @@ function makeTrafficVehicle(spec,index){
    }
   }
  }else{
-  const axleCount=isCng?1:2,axles=Array.from({length:axleCount},(_,i)=>-.32*d+i*(.64*d/Math.max(1,axleCount-1)));
+  const axleCount=isCng?1:2;
+  const pickup=spec.kind==='pickup';
+  const axles=pickup?[-d*(spec.model==='tataAce'?.31:.34),d*(spec.model==='tataAce'?.31:.34)]:Array.from({length:axleCount},(_,i)=>-.32*d+i*(.64*d/Math.max(1,axleCount-1)));
   for(const z of axles)for(const side of [-1,1]){
-   const radius=isCng?.22:(isCar||isVan)?.29:isBus?.39:.31,pivot=new THREE.Group();
+   const radius=isCng?.22:pickup?.30:(isCar||isVan)?.29:isBus?.39:.31,pivot=new THREE.Group();
    pivot.position.set(side*(w*.49+radius*.10),radius,z);root.add(pivot);
    const tyre=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,.19,20),rubber);tyre.rotation.z=Math.PI/2;pivot.add(tyre);
    const rim=new THREE.Mesh(new THREE.CylinderGeometry(radius*.57,radius*.57,.205,18),hub);rim.rotation.z=Math.PI/2;pivot.add(rim);
