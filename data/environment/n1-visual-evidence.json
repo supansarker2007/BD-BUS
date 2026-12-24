@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "routeId": "N1",
+  "routeName": "Dhaka (Jatrabari) to Chattogram (Alangkar Mor)",
+  "purpose": "Evidence-led roadside environment reference for the BD BUS simulator.",
+  "status": "reference-research-in-progress",
+  "importantLimit": "Street View, Mapillary captures, news photographs and travel videos are dated captures, not a live camera feed. Record capture/publication dates and never describe them as real-time.",
+  "visualPolicy": {
+    "must": [
+      "Build each environment section only from a photo, video frame, official drawing, map geometry or documented site description tied to that location.",
+      "Keep the real order of landmarks and road geometry along N1.",
+      "Preserve Bangladesh left-side traffic and right-hand-drive bus cabin.",
+      "Use original 3D models and textures based on observation; keep source media as references only unless its licence explicitly permits reuse.",
+      "If evidence is missing, leave the area visually restrained rather than inventing distinctive buildings, signs, bridges or roadside landmarks."
+    ],
+    "mustNot": [
+      "Do not use random repeated shop blocks, random forests, generic intersections or generic bus shelters as substitutes for observed places.",
+      "Do not copy Google Maps tiles, Street View imagery or third-party video frames directly into shipped game assets without permission/licence.",
+      "Do not claim an environment section is photo-verified until its reference images and exact location have been checked.",
+      "Do not use proposed future infrastructure drawings as if they already exist on the current road."
+    ]
+  },
+  "routeMilestones": [
+    "Jatrabari",
+    "Signboard",
+    "Shimrail",
+    "Kanchpur",
+    "Madanpur",
+    "Gazaria",
+    "Meghna Bridge",
+    "Daudkandi / Gomti Bridge",
+    "Nimsar",
+    "Cumilla Cantonment",
+    "Paduar Bazar",
+    "Suagazi Bazar",
+    "Mohammad Ali Bazar",
+    "Feni / Mohipal",
+    "Baraiyarhat",
+    "Barabkunda",
+    "Salimpur",
+    "City Gate",
+    "Alangkar Mor"
+  ],
+  "segments": [
+    {
+      "id": "N1-00-JATRABARI-KANCHPUR",
+      "from": "Jatrabari",
+      "to": "Kanchpur",
+      "evidenceLevel": "official-site-description-plus-recent-road-video",
+      "observedFeatures": [
+        "Dense urban roadside development and commercial activity around Jatrabari.",
+        "Flyover/interchange structures and heavy mixed bus traffic.",
+        "Roadside markets, vendors and informal parking are documented around Jatrabari.",
+        "Signboard and Shimrail are separate complex junction areas; do not replace them with identical generic crossroads.",
+        "Kanchpur is a major bridge/interchange area beside the river."
+      ],
+      "environmentInstruction": "Use dense urban frontage only where the route evidence shows it. Reconstruct the flyover/interchange and bridge approaches from actual photographs/drawings, not procedural guesswork."
+    },
+    {
+      "id": "N1-01-KANCHPUR-GAZARIA",
+      "from": "Kanchpur",
+      "to": "Gazaria / Meghna Bridge",
+      "evidenceLevel": "dated-road-video-and-news-photographs",
+      "observedFeatures": [
+        "River crossing and major bridge structures.",
+        "Gazaria-side roadside settlements, trees and industrial/commercial compounds.",
+        "The corridor includes industrial facilities and roadside development around Gazaria and Bhaberchar."
+      ],
+      "environmentInstruction": "Bridge deck, barriers, lamp spacing, riverbanks and visible industrial frontage must be matched to reference imagery for the exact chainage."
+    },
+    {
+      "id": "N1-02-GAZARIA-DAUDKANDI",
+      "from": "Gazaria",
+      "to": "Daudkandi / Gomti Bridge",
+      "evidenceLevel": "dated-road-video-and-news-photographs",
+      "observedFeatures": [
+        "Meghna and Gomti bridge/toll-plaza corridor.",
+        "Roadside trees, open areas and occasional buildings around Gazaria.",
+        "Daudkandi has a distinct bridge/toll-plaza and busy roadside transport environment.",
+        "Traffic may include intercity coaches, local buses, trucks, cars and CNG vehicles."
+      ],
+      "environmentInstruction": "Do not turn the entire section into a continuous Dhaka-style shop street. Keep the bridge and roadside scene transitions tied to the actual locations."
+    },
+    {
+      "id": "N1-03-DAUDKANDI-CUMILLA",
+      "from": "Daudkandi",
+      "to": "Cumilla / Nimsar",
+      "evidenceLevel": "official-corridor-report-and-dated-road-video",
+      "observedFeatures": [
+        "Mixed highway traffic and settlements at documented junctions.",
+        "Cumilla Cantonment section is described and photographed as a straight elevated highway corridor with dense tree cover, scattered buildings and open green areas.",
+        "Paduar Bazar is a distinct road/rail-overbridge and junction area."
+      ],
+      "environmentInstruction": "Use the cantonment vegetation/building balance from the official report. Do not add security-sensitive or invented military details."
+    },
+    {
+      "id": "N1-04-CUMILLA-FENI",
+      "from": "Cumilla",
+      "to": "Feni / Mohipal",
+      "evidenceLevel": "official-route-alignment-and-video-reference-pending",
+      "observedFeatures": [
+        "N1 continues through Chauddagram toward Feni.",
+        "Mohipal is a named major junction/urban area on the corridor."
+      ],
+      "environmentInstruction": "Keep this segment unembellished until current ground-level photographs or video frames for the exact road section are catalogued."
+    },
+    {
+      "id": "N1-05-FENI-CHATTOGRAM",
+      "from": "Feni / Mohipal",
+      "to": "Alangkar Mor",
+      "evidenceLevel": "official-route-alignment-and-video-reference-pending",
+      "observedFeatures": [
+        "The corridor continues through Baraiyarhat, Barabkunda, Salimpur and City Gate before Alangkar Mor.",
+        "These are distinct named locations and must not be collapsed into one generic roadside environment."
+      ],
+      "environmentInstruction": "Build only after location-specific photo/video references and route geometry are added for each section."
+    }
+  ],
+  "sources": [
+    {
+      "id": "RHD-N1-DETAIL",
+      "type": "official-road-record",
+      "title": "RHD N1 road detail",
+      "url": "https://rhd.gov.bd/OnlineRoadNetwork/roaddetail.asp?RoadID=1958",
+      "date": "accessed 2026-12-24",
+      "supports": ["route identity", "official endpoints", "published road length"]
+    },
+    {
+      "id": "RHD-N1-CHAINAGES",
+      "type": "official-road-record",
+      "title": "RHD N1 division chainages",
+      "url": "https://rhd.gov.bd/OnlineRoadNetwork/roadlocation.asp?RoadID=1958&RoadName=Dhaka+%28Jatrabari%29-Cumilla+%28Mainamati%29-Chattogram-Teknaf+Road&RoadNo=N1",
+      "date": "accessed 2026-12-24",
+      "supports": ["division boundaries", "route chainages"]
+    },
+    {
+      "id": "RHD-N1-LRP",
+      "type": "official-road-record",
+      "title": "RHD N1 location reference points",
+      "url": "https://rhd.gov.bd/OnlineRoadNetwork/roadlrp.asp?RoadID=1958&RoadName=Dhaka+%28Jatrabari%29-Cumilla+%28Mainamati%29-Chattogram-Teknaf+Road&RoadNo=N1",
+      "date": "accessed 2026-12-24",
+      "supports": ["ordered chainage/location reference points", "roadside structures and crossings where listed"]
+    },
+    {
+      "id": "RHD-N1-ALIGNMENT",
+      "type": "official-project-drawing",
+      "title": "N1 project location map and alignment",
+      "url": "https://gims.oneacebd.com/n1exp/storage/reports/2025-01-16_3.1_General%20Drawing.pdf",
+      "date": "2025-01-16",
+      "supports": ["route alignment", "named corridor milestones"]
+    },
+    {
+      "id": "N1-FEASIBILITY-REPORT",
+      "type": "official-project-report",
+      "title": "Dhaka-Chattogram N1 feasibility study report",
+      "url": "https://gims.oneacebd.com/n1exp/storage/reports/2024-09-03_Feasibility%20Study%20Report_R0.pdf",
+      "date": "2024-05-30",
+      "supports": ["Jatrabari site description", "Signboard and Shimrail junction context", "Kanchpur interchange context", "Cumilla Cantonment roadside vegetation/buildings", "bridge approach context"]
+    },
+    {
+      "id": "N1-POV-DRIVE-2026",
+      "type": "road-trip-video",
+      "title": "Dhaka to Chittagong POV Drive, Part 2",
+      "url": "https://www.youtube.com/watch?v=Et1mAQlbRJg",
+      "date": "published 2026-05-07",
+      "supports": ["dated first-person road-view reference from Jatrabari to Khulshi, Chattogram"],
+      "note": "Review frames and timestamp specific landmarks before using as a visual reference."
+    },
+    {
+      "id": "GAZARIA-ROAD-VIEW-2024",
+      "type": "road-trip-video",
+      "title": "Meghna Bridge to Daudkandi-Gouripur via Gazaria",
+      "url": "https://www.youtube.com/watch?v=tt0lDe51Zg0",
+      "date": "published 2024-05-25",
+      "supports": ["Meghna Bridge", "Gazaria", "Bhaberchar", "Daudkandi Gomti Bridge", "Daudkandi toll plaza and bus stop"]
+    },
+    {
+      "id": "GAZARIA-NEWS-PHOTO-2026",
+      "type": "dated-news-photograph",
+      "title": "Gozaria highway roadside scene",
+      "url": "https://www.somoyerkonthosor.com/post/2026/03/19/69bbbf04a474d",
+      "date": "published 2026-03-19",
+      "supports": ["roadside tree cover", "occasional buildings", "open roadside character near Gazaria"]
+    },
+    {
+      "id": "CUMILLA-CANTONMENT-REPORT",
+      "type": "official-project-report-photo-description",
+      "title": "N1 Cumilla Cantonment aerial corridor photograph, Figure 3-24",
+      "url": "https://gims.oneacebd.com/n1exp/storage/reports/2024-09-03_Feasibility%20Study%20Report_R0.pdf",
+      "date": "2024-05-30",
+      "supports": ["elevated straight highway", "tree cover", "open green areas", "scattered buildings"]
+    }
+  ],
+  "nextResearchTasks": [
+    "Review the 2026 POV drive and record timestamps plus GPS/landmark matches for each corridor section.",
+    "Check the latest available Google Street View/Mapillary capture dates along the N1; record capture date per location.",
+    "Import verified road-centerline geometry separately from roadside visual references.",
+    "Only then replace the placeholder Three.js roadside objects with location-specific original 3D assets."
+  ]
+}
