@@ -248,12 +248,12 @@ function buildMapChunk(index){
   const frame=mat(0x303b40),shutter=mat(0x778083),glassShop=mat(0x294a58,.18);
   box(width,height,depth,facade,x,height/2,z,group);
   box(width+.18,.22,depth+.18,streamRoof,x,height+.11,z,group);
-  box(width+.08,.16,.24,streamConcrete,x,height-.12,z+depth/2+.08,group);
+  box(width+.08,.16,.24,streamedConcrete,x,height-.12,z+depth/2+.08,group);
   box(width*.94,2.55,.10,frame,x,1.45,z+depth/2+.10,group);
   box(width*.39,2.25,.055,shutter,x-width*.25,1.40,z+depth/2+.17,group);
   box(width*.39,2.25,.055,glassShop,x+width*.25,1.40,z+depth/2+.17,group);
   box(width*.42,.12,.12,streamLamp,x+width*.25,2.62,z+depth/2+.18,group);
-  box(width*.88,.13,.82,streamConcrete,x,3.10,z+depth/2+.36,group);
+  box(width*.88,.13,.82,streamedConcrete,x,3.10,z+depth/2+.36,group);
   for(let wx=-1;wx<=1;wx++){
    box(.98,1.12,.075,frame,x+wx*width*.29,4.25,z+depth/2+.12,group);
    box(.82,.94,.035,glassShop,x+wx*width*.29,4.25,z+depth/2+.18,group);
@@ -272,7 +272,7 @@ function buildMapChunk(index){
   for(let k=-3;k<=3;k++)box(.055,.58,.07,streamLamp,x+k*width*.12,3.92,z+depth/2+.66,group);
   const tank=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.95,12),mat(0x778b91));
   tank.position.set(x-width*.28,height+.70,z);group.add(tank);
-  box(.78,.62,.42,streamConcrete,x+width*.31,4.95,z+depth/2+.35,group);
+  box(.78,.62,.42,streamedConcrete,x+width*.31,4.95,z+depth/2+.35,group);
   box(.52,.045,.04,streamLamp,x+width*.31,5.12,z+depth/2+.58,group);
  }
  // Street lamps are part of the chunk and disappear when it leaves the loading window.
