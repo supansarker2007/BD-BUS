@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "title": "BD BUS road-condition profiles",
+  "purpose": "Configurable segment-level road surface and work-zone definitions. Conditions must be checked against dated, location-specific evidence before being presented as current real-world conditions.",
+  "policy": {
+    "do": [
+      "Keep normal, damaged, repaired and under-construction road sections distinct.",
+      "Use potholes, uneven patches, repaired asphalt, cones, temporary barriers and lane narrowing only where supported by dated references or clearly marked as a prototype test zone.",
+      "Store observation date, source URL, route segment and confidence for each verified condition.",
+      "Allow road condition data to be updated independently from 3D assets."
+    ],
+    "doNot": [
+      "Do not label all of Baipail or Gazipur roads as damaged.",
+      "Do not claim a road is currently broken based only on an old photograph or video.",
+      "Do not use a future project drawing as proof of current construction."
+    ]
+  },
+  "rendering": {
+    "nearRoadSurface": "3D meshes with lightweight collision/vehicle response",
+    "distantRoadside": "2D billboard/layered scenery",
+    "workZoneObjects": "Instanced or reused low-poly cones, barriers and warning signs",
+    "damageEffects": [
+      "visual surface patches",
+      "subtle suspension response",
+      "reduced grip only when validated and tuned"
+    ]
+  },
+  "profiles": [
+    {
+      "id": "BAIPAIL-ROAD-CONDITION",
+      "area": "Baipail",
+      "route": "Dhaka-Aricha corridor / N5 approaches",
+      "status": "needs-current-reference",
+      "condition": "unverified",
+      "allowedFeatures": [
+        "potholes",
+        "uneven asphalt",
+        "patch repairs",
+        "temporary work barriers",
+        "cones",
+        "lane narrowing"
+      ],
+      "evidence": [],
+      "note": "User cited Baipail as an example of a road that can have damaged sections. Do not enable specific damage until current segment-level references are checked."
+    },
+    {
+      "id": "GAZIPUR-ROAD-CONDITION",
+      "area": "Gazipur",
+      "route": "Gazipur road corridor; exact segment to be mapped",
+      "status": "needs-current-reference",
+      "condition": "unverified",
+      "allowedFeatures": [
+        "potholes",
+        "uneven asphalt",
+        "patch repairs",
+        "temporary work barriers",
+        "cones",
+        "lane narrowing"
+      ],
+      "evidence": [],
+      "note": "User cited Gazipur roads as an example. Gazipur covers multiple road segments; collect exact location and capture date before assigning damage."
+    },
+    {
+      "id": "CITY-PROTOTYPE-WORKZONE",
+      "area": "Prototype test corridor",
+      "route": "Current procedural city test scene",
+      "status": "prototype-only",
+      "condition": "simulated-test-zone",
+      "allowedFeatures": [
+        "surface patches",
+        "test potholes",
+        "cones",
+        "temporary barrier",
+        "speed breaker"
+      ],
+      "evidence": [],
+      "note": "Use only to test the rendering and driving response; it is not a claim about a real Bangladesh location."
+    }
+  ]
+}
