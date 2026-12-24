@@ -2,7 +2,7 @@
 
 ## Candidate source records
 
-1. **RHD GIS Portal** — official road-centerline source. A government map document identifies GPS road-centerline surveys from 2015–16 and 2019–20 and cites RHD field information. Portal: https://gis.rhd.gov.bd/portal/apps/webappviewer/index.html?id=e7e196a285bf4d789bb9d7dcbca7b0c1
+1. **RHD GIS Portal** — official road-centerline source. A government map document identifies GPS road-centerline surveys from 2015–16 and 2019–20 and cites RHD field information. Portal: https://gis.rhd.gov.bd/portal/apps/webappviewer/index.html?id=e7e196a285bf4d789bb9d7dcbca7b0c1. A separately indexed ArcGIS layer candidate is `https://gis.rhd.gov.bd/server/rest/services/Hosted/RHD_Road_Single_Line/FeatureServer/0`; its live query/download access and redistribution terms still need direct confirmation.
 2. **BBS ECDS road network** — the BBS road-network geometry is described as available under the BBS Data Release Policy 2026 with attribution. The published map data notes ODC Open Database License v1.0. Confirm the exact source package and its current terms before redistribution.
 3. **RHD Online Road Network** — use official route identity, chainage, road width and reference points to validate imported geometry; these tables alone are not a substitute for centerline coordinates.
 
