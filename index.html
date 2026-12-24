@@ -371,13 +371,23 @@ function upgradeTrafficVehicleModel(){return;}
 const trafficMats=[0xe4e0d2,0x1877a8,0xd9b33f,0x27764c,0x9b3c36,0xe8e8e8,0x4d5662,0x236b83];
 const trafficKinds=[
  {kind:'mini',w:2.05,h:2.35,d:6.2,color:0xd9b33f,weight:9,model:'minibus'},
- {kind:'local',w:2.6,h:3.15,d:12.0,color:0x1877a8,weight:8,model:'coach'},
+ {kind:'local',w:2.62,h:3.20,d:12.0,color:0x176b9d,weight:2,model:'hyundaiUniverse',ac:true,windowCount:5},
+ {kind:'local',w:2.62,h:3.28,d:12.2,color:0x243d56,weight:2,model:'scaniaCoach',ac:true,windowCount:6},
+ {kind:'local',w:2.62,h:3.26,d:12.1,color:0x174b78,weight:2,model:'volvoCoach',ac:true,windowCount:6},
+ {kind:'local',w:2.60,h:3.22,d:11.8,color:0xb8bfc4,weight:1,model:'manCoach',ac:true,windowCount:5},
+ {kind:'local',w:2.58,h:3.15,d:11.6,color:0xe1e4df,weight:2,model:'hinoRM2',ac:true,windowCount:6},
+ {kind:'local',w:2.62,h:3.22,d:12.0,color:0x26384c,weight:1,model:'mercedesCoach',ac:true,windowCount:5},
+ {kind:'local',w:2.58,h:3.18,d:11.7,color:0x9e3030,weight:1,model:'daewooCoach',ac:true,windowCount:6},
+ {kind:'local',w:2.55,h:3.05,d:10.8,color:0xd2c7a5,weight:2,model:'hino1J',ac:false,windowCount:7},
+ {kind:'local',w:2.56,h:3.08,d:11.2,color:0x286c8a,weight:2,model:'hino8J',ac:false,windowCount:7},
+ {kind:'local',w:2.58,h:3.12,d:11.5,color:0x39734d,weight:2,model:'ashokLeylandViking',ac:false,windowCount:7},
+ {kind:'local',w:2.56,h:3.08,d:11.3,color:0xb44a34,weight:1,model:'mitsubishiFuso',ac:false,windowCount:6},
  {kind:'city',w:2.6,h:2.85,d:8.6,color:0x27764c,weight:3,model:'cityBus'},
  {kind:'sleeper',w:2.6,h:3.2,d:12.0,color:0x176b9d,weight:2,model:'sleeper'},
  {kind:'double',w:2.6,h:4.05,d:9.2,color:0x27764c,weight:1,model:'doubleDeck'},
  {kind:'car',w:1.8,h:1.45,d:4.5,color:0xe8e8e8,weight:6,model:'car'},
  {kind:'pickup',w:2.0,h:1.85,d:5.3,color:0xd8d2c5,weight:4,model:'pickup'},
- {kind:'cng',w:1.35,h:1.65,d:2.5,color:0x27764c,weight:7},
+ {kind:'cng',w:1.35,h:1.65,d:2.5,color:0x27764c,weight:7,model:'cng'},
  {kind:'truck',w:2.45,h:2.65,d:6.8,wheels:4,color:0x9b3c36,weight:2,model:'cargoTruck'},
  {kind:'truck',w:2.5,h:2.8,d:8.2,wheels:6,color:0x9b3c36,weight:3,model:'cargoTruck'},
  {kind:'truck',w:2.6,h:3.5,d:10.5,wheels:10,color:0x9b3c36,weight:2,model:'semiTruck'},
@@ -570,7 +580,23 @@ function makeTrafficVehicle(spec,index){
    add(.07,.06,d*.78,band,side*w*.50,h*.28,0);
   }
   pane(w*.78,h*.27,.05,0,h*.78,-d*.48);pane(w*.74,h*.22,.05,0,h*.76,d*.48);
-  add(w*.74,.16,.06,dark,0,h*.98,-d*.49);add(w*.48,.10,d*.20,dark,0,h*1.02,d*.12);
+  add(w*.74,.16,.06,dark,0,h*.98,-d*.49);
+  // Brand-family-specific fascia signatures and non-AC/AC roof treatment (unlicensed, abstract details).
+  const model=spec.model||'localBus',grilleY=h*.43,grilleW=w*.38;
+  add(grilleW,.24,.055,dark,0,grilleY,-d*.505);
+  const slats=model==='scaniaCoach'?7:model==='volvoCoach'?5:model==='manCoach'?4:model==='mercedesCoach'?6:3;
+  for(let k=0;k<slats;k++){
+   const gx=model==='mercedesCoach'?0:-grilleW*.42+k*(grilleW*.84/Math.max(1,slats-1));
+   if(model==='volvoCoach'){
+    const bar=add(.055,.34,.065,chrome,gx,grilleY,-d*.54);bar.rotation.z=.62;
+   }else if(model==='hinoRM2'){
+    add(.13,.09,.07,chrome,gx,grilleY+(k%2?.12:-.12),-d*.54);
+   }else add(model==='mercedesCoach'?.055:grilleW*.075,.035,.06,chrome,gx,grilleY+(model==='mercedesCoach'?-.12+k*.048:0),-d*.54);
+  }
+  if(model==='hyundaiUniverse')add(w*.54,.055,.045,chrome,0,h*.57,-d*.535);
+  if(model==='daewooCoach')add(w*.25,.07,.06,chrome,0,h*.31,-d*.535);
+  if(spec.ac!==false){add(w*.48,.16,d*.22,dark,0,h*1.04,d*.13);add(w*.30,.07,d*.16,chrome,0,h*1.13,d*.13);}
+  else {for(const side of [-1,1])for(let j=0;j<3;j++)add(.035,.07,.24,chrome,side*w*.505,h*.96,-d*.30+j*.28);}
  }else if(isPickup){
   const cabD=d*.48,cabZ=-d*.5+cabD*.55;
   add(w*.94,h*.62,cabD,body,0,h*.48,cabZ);pane(w*.78,h*.27,.05,0,h*.76,cabZ-cabD*.5-.03);
@@ -599,7 +625,7 @@ function makeTrafficVehicle(spec,index){
   const cap=new THREE.Mesh(new THREE.CylinderGeometry(radius*.20,radius*.20,.215,12),chrome);cap.rotation.z=Math.PI/2;pivot.add(cap);wheelMeshes.push({tyre,pivot});
  }
  scene.add(root);
- return {root,kind:spec.kind,speed:0,currentSpeed:0,dir:1,lane:0,baseX:0,offset:0,phase:Math.random()*Math.PI*2,spec,wheelMeshes,livery:spec.kind,skinIndex:index};
+ return {root,kind:spec.kind,speed:0,currentSpeed:0,dir:1,lane:0,baseX:0,offset:0,phase:Math.random()*Math.PI*2,spec,wheelMeshes,livery:spec.model||spec.kind,skinIndex:index};
 }
 const totalWeight=trafficKinds.reduce((a,b)=>a+b.weight,0);
 function chooseTraffic(){let n=Math.random()*totalWeight;for(const k of trafficKinds){n-=k.weight;if(n<=0)return k}return trafficKinds[0]}
