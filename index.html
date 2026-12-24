@@ -333,12 +333,17 @@ const junctionSpacing=200;
 const trafficVehicles=[];
 const trafficMats=[0xe4e0d2,0x1877a8,0xd9b33f,0x27764c,0x9b3c36,0xe8e8e8,0x4d5662,0x236b83];
 const trafficKinds=[
- {kind:'mini',w:1.85,h:1.9,d:4.2,color:0xd9b33f,weight:10},
- {kind:'local',w:2.35,h:2.45,d:6.4,color:0x1877a8,weight:8},
- {kind:'city',w:2.5,h:2.7,d:8.2,color:0x27764c,weight:3},
+ {kind:'mini',w:1.9,h:2.15,d:4.7,color:0xd9b33f,weight:9},
+ {kind:'local',w:2.55,h:2.85,d:7.8,color:0x1877a8,weight:8},
+ {kind:'city',w:2.6,h:2.85,d:8.6,color:0x27764c,weight:3},
+ {kind:'sleeper',w:2.6,h:3.15,d:10.2,color:0x176b9d,weight:2},
+ {kind:'double',w:2.6,h:4.05,d:9.2,color:0x27764c,weight:1},
  {kind:'car',w:1.75,h:1.25,d:3.8,color:0xe8e8e8,weight:6},
  {kind:'cng',w:1.35,h:1.65,d:2.5,color:0x27764c,weight:7},
- {kind:'truck',w:2.45,h:2.8,d:6.8,color:0x9b3c36,weight:2}
+ {kind:'truck',w:2.45,h:2.65,d:6.8,wheels:4,color:0x9b3c36,weight:2},
+ {kind:'truck',w:2.5,h:2.8,d:8.2,wheels:6,color:0x9b3c36,weight:3},
+ {kind:'truck',w:2.55,h:2.95,d:10.5,wheels:10,color:0x9b3c36,weight:2},
+ {kind:'truck',w:2.6,h:3.1,d:15.5,wheels:20,color:0x9b3c36,weight:1,trailer:true}
 ];
 const operatorLiveries=[
  {name:'HANIF',base:0xd9e8ed,band:0x145d9b,accent:0xe0b43b},
@@ -363,7 +368,7 @@ function makeSideLabel(textValue,color){
 function makeTrafficVehicle(spec,index){
  const root=new THREE.Group(),dark=mat(0x171c20),rubber=mat(0x17191b),hub=mat(0xb8c0c3),windowMat=mat(0x183c50,.22),chrome=mat(0xb9c3c8);
  const w=spec.w,h=spec.h,d=spec.d;
- const isBus=['mini','local','city'].includes(spec.kind),isTruck=spec.kind==='truck',isCng=spec.kind==='cng';
+ const isBus=['mini','local','city','sleeper','double'].includes(spec.kind),isTruck=spec.kind==='truck',isCng=spec.kind==='cng',isDouble=spec.kind==='double';
  const livery=isBus?operatorLiveries[index%operatorLiveries.length]:null;
  const bodyMat=mat(livery?livery.base:spec.color),bandMat=mat(livery?livery.band:spec.kind==='truck'?0x9b3c36:spec.color);
  const accentMat=mat(livery?livery.accent:0xe1b94a);
@@ -402,7 +407,7 @@ function makeTrafficVehicle(spec,index){
    const label=new THREE.Mesh(new THREE.PlaneGeometry(d*.53,.22),labelMat);
    label.rotation.y=Math.PI/2;label.position.set(w*.505,h*.43,-d*.02);root.add(label);
    const label2=label.clone();label2.material=labelMat;label2.position.x=-w*.505;label2.rotation.y=-Math.PI/2;root.add(label2);
-   const paneCount=spec.kind==='mini'?3:spec.kind==='city'?5:4;
+   const paneCount=spec.kind==='mini'?3:(spec.kind==='city'||spec.kind==='double')?5:4;
    for(const side of [-1,1]){
     for(let j=0;j<paneCount;j++){
      const z=-d*.34+j*(d*.68/Math.max(1,paneCount-1));
@@ -427,7 +432,10 @@ function makeTrafficVehicle(spec,index){
   // Wheel arches and detailed rotating wheel assemblies.
  }
  const wheelMeshes=[];
- const axles=isTruck?[-d*.34,d*.34]:[-d*.32,d*.32];
+ const axleCount=isTruck?Math.max(2,Math.round((spec.wheels||4)/2)):2;
+  const axleStart=isTruck?(spec.trailer?-d*.30:-d*.34):-d*.32;
+  const axleEnd=isTruck?(spec.trailer?d*.46:d*.34):d*.32;
+  const axles=Array.from({length:axleCount},(_,i)=>axleStart+(axleEnd-axleStart)*(i/Math.max(1,axleCount-1)));
  for(const z of axles)for(const x of [-w*.51,w*.51]){
   const pivot=new THREE.Group();pivot.position.set(x,.29,z);root.add(pivot);
   const tyre=new THREE.Mesh(new THREE.CylinderGeometry(isCng?.22:.32,isCng?.22:.32,.16,14),rubber);
