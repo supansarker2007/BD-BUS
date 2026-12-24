@@ -126,28 +126,50 @@ box(.42,.12,.30,displayMat,.70,1.95,-2.82,busBody);
 box(.66,.08,.28,silver,.70,2.04,-2.82,busBody);
 box(.74,.12,.38,dashMat,-.62,1.68,-2.82,busBody);
 box(.62,.22,.12,displayMat,-.62,1.84,-2.84,busBody);
-// Functional speedometer (left) and tachometer (right).
+// Compact, readable instrument cluster with realistic graduations and units.
 const gaugeNeedles=[];
-for(const x of [.35,1.02]){
- const ring=new THREE.Mesh(new THREE.TorusGeometry(.19,.018,8,24),gaugeGlow);
- ring.position.set(x,1.94,-2.57);busBody.add(ring);
- const face=new THREE.Mesh(new THREE.CircleGeometry(.17,24),gaugeFace);
- face.position.set(x,1.94,-2.555);busBody.add(face);
- const pivot=new THREE.Group();pivot.position.set(x,1.94,-2.525);busBody.add(pivot);
- const needle=box(.014,.145,.018,white,0,.072,0,pivot);
+const gaugeSpecs=[{x:.35,marks:['0','20','40','60','80','100','120'],unit:'km/h',max:120},{x:1.02,marks:['0','1','2','3','4','5','6'],unit:'x1000 rpm',max:6}];
+for(const spec of gaugeSpecs){
+ const x=spec.x,cy=1.94,cz=-2.435;
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.155,.012,8,32),gaugeGlow);
+ ring.position.set(x,cy,cz-.008);busBody.add(ring);
+ const face=new THREE.Mesh(new THREE.CircleGeometry(.143,32),gaugeFace);
+ face.position.set(x,cy,cz);busBody.add(face);
+ // Draw crisp scale numbers and units directly on the instrument face.
+ const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;
+ const ctx=canvas.getContext('2d');ctx.clearRect(0,0,256,256);
+ ctx.fillStyle='#dcecf1';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.font='bold 22px Arial';
+ for(let i=0;i<spec.marks.length;i++){
+  const angle=(-135+i*(270/(spec.marks.length-1)))*Math.PI/180;
+  const px=128+Math.sin(angle)*91,py=128-Math.cos(angle)*91;
+  ctx.fillText(spec.marks[i],px,py);
+ }
+ ctx.font='bold 15px Arial';ctx.fillStyle='#65dff2';ctx.fillText(spec.unit,128,177);
+ const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
+ const label=new THREE.Mesh(new THREE.PlaneGeometry(.272,.272),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));
+ label.position.set(x,cy,cz-.004);busBody.add(label);
+ // Fine radial tick marks around the calibrated arc.
+ for(let i=0;i<13;i++){
+  const angle=(-135+i*(270/12))*Math.PI/180;
+  const r=.119,tx=x+Math.sin(angle)*r,ty=cy+Math.cos(angle)*r;
+  const tick=box(i%2===0?.008:.005,i%2===0?.023:.013,.006,gaugeGlow,tx,ty,cz-.012,busBody);
+  tick.rotation.z=-angle;
+ }
+ const pivot=new THREE.Group();pivot.position.set(x,cy,cz-.019);busBody.add(pivot);
+ box(.008,.105,.008,white,0,.052,0,pivot);
+ const hub=new THREE.Mesh(new THREE.CircleGeometry(.012,12),silver);hub.position.z=.006;pivot.add(hub);
  gaugeNeedles.push(pivot);
 }
-for(let i=0;i<4;i++)box(.22,.035,.025,trim,-.88+i*.25,1.82,-2.66,busBody);
-for(let i=0;i<5;i++)box(.12,.10,.12,blue,-.38+i*.18,1.62,-2.62,busBody);
-// Steering wheel lowered with the dashboard.
-const steeringAssembly=new THREE.Group();steeringAssembly.position.set(.78,1.91,-2.78);steeringAssembly.scale.setScalar(.78);busBody.add(steeringAssembly);
-const steeringWheel=new THREE.Mesh(new THREE.TorusGeometry(.29,.035,10,28),rubber);
+// Steering wheel sits on the cabin side of the dashboard, not inside its fascia.
+const steeringAssembly=new THREE.Group();steeringAssembly.position.set(.78,1.88,-2.24);steeringAssembly.scale.setScalar(.66);busBody.add(steeringAssembly);
+const steeringWheel=new THREE.Mesh(new THREE.TorusGeometry(.29,.035,10,32),rubber);
 steeringAssembly.add(steeringWheel);
-const steeringHub=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.09,12),silver);
+const steeringHub=new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,.075,16),silver);
 steeringHub.rotation.x=Math.PI/2;steeringHub.position.z=-.015;steeringAssembly.add(steeringHub);
 for(let i=0;i<3;i++){
- const spoke=box(.045,.25,.045,silver,0,0,0,steeringAssembly);
- spoke.position.set(i===0?0:(i===1?-.13:.13),i===0?-.13:.065,-.025);
+ const spoke=box(.035,.22,.035,silver,0,0,0,steeringAssembly);
+ spoke.position.set(i===0?0:(i===1?-.115:.115),i===0?-.115:.058,-.025);
  spoke.rotation.z=i===0?0:(i===1?.75:-.75);
 }
 box(.62,.08,1.15,dashMat,-.55,1.18,-2.38,busBody);
