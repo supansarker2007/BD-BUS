@@ -37,7 +37,7 @@ const busBody=new THREE.Group();bus.add(busBody);
 box(2.8,2.5,7,white,0,2,0,busBody);box(2.82,.65,7.02,blue,0,.85,0,busBody);box(2.5,.85,5.2,glass,0,2.42,-.15,busBody);
 box(2.55,.5,.08,glass,0,2.35,3.53,busBody);box(2.55,.5,.08,glass,0,2.35,-3.53,busBody);
 const wheelMeshes=[];
-for(const z of [-2.3,2.3])for(const x of [-1.48,1.48]){const pivot=new THREE.Group();pivot.position.set(x,.55,z);bus.add(pivot);const w=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.22,16),wheel);w.rotation.z=Math.PI/2;pivot.add(w);wheelMeshes.push({pivot,mesh:w,front:z>0});}
+for(const z of [-2.3,2.3])for(const x of [-1.48,1.48]){const pivot=new THREE.Group();pivot.position.set(x,.55,z);bus.add(pivot);const w=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.22,16),wheel);w.rotation.z=Math.PI/2;pivot.add(w);wheelMeshes.push({pivot,mesh:w,front:z<0});}
 box(2.3,.12,1.3,mat(0x222b34),0,3.28,0,busBody);
 // Hybrid scenery: keep nearby landmarks in 3D; represent distant countryside as lightweight 2D billboard layers.
 function makeDistantTexture(kind){
