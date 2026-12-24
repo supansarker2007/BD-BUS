@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "networkId": "BD-RAIL",
+  "title": "Bangladesh Railway Network",
+  "country": "Bangladesh",
+  "status": "geometry-pending",
+  "purpose": "Nationwide railway infrastructure layer for BD BUS map streaming and optional in-game bus-on-track gameplay.",
+  "sourcePolicy": {
+    "preferredSources": [
+      "Bangladesh Railway official route maps, station lists, project/alignment documents and published network records",
+      "OpenStreetMap railway=rail and railway=station features with Open Database License (ODbL) attribution, subject to geometry validation"
+    ],
+    "validation": "Keep railway centerlines as connected ordered geometry. Verify route continuity, station locations, bridges, level crossings, yards and gauge/electrification attributes against independent sources.",
+    "doNot": [
+      "Do not invent straight-line rail links between stations",
+      "Do not treat a station list as railway geometry",
+      "Do not claim nationwide coverage until all included lines are checked",
+      "Do not copy restricted map tiles or imagery into shipped assets"
+    ]
+  },
+  "coverage": {
+    "target": "All mapped Bangladesh Railway corridors across the country, including main lines and branch lines",
+    "include": [
+      "main-lines",
+      "branch-lines",
+      "station-track-layouts-at-major-stations",
+      "rail-bridges",
+      "level-crossings",
+      "railway-junctions"
+    ],
+    "defer": [
+      "minor yard sidings",
+      "industrial/private sidings",
+      "detailed signalling systems"
+    ],
+    "geometryStatus": "pending",
+    "stationInventoryStatus": "pending",
+    "attributionRequired": true
+  },
+  "runtime": {
+    "chunking": "Use the same geographic chunk manifest as the road network; load only rail geometry intersecting active map chunks.",
+    "nearField": "3D rails, sleepers, ballast, crossings, bridges and station platforms near the bus.",
+    "distantField": "Low-detail rail corridor line/impostor and simplified station silhouettes.",
+    "cache": "Share chunk cache and unload rules with road/scenery streaming.",
+    "gameplay": "Optional fictional gameplay mode may allow the player bus to travel along a railway track. This must not be represented as real-world driving guidance."
+  },
+  "attributes": {
+    "required": [
+      "railwayFeatureId",
+      "geometry",
+      "featureType",
+      "source",
+      "sourceDate",
+      "validationStatus"
+    ],
+    "optional": [
+      "operator",
+      "gauge",
+      "electrified",
+      "tracks",
+      "usage",
+      "bridgeType",
+      "stationName"
+    ],
+    "featureTypes": [
+      "main-line",
+      "branch-line",
+      "station",
+      "junction",
+      "bridge",
+      "level-crossing",
+      "yard"
+    ]
+  },
+  "milestones": [
+    {
+      "id": "BD-RAIL-01",
+      "name": "Mirzapur–Tangail corridor",
+      "status": "research-pending",
+      "note": "Use as an early regional validation area; do not fabricate geometry."
+    },
+    {
+      "id": "BD-RAIL-02",
+      "name": "Dhaka railway approaches and major stations",
+      "status": "research-pending"
+    },
+    {
+      "id": "BD-RAIL-03",
+      "name": "Nationwide main-line and branch-line import",
+      "status": "pending"
+    }
+  ],
+  "qualityGates": [
+    "Connected geometry follows the real railway alignment.",
+    "Station and crossing locations are independently checked.",
+    "Source licence and attribution are recorded for every imported dataset.",
+    "Chunk boundaries do not create visible rail gaps.",
+    "Rail data does not force the entire country into memory."
+  ]
+}
