@@ -574,7 +574,7 @@ function makeBangladeshBusShell(width,height,length,material,parent,centerY,mode
  // Coach shell is an angular, full-width body with a sloped windscreen nose,
  // slightly crowned roof and a distinct rear cap — not a rounded cuboid.
  const half=length*.5,base=centerY-height*.43,top=centerY+height*.50;
- const frontRake=model==='hyundaiUniverse'||model==='volvoCoach'?.58:model==='scaniaCoach'?.48:model==='ashokLeylandLocal'?.22:model==='hino1J'?.18:.36;
+ const frontRake=model==='hinoRM2'?.72:model==='hyundaiUniverse'||model==='volvoCoach'?.58:model==='scaniaCoach'?.48:model==='ashokLeylandLocal'?.22:model==='hino1J'?.18:.36;
  const rearRake=model==='hino1J'||model==='ashokLeylandLocal'?.12:.22;
  const crown=model==='volvoCoach'||model==='hyundaiUniverse'?.055:.025;
  const profile=[
@@ -739,7 +739,25 @@ function makeTrafficVehicle(spec,index){
    const grilleW=w*(model==='scaniaCoach'?.31:model==='volvoCoach'?.42:model==='manCoach'?.36:model==='mercedesCoach'?.34:model==='hino1J'?.30:model==='ashokLeylandViking'?.44:model==='ashokLeylandLocal'?.40:model==='tataBusChassis'?.35:model==='daewooCoach'?.46:.38);
    const frontScreenW=w*(model==='hyundaiUniverse'?.90:model==='scaniaCoach'?.84:model==='volvoCoach'?.88:model==='manCoach'?.82:model==='mercedesCoach'?.86:model==='daewooCoach'?.78:model==='hino1J'?.72:model==='hino8J'?.78:model==='ashokLeylandLocal'?.72:model==='tataBusChassis'?.80:model==='mitsubishiFuso'?.86:.80);
    const screenH=h*(nonAc?.22:model==='volvoCoach'?.31:model==='scaniaCoach'?.29:model==='manCoach'?.27:.27);
-   const frontGlass=pane(frontScreenW,screenH,.055,0,h*(nonAc?.75:model==='volvoCoach'?.80:.78),-d*.48);frontGlass.rotation.x=model==='ashokLeylandLocal'?.12:.20;
+   if(model==='hinoRM2'){
+    // Bangladesh-spec Hino RM2: wide, rear-leaning panoramic windscreen and low sculpted nose.
+    const glassGeo=new THREE.BufferGeometry(),gx=frontScreenW*.5,y0=h*.57,y1=h*.83,z0=-d*.505,z1=-d*.405;
+    glassGeo.setAttribute('position',new THREE.Float32BufferAttribute([-gx,y0,z0,gx,y0,z0,gx,y1,z1,-gx,y1,z1],3));
+    glassGeo.setIndex([0,1,2,0,2,3]);glassGeo.computeVertexNormals();
+    const windMat=windowMat.clone();windMat.side=THREE.DoubleSide;windMat.opacity=.82;windMat.transparent=true;
+    const wind=new THREE.Mesh(glassGeo,windMat);root.add(wind);
+    const wiperMat=mat(0x111820,.45);
+    for(const side of [-1,1]){const wiper=add(w*.34,.025,.035,wiperMat,side*w*.17,h*.585,-d*.512);wiper.rotation.z=side*.045;}
+    add(w*.84,h*.20,.22,body,0,h*.405,-d*.49);
+    add(w*.30,.10,.045,chrome,0,h*.48,-d*.515);
+    for(const side of [-1,1]){
+     add(w*.22,.16,.07,dark,side*w*.34,h*.405,-d*.525);
+     const lampMat=mat(0xe8f0e9,.22),fogMat=mat(0x9fd9ed,.18);
+     const lamp=new THREE.Mesh(new THREE.SphereGeometry(.105,14,10),lampMat);lamp.scale.set(1.45,.68,.42);lamp.position.set(side*w*.34,h*.415,-d*.565);root.add(lamp);
+     const fog=new THREE.Mesh(new THREE.SphereGeometry(.065,12,8),fogMat);fog.scale.set(1.2,.8,.4);fog.position.set(side*w*.34,h*.30,-d*.56);root.add(fog);
+    }
+    add(w*.92,.075,.16,chrome,0,h*.285,-d*.515);
+   }else{const frontGlass=pane(frontScreenW,screenH,.055,0,h*(nonAc?.75:model==='volvoCoach'?.80:.78),-d*.48);frontGlass.rotation.x=model==='ashokLeylandLocal'?.12:.20;}
    if(model==='volvoCoach'||model==='scaniaCoach'){add(w*.90,.16,.18,body,0,h*.91,-d*.43);add(w*.82,.12,.10,dark,0,h*.31,-d*.515);}
    else if(model==='manCoach'){add(w*.86,.14,.16,body,0,h*.89,-d*.43);add(w*.72,.12,.10,dark,0,h*.30,-d*.515);}
    else if(model==='mercedesCoach'){add(w*.90,.12,.14,body,0,h*.90,-d*.43);add(w*.60,.10,.08,dark,0,h*.32,-d*.515);}
