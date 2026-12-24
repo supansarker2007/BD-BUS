@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bd-bus.example/schemas/road-chunk-manifest.schema.json",
+  "title": "BD BUS streamed road chunk manifest",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "routeRef",
+    "geometryStatus",
+    "chunkLengthTargetM",
+    "chunks"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "routeRef": {
+      "type": "string"
+    },
+    "geometryStatus": {
+      "enum": [
+        "pending-source",
+        "imported-from-user-supplied-source-awaiting-validation",
+        "validated"
+      ]
+    },
+    "chunkLengthTargetM": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 10000
+    },
+    "chunks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "file",
+          "compressedBytes",
+          "sha256",
+          "coordinateCount"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "compressedBytes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "coordinateCount": {
+            "type": "integer",
+            "minimum": 2
+          }
+        }
+      }
+    }
+  }
+}
