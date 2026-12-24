@@ -713,14 +713,16 @@ function makeTrafficVehicle(spec,index){
     wheelMeshes.push({tyre,pivot,steerable});
    }
   };
-  // Front steering axle: single tyre on each side.
-  const frontZ=-d*.37;for(const side of [-1,1])addTruckWheel(frontZ,side,false,true);
   if(spec.trailer&&spec.wheels>=30){
-   // 30-wheel heavy combination: four tractor drive axles plus three
-   // trailer axles, each with dual tyres on both sides (2 + 16 + 12).
-   for(let i=0;i<4;i++)for(const side of [-1,1])addTruckWheel(-d*.20+i*.55,side,true,false);
+   // 30-wheel heavy combination: three single-wheel front axles (6 tyres),
+   // three tractor drive axles and three trailer axles with dual tyres
+   // on both sides (6 + 12 + 12). This is one truck + one semi-trailer.
+   for(let i=0;i<3;i++)for(const side of [-1,1])addTruckWheel(-d*.38+i*.085*d,side,false,true);
+   for(let i=0;i<3;i++)for(const side of [-1,1])addTruckWheel(-d*.12+i*.62,side,true,false);
    for(let i=0;i<3;i++)for(const side of [-1,1])addTruckWheel(d*.18+i*.62,side,true,false);
   }else{
+   // Ordinary rigid truck: one front steering axle, then rear axle(s).
+   const frontZ=-d*.37;for(const side of [-1,1])addTruckWheel(frontZ,side,false,true);
    const rearAxles=Math.max(1,Math.ceil(((spec.wheels||4)-2)/4));
    for(let i=0;i<rearAxles;i++)for(const side of [-1,1]){
     const z=spec.trailer?d*.20+i*.55:(rearAxles===1?d*.31:-d*.02+i*.72);
