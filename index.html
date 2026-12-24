@@ -31,17 +31,10 @@ scene.add(new THREE.HemisphereLight(0xe5f6ff,0x53634a,2));const sun=new THREE.Di
 const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 const grass=mat(0x668b55),road=mat(0x343a40),line=mat(0xf5f0d7),wheel=mat(0x17191c),glass=mat(0x183b50,.25),white=mat(0xe8e8df),blue=mat(0x087f9d);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.08;scene.add(ground);
-const roadMesh=new THREE.Mesh(new THREE.PlaneGeometry(36.5,1000),road);roadMesh.rotation.x=-Math.PI/2;roadMesh.position.y=0;scene.add(roadMesh);
-// Dual carriageway: five lanes per direction, with a physical central median.
-const laneLineXs=[-16,-12.8,-9.6,-6.4,-3.2,3.2,6.4,9.6,12.8,16];
-for(const x of laneLineXs){for(let z=-490;z<500;z+=12){const dash=new THREE.Mesh(new THREE.PlaneGeometry(.13,5),line);dash.rotation.x=-Math.PI/2;dash.position.set(x,.018,z);scene.add(dash)}}
-// Median segments deliberately stop at marked U-turn openings; openings repeat along this test highway.
-const uTurnCuts=[-360,-180,0,180,360];
-for(let z=-490;z<500;z+=12){if(uTurnCuts.some(c=>Math.abs(z-c)<17))continue;const median=box(1.8,.72,12,mat(0x9b9b91),0,.36,z);median.receiveShadow=true;}
-// Paved U-turn pockets and guide markings at each median opening.
-for(const z of uTurnCuts){const pocket=new THREE.Mesh(new THREE.PlaneGeometry(35,30),road);pocket.rotation.x=-Math.PI/2;pocket.position.set(0,.022,z);scene.add(pocket);for(const side of [-1,1]){const guide=new THREE.Mesh(new THREE.PlaneGeometry(.22,12),mat(0xf0c33d));guide.rotation.x=-Math.PI/2;guide.position.set(side*2.7,.035,z);scene.add(guide)}}
+const roadMesh=new THREE.Mesh(new THREE.PlaneGeometry(13,1000),road);roadMesh.rotation.x=-Math.PI/2;roadMesh.position.y=0;scene.add(roadMesh);
+for(let z=-490;z<500;z+=12){const dash=new THREE.Mesh(new THREE.PlaneGeometry(.18,5),line);dash.rotation.x=-Math.PI/2;dash.position.set(0,.015,z);scene.add(dash)}
 function box(w,h,d,m,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
-const bus=new THREE.Group();bus.position.x=-8.2;scene.add(bus);
+const bus=new THREE.Group();bus.position.x=-3.25;scene.add(bus);
 box(2.8,2.5,7,white,0,2,0,bus);box(2.82,.65,7.02,blue,0,.85,0,bus);box(2.5,.85,5.2,glass,0,2.42,-.15,bus);
 box(2.55,.5,.08,glass,0,2.35,3.53,bus);box(2.55,.5,.08,glass,0,2.35,-3.53,bus);
 for(const z of [-2.3,2.3])for(const x of [-1.48,1.48]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.22,16),wheel);w.rotation.z=Math.PI/2;w.position.set(x,.55,z);bus.add(w)}
@@ -81,11 +74,11 @@ for(let i=0;i<22;i++){
 const concrete=mat(0x9a9b96),curbMat=mat(0xc9c5b9),asphalt=mat(0x292f35),paintWhite=mat(0xf4f0dc),shopColors=[0xc58b55,0x8b9f9b,0xd1b36e,0x9a7771,0x8d9cbd];
 for(const side of [-1,1]){
  const footpath=new THREE.Mesh(new THREE.PlaneGeometry(3.2,1000),concrete);
- footpath.rotation.x=-Math.PI/2;footpath.position.set(side*20.5,.035,0);scene.add(footpath);
+ footpath.rotation.x=-Math.PI/2;footpath.position.set(side*8.1,.035,0);scene.add(footpath);
  const curb=new THREE.Mesh(new THREE.BoxGeometry(.22,.22,1000),curbMat);
- curb.position.set(side*18.7,.11,0);scene.add(curb);
+ curb.position.set(side*6.62,.11,0);scene.add(curb);
  for(let i=0;i<34;i++){
-  const z=-485+i*29+(side>0?5:0),x=side*(24.5+Math.random()*2.5);
+  const z=-485+i*29+(side>0?5:0),x=side*(12.2+Math.random()*2.5);
   const width=5+Math.random()*3,height=5+Math.random()*10,depth=9+Math.random()*5;
   const facade=mat(shopColors[(i+(side>0?2:0))%shopColors.length]);
   box(width,height,depth,facade,x,height/2,z);
@@ -100,9 +93,9 @@ for(const side of [-1,1]){
  // Street lamps on the footpath.
  for(let i=0;i<12;i++){
   const z=-455+i*82;
-  box(.16,5.3,.16,mat(0x444b50),side*21.8,2.65,z);
-  box(1.35,.12,.16,mat(0x444b50),side*21.2,5.25,z);
-  box(.45,.16,.3,mat(0xf5df9b),side*20.6,5.18,z);
+  box(.16,5.3,.16,mat(0x444b50),side*9.45,2.65,z);
+  box(1.35,.12,.16,mat(0x444b50),side*8.85,5.25,z);
+  box(.45,.16,.3,mat(0xf5df9b),side*8.25,5.18,z);
  }
 }
 // Junctions crossing the main road at intervals.
@@ -121,7 +114,7 @@ for(const z of junctions){
   const stop=new THREE.Mesh(new THREE.PlaneGeometry(5.2,.22),paintWhite);
   stop.rotation.x=-Math.PI/2;stop.position.set(side*3.1,.03,z-10);scene.add(stop);
   // Signal poles and three lamps.
-  const poleX=side*19.2;
+  const poleX=side*7.15;
   box(.18,4.5,.18,mat(0x343a40),poleX,2.25,z-3);
   box(.55,1.65,.42,mat(0x22272b),poleX,4.65,z-3);
   for(let k=0;k<3;k++){
@@ -133,14 +126,14 @@ for(const z of junctions){
 // Local bus bays and shelters; stop labels are generic until exact location signage is verified.
 const busStops=[-335,-185,-35,115,265,415];
 for(let i=0;i<busStops.length;i++){
- const z=busStops[i],side=i%2?1:-1,x=side*20.7;
+ const z=busStops[i],side=i%2?1:-1,x=side*8.45;
  box(3.2,.08,17,mat(0x626b6d),x,.07,z);
  box(3.4,.12,.18,mat(0xf0d6a0),x,.15,z-8);
  // Shelter roof, posts, bench and a small stop pole.
  box(3.5,.16,2.1,mat(0x197f91),x,3.15,z);
  for(const dx of [-1.5,1.5])for(const dz of [-.8,.8])box(.12,3,.12,mat(0x4a5559),x+dx,1.55,z+dz);
  box(2.4,.22,.55,mat(0x795b42),x,1.05,z+.25);
- box(.12,2.4,.12,mat(0x343b40),side*18.9,1.2,z-5);
+ box(.12,2.4,.12,mat(0x343b40),side*6.9,1.2,z-5);
  box(.7,.55,.12,mat(0xe8d69a),side*6.9,2.25,z-5);
 }
 // Traffic calming: raised pedestrian tables at selected junction approaches.
@@ -159,7 +152,7 @@ function roadPatch(x,z,w,d,material=potholeMat){
  const patch=new THREE.Mesh(new THREE.PlaneGeometry(w,d),material);patch.rotation.x=-Math.PI/2;patch.position.set(x,.026,z);scene.add(patch);return patch;
 }
 function addSpeedBreaker(z){
- const hump=new THREE.Mesh(new THREE.BoxGeometry(34,.14,.72),mat(0xc5bda7));hump.position.set(0,.09,z);scene.add(hump);
+ const hump=new THREE.Mesh(new THREE.BoxGeometry(11.4,.14,.72),mat(0xc5bda7));hump.position.set(0,.09,z);scene.add(hump);
  for(let x=-5.1;x<=5.1;x+=1.7){const stripe=new THREE.Mesh(new THREE.BoxGeometry(1.05,.012,.76),mat(0x25292c));stripe.position.set(x,.165,z);scene.add(stripe)}
 }
 function addWorkZone(z,side=1){
@@ -228,7 +221,7 @@ for(let i=0;i<30;i++){
  const spec=chooseTraffic(),v=makeTrafficVehicle(spec,i);
  v.dir=(i%5===0)?-1:1; // a smaller opposing stream
  // Bangladesh left-hand traffic: vehicles travelling toward -Z use the left carriageway (-X); opposing traffic uses +X.
- const laneChoices=v.dir===1?[-14.4,-11.2,-8.0,-4.8,-1.6]:[14.4,11.2,8.0,4.8,1.6];\n v.lane=laneChoices[i%laneChoices.length];
+ v.lane=v.dir===1?-3.65:3.65;
  v.offset=-25-i*7.2;
  v.baseX=v.lane+(Math.random()-.5)*.45;
  v.root.position.set(v.baseX,0,v.offset);
@@ -264,7 +257,7 @@ let speed=0,dist=0,steer=0,gas=0,brake=0,started=false;const keys={};function ho
 hold('left',v=>steer=v?-1:0);hold('right',v=>steer=v?1:0);hold('gas',v=>gas=v?1:0);hold('brake',v=>brake=v?1:0);
 addEventListener('keydown',e=>{keys[e.key]=true});addEventListener('keyup',e=>{keys[e.key]=false});
 document.getElementById('go').onclick=()=>{started=true;document.getElementById('start').style.display='none';if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});};
-const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(started){updateTraffic(dt);const g=gas||keys.ArrowUp||keys.w,b=brake||keys.ArrowDown||keys.s,l=steer||((keys.ArrowLeft||keys.a)?-1:0)||((keys.ArrowRight||keys.d)?1:0);speed+= (g?10:0)*dt;speed-= (b?22:3.5)*dt;speed=THREE.MathUtils.clamp(speed,0,105);bus.position.x=THREE.MathUtils.clamp(bus.position.x+l*speed*.012,-16.0,-1.6);bus.rotation.z=THREE.MathUtils.lerp(bus.rotation.z,-l*.06,.08);bus.position.z-=speed*dt*.12;dist+=speed*dt/3600;document.getElementById('speed').textContent=Math.round(speed);document.getElementById('gear').textContent=speed<1?'N':speed<25?'1':speed<50?'2':'3';document.getElementById('dist').textContent=dist.toFixed(2);
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(started){updateTraffic(dt);const g=gas||keys.ArrowUp||keys.w,b=brake||keys.ArrowDown||keys.s,l=steer||((keys.ArrowLeft||keys.a)?-1:0)||((keys.ArrowRight||keys.d)?1:0);speed+= (g?10:0)*dt;speed-= (b?22:3.5)*dt;speed=THREE.MathUtils.clamp(speed,0,105);bus.position.x=THREE.MathUtils.clamp(bus.position.x+l*speed*.012,-5.0,-1.5);bus.rotation.z=THREE.MathUtils.lerp(bus.rotation.z,-l*.06,.08);bus.position.z-=speed*dt*.12;dist+=speed*dt/3600;document.getElementById('speed').textContent=Math.round(speed);document.getElementById('gear').textContent=speed<1?'N':speed<25?'1':speed<50?'2':'3';document.getElementById('dist').textContent=dist.toFixed(2);
  const avgTraffic=trafficVehicles.reduce((a,v)=>a+(v.currentSpeed??v.speed)/Math.max(1,v.speed),0)/trafficVehicles.length;
  document.getElementById('traffic').textContent=avgTraffic<.28?'TRAFFIC: GRIDLOCK':avgTraffic<.58?'TRAFFIC: HEAVY':avgTraffic<.82?'TRAFFIC: BUSY':'TRAFFIC: MOVING';if(bus.position.z < -430){bus.position.z=0;dist+=.43}}
 camera.position.lerp(new THREE.Vector3(bus.position.x*.55,7.5,bus.position.z+13),.07);camera.lookAt(bus.position.x,1.7,bus.position.z-8);renderer.render(scene,camera)}
