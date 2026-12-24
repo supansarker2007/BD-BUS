@@ -426,22 +426,34 @@ function recolorVehicleTexture(sourceTexture,skin){
  }catch(error){return null;}
 }
 function applyBangladeshVehicleSkin(model,vehicle){
- const kind=vehicle.spec.kind;
- const list=kind==='truck'?vehicleSkinPalettes.truck:kind==='pickup'?vehicleSkinPalettes.pickup:kind==='car'?vehicleSkinPalettes.car:null;
- const skin=vehicle.customSkin||(kind==='mini'||kind==='local'||kind==='city'||kind==='sleeper'||kind==='double'
-  ?(operatorLiveries.find(x=>x.name===vehicle.livery)||operatorLiveries[0])
-  :list?list[Math.abs(vehicle.skinIndex||0)%list.length]:null);
- if(!skin)return;
- model.traverse(node=>{
-  if(!node.isMesh)return;
-  const recolor=material=>{
-   if(!material||!material.map)return material;
-   const map=recolorVehicleTexture(material.map,skin);
-   if(!map)return material;
-   const next=material.clone();next.map=map;next.color.set(0xffffff);next.needsUpdate=true;return next;
-  };
-  node.material=Array.isArray(node.material)?node.material.map(recolor):recolor(node.material);
- });
+  const kind=vehicle.spec.kind;
+  const list=kind==='truck'?vehicleSkinPalettes.truck:kind==='pickup'?vehicleSkinPalettes.pickup:kind==='car'?vehicleSkinPalettes.car:null;
+  const skin=vehicle.customSkin||(kind==='mini'||kind==='local'||kind==='city'||kind==='sleeper'||kind==='double'
+   ?(operatorLiveries.find(x=>x.name===vehicle.livery)||operatorLiveries[0])
+   :list?list[Math.abs(vehicle.skinIndex||0)%list.length]:null);
+  if(!skin)return;
+  const glassPattern=/(glass|window|windscreen|windshield|glazing)/i;
+  model.traverse(node=>{
+   if(!node.isMesh)return;
+   const recolor=source=>{
+    if(!source)return source;
+    const label=(node.name+' '+source.name).toLowerCase();
+    const isGlass=glassPattern.test(label)||source.transparent===true;
+    const next=source.clone();
+    if(source.map){
+     const map=recolorVehicleTexture(source.map,skin);
+     if(map){next.map=map;next.color.set(0xffffff);}
+    }else if(vehicle.customSkin&&!isGlass&&source.color){
+     const color=source.color,brightness=(color.r+color.g+color.b)/3;
+     const redPaint=color.r>color.g*1.18&&color.r>color.b*1.18&&brightness>.20;
+     const lightPaint=brightness>.62&&Math.max(color.r,color.g,color.b)-Math.min(color.r,color.g,color.b)<.24;
+     if(redPaint||lightPaint)next.color.set(skin.base);
+    }
+    next.needsUpdate=true;
+    return next;
+   };
+   node.material=Array.isArray(node.material)?node.material.map(recolor):recolor(node.material);
+  });
 }
 function upgradeTrafficVehicleModel(vehicle){
  const key=vehicle.spec.model;
@@ -735,9 +747,10 @@ if(cameraMode==='cockpit'){
  camera.position.copy(eye);
  camera.lookAt(aim);
  }else{
- const camTarget=bus.localToWorld(new THREE.Vector3(0,5.2,12.5));
- camera.position.lerp(camTarget,1-Math.exp(-4*dt));
- const lookTarget=bus.localToWorld(new THREE.Vector3(0,1.8,-8));
+ // Elevated, wider chase framing keeps the full coach visible in landscape view.
+ const camTarget=bus.localToWorld(new THREE.Vector3(0,8.2,22.5));
+ camera.position.lerp(camTarget,1-Math.exp(-3.2*dt));
+ const lookTarget=bus.localToWorld(new THREE.Vector3(0,1.75,-7));
  camera.lookAt(lookTarget);
  }
 horizonRing.position.set(bus.position.x,0,bus.position.z);renderer.render(scene,camera)}
