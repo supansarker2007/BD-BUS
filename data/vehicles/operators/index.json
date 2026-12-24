@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "project": "BD BUS",
+  "purpose": "Separate operator identity and livery configuration records; these files do not define or modify vehicle geometry.",
+  "rules": {
+    "separateFromVehicleModel": true,
+    "bodyGeometryImmutable": true,
+    "operatorLiveryIsIndependent": true,
+    "noGenericBusBodyReplacement": true,
+    "sourceAccuracy": "Do not guess paint colours, stripe geometry, logos, fleet models or typography. Verify each operator against current and historical Bangladesh photo references before creating a final livery.",
+    "trademark": "Use operator names as reference labels in development. Obtain permission or use fictionalized branding for public release where required.",
+    "fileNaming": "One JSON file per operator under data/vehicles/operators/."
+  },
+  "operators": [
+    {
+      "id": "hanif",
+      "name": "Hanif Enterprise",
+      "file": "data/vehicles/operators/hanif.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "shyamoli",
+      "name": "Shyamoli Paribahan",
+      "file": "data/vehicles/operators/shyamoli.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "ena",
+      "name": "ENA Transport",
+      "file": "data/vehicles/operators/ena.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "akota",
+      "name": "Akota Transport",
+      "file": "data/vehicles/operators/akota.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "sr",
+      "name": "SR Travels",
+      "file": "data/vehicles/operators/sr.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "eagle",
+      "name": "Eagle Paribahan",
+      "file": "data/vehicles/operators/eagle.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "shah-fateh-ali",
+      "name": "Shah Fateh Ali Paribahan",
+      "file": "data/vehicles/operators/shah-fateh-ali.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "al-hamra",
+      "name": "Al Hamra Paribahan",
+      "file": "data/vehicles/operators/al-hamra.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "sakura",
+      "name": "Sakura Paribahan",
+      "file": "data/vehicles/operators/sakura.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "green-line",
+      "name": "Green Line Paribahan",
+      "file": "data/vehicles/operators/green-line.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "shohoz",
+      "name": "Shohagh Paribahan",
+      "file": "data/vehicles/operators/shohoz.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "saintmartin",
+      "name": "Saintmartin Paribahan",
+      "file": "data/vehicles/operators/saintmartin.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "unique",
+      "name": "Unique Service",
+      "file": "data/vehicles/operators/unique.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "desh-travels",
+      "name": "Desh Travels",
+      "file": "data/vehicles/operators/desh-travels.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "nabil",
+      "name": "Nabil Paribahan",
+      "file": "data/vehicles/operators/nabil.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "s-alam",
+      "name": "S Alam Service",
+      "file": "data/vehicles/operators/s-alam.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "royal-coach",
+      "name": "Royal Coach",
+      "file": "data/vehicles/operators/royal-coach.json",
+      "status": "reference_pending"
+    },
+    {
+      "id": "tisha",
+      "name": "Tisha Group Transport",
+      "file": "data/vehicles/operators/tisha.json",
+      "status": "reference_pending"
+    }
+  ]
+}
