@@ -403,7 +403,7 @@ const trafficKinds=[
  {kind:'truck',w:2.45,h:2.65,d:6.8,wheels:4,color:0x9b3c36,weight:2,model:'ashokLeylandGoods'},
  {kind:'truck',w:2.5,h:2.8,d:8.2,wheels:6,color:0x27764c,weight:3,model:'tataGoods'},
  {kind:'truck',w:2.6,h:3.5,d:10.5,wheels:10,color:0x9b3c36,weight:2,model:'ashokLeylandHeavy'},
- {kind:'truck',w:2.6,h:3.5,d:15.5,wheels:20,color:0x9b3c36,weight:1,trailer:true,model:'containerTruck'}
+ {kind:'truck',w:2.6,h:3.5,d:15.5,wheels:30,color:0x9b3c36,weight:1,trailer:true,model:'containerTruck'}
 ];
 // Old operator colour themes removed; new authored BD BUS base finish is used.
 
@@ -569,14 +569,50 @@ function makeTrafficVehicle(spec,index){
  const add=(ww,hh,dd,mm,x,y,z)=>box(ww,hh,dd,mm,x,y,z,root),pane=(ww,hh,dd,x,y,z)=>add(ww,hh,dd,windowMat,x,y,z);
  add(w*.88,.24,d*.91,dark,0,.38,0);add(w*.96,.12,d*.82,chrome,0,.49,0);
  if(isTruck){
-  const cabD=Math.min(d*.43,3.05),cabZ=-d*.5+cabD*.53;
-  add(w*.94,h*.72,cabD,body,0,h*.55,cabZ);pane(w*.78,h*.25,.045,0,h*.78,cabZ-cabD*.5-.055);
-  for(const side of [-1,1]){pane(.045,h*.27,cabD*.40,side*w*.478,h*.76,cabZ);add(.055,.08,cabD*.72,chrome,side*w*.49,h*.58,cabZ);add(.10,.09,.42,dark,side*w*.52,h*.83,cabZ-cabD*.35);}
-  const deckZ=cabZ+cabD*.5+d*.28,deckD=Math.max(1.2,d-(deckZ+d*.5));
-  add(w*.92,.16,deckD,dark,0,.72,deckZ);
-  add(w*.88,h*(spec.trailer?.52:.42),deckD*.92,mat(index%2?0x7d8589:0xa58d6b,.78),0,spec.trailer?h*1.02:h*.88,deckZ);
-  for(const side of [-1,1])add(.07,h*.48,deckD*.94,chrome,side*w*.47,h*.9,deckZ);
-  if(spec.trailer)for(let z=-deckD*.42;z<=deckD*.42;z+=Math.max(1,deckD/5))add(w*.93,.045,.045,chrome,0,h*1.28,deckZ+z);
+  // Tractor unit: one cab with a fifth-wheel coupling; the semi-trailer is one
+  // articulated cargo body, never a chain of train-like wagons.
+  const cabD=Math.min(d*.30,3.05),cabZ=-d*.5+cabD*.53;
+  add(w*.94,h*.70,cabD,body,0,h*.55,cabZ);
+  pane(w*.78,h*.25,.045,0,h*.78,cabZ-cabD*.5-.055);
+  for(const side of [-1,1]){
+   pane(.045,h*.27,cabD*.40,side*w*.478,h*.76,cabZ);
+   add(.055,.08,cabD*.72,chrome,side*w*.49,h*.58,cabZ);
+   add(.10,.09,.42,dark,side*w*.52,h*.83,cabZ-cabD*.35);
+   add(.10,.38,.18,dark,side*w*.52,h*.48,cabZ+cabD*.22);
+  }
+  // Exposed tractor chassis and the coupling neck behind the cab.
+  const chassisEnd=spec.trailer?d*.02:d*.38;
+  add(w*.66,.28,Math.max(1.2,chassisEnd-(cabZ+cabD*.5)),dark,0,.72,(cabZ+cabD*.5+chassisEnd)*.5);
+  if(spec.trailer){
+   const trailer=new THREE.Group();trailer.name='single_articulated_semi_trailer';
+   const trailerLen=d*.55,trailerCenter=d*.245,trailerW=w*.94;
+   const cargoMat=mat(index%2?0x7d8589:0xa58d6b,.78);
+   const floor=new THREE.Mesh(new THREE.BoxGeometry(trailerW,.20,trailerLen),dark);floor.position.set(0,1.02,trailerCenter);trailer.add(floor);
+   const cargo=new THREE.Mesh(new THREE.BoxGeometry(trailerW*.96,h*.57,trailerLen*.94),cargoMat);
+   cargo.position.set(0,1.02+h*.285,trailerCenter);cargo.castShadow=true;trailer.add(cargo);
+   // Cargo-container ribs, corner posts and continuous side rails.
+   for(const side of [-1,1]){
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(.075,h*.60,trailerLen*.94),chrome);
+    rail.position.set(side*trailerW*.49,1.02+h*.29,trailerCenter);trailer.add(rail);
+    for(let k=0;k<=10;k++){
+     const rib=new THREE.Mesh(new THREE.BoxGeometry(.035,h*.53,.035),chrome);
+     rib.position.set(side*trailerW*.495,1.02+h*.285,trailerCenter-trailerLen*.45+k*trailerLen*.09);trailer.add(rib);
+    }
+   }
+   for(const zEnd of [-1,1]){
+    const end=new THREE.Mesh(new THREE.BoxGeometry(trailerW*.98,h*.57,.08),cargoMat);
+    end.position.set(0,1.02+h*.285,trailerCenter+zEnd*trailerLen*.47);trailer.add(end);
+   }
+   // Drawbar/kingpin and fifth-wheel plate visibly join the one trailer to cab.
+   const neck=new THREE.Mesh(new THREE.BoxGeometry(w*.48,.16,d*.16),dark);
+   neck.position.set(0,.98,-d*.035);trailer.add(neck);
+   const coupling=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,.12,16),chrome);
+   coupling.position.set(0,.91,-d*.035);trailer.add(coupling);
+   root.add(trailer);
+  }else{
+   // Rigid goods body for non-articulated trucks.
+   add(w*.90,h*.43,d*.48,mat(index%2?0x7d8589:0xa58d6b,.78),0,h*.90,d*.20);
+  }
  }else if(isCng){
   add(w*.88,h*.40,d*.68,body,0,h*.48,.02);add(w*.84,.10,d*.70,accent,0,h*.72,.02);add(w*.78,.09,d*.68,dark,0,h*.79,.02);
   for(const side of [-1,1]){add(.055,h*.42,d*.62,dark,side*w*.43,h*.70,.02);pane(.035,h*.24,d*.55,side*w*.435,h*.76,.02);add(.06,.08,.34,chrome,side*w*.46,h*.43,.04);}
@@ -661,13 +697,45 @@ function makeTrafficVehicle(spec,index){
  // Shared front/rear fascia, separate lamp lenses, mirrors and visible trim.
  add(w*.78,.13,.12,chrome,0,.40,-d*.51);add(w*.46,.20,.07,dark,0,h*.34,-d*.515);add(w*.28,.16,.035,chrome,0,h*.34,-d*.56);
  for(const side of [-1,1]){add(w*(isCng?.12:.15),.15,.07,mat(0xf4edcf,.22),side*w*.34,h*.43,-d*.515);add(w*.10,.17,.06,mat(0xc5322b,.3),side*w*.39,h*.42,d*.515);add(.055,.22,.10,chrome,side*w*.49,h*.65,-d*.20);if(isBus||isTruck)add(.12,.10,.34,dark,side*w*.54,h*.82,-d*.36);}
- const wheelMeshes=[],axleCount=isTruck?Math.max(2,Math.round((spec.wheels||4)/2)):isCng?1:2;
- const axleStart=isTruck?(spec.trailer?-d*.30:-d*.34):-d*.32,axleEnd=isTruck?(spec.trailer?d*.46:d*.34):d*.32;
- const axles=Array.from({length:axleCount},(_,i)=>axleStart+(axleEnd-axleStart)*(i/Math.max(1,axleCount-1)));
- for(const z of axles)for(const side of [-1,1]){const radius=isCng?.22:(isCar||isVan)?.29:isBus?.39:isTruck?.37:.31,pivot=new THREE.Group();pivot.position.set(side*(w*.49+radius*.10),radius,z);root.add(pivot);
-  const tyre=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,.19,20),rubber);tyre.rotation.z=Math.PI/2;pivot.add(tyre);
-  const rim=new THREE.Mesh(new THREE.CylinderGeometry(radius*.57,radius*.57,.205,18),hub);rim.rotation.z=Math.PI/2;pivot.add(rim);
-  const cap=new THREE.Mesh(new THREE.CylinderGeometry(radius*.20,radius*.20,.215,12),chrome);cap.rotation.z=Math.PI/2;pivot.add(cap);wheelMeshes.push({tyre,pivot});
+ const wheelMeshes=[];
+ if(isTruck){
+  const radius=.37,addTruckWheel=(z,side,dual=false,steerable=false)=>{
+   const pivot=new THREE.Group();pivot.position.set(side*(w*.49+radius*.10),radius,z);root.add(pivot);
+   const count=dual?2:1;
+   for(let n=0;n<count;n++){
+    const offset=dual?(n===0?-.115:.115):0;
+    const tyre=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,.17,20),rubber);
+    tyre.rotation.z=Math.PI/2;tyre.position.x=offset;pivot.add(tyre);
+    const rim=new THREE.Mesh(new THREE.CylinderGeometry(radius*.57,radius*.57,.185,18),hub);
+    rim.rotation.z=Math.PI/2;rim.position.x=offset+(side>0?.002:-.002);pivot.add(rim);
+    const cap=new THREE.Mesh(new THREE.CylinderGeometry(radius*.20,radius*.20,.195,12),chrome);
+    cap.rotation.z=Math.PI/2;cap.position.x=offset;pivot.add(cap);
+    wheelMeshes.push({tyre,pivot,steerable});
+   }
+  };
+  // Front steering axle: single tyre on each side.
+  const frontZ=-d*.37;for(const side of [-1,1])addTruckWheel(frontZ,side,false,true);
+  if(spec.trailer&&spec.wheels>=30){
+   // 30-wheel heavy combination: four tractor drive axles plus three
+   // trailer axles, each with dual tyres on both sides (2 + 16 + 12).
+   for(let i=0;i<4;i++)for(const side of [-1,1])addTruckWheel(-d*.20+i*.55,side,true,false);
+   for(let i=0;i<3;i++)for(const side of [-1,1])addTruckWheel(d*.18+i*.62,side,true,false);
+  }else{
+   const rearAxles=Math.max(1,Math.ceil(((spec.wheels||4)-2)/4));
+   for(let i=0;i<rearAxles;i++)for(const side of [-1,1]){
+    const z=spec.trailer?d*.20+i*.55:(rearAxles===1?d*.31:-d*.02+i*.72);
+    addTruckWheel(z,side,(spec.wheels||4)>=6,false);
+   }
+  }
+ }else{
+  const axleCount=isCng?1:2,axles=Array.from({length:axleCount},(_,i)=>-.32*d+i*(.64*d/Math.max(1,axleCount-1)));
+  for(const z of axles)for(const side of [-1,1]){
+   const radius=isCng?.22:(isCar||isVan)?.29:isBus?.39:.31,pivot=new THREE.Group();
+   pivot.position.set(side*(w*.49+radius*.10),radius,z);root.add(pivot);
+   const tyre=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,.19,20),rubber);tyre.rotation.z=Math.PI/2;pivot.add(tyre);
+   const rim=new THREE.Mesh(new THREE.CylinderGeometry(radius*.57,radius*.57,.205,18),hub);rim.rotation.z=Math.PI/2;pivot.add(rim);
+   const cap=new THREE.Mesh(new THREE.CylinderGeometry(radius*.20,radius*.20,.215,12),chrome);cap.rotation.z=Math.PI/2;pivot.add(cap);wheelMeshes.push({tyre,pivot,steerable:false});
+  }
  }
  scene.add(root);
  return {root,kind:spec.kind,speed:0,currentSpeed:0,dir:1,lane:0,baseX:0,offset:0,phase:Math.random()*Math.PI*2,spec,wheelMeshes,livery:spec.model||spec.kind,skinIndex:index};
