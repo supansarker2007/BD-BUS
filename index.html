@@ -264,36 +264,111 @@ const trafficKinds=[
  {kind:'cng',w:1.35,h:1.65,d:2.5,color:0x27764c,weight:7},
  {kind:'truck',w:2.45,h:2.8,d:6.8,color:0x9b3c36,weight:2}
 ];
+const operatorLiveries=[
+ {name:'HANIF',base:0xd9e8ed,band:0x145d9b,accent:0xe0b43b},
+ {name:'SHYAMOLI',base:0xe8e3d5,band:0x176b9d,accent:0xe0a33a},
+ {name:'ENA',base:0xe8e8e2,band:0x178c70,accent:0xe6c447},
+ {name:'AKOTA',base:0xe9e0c9,band:0xa82f35,accent:0xf1c34b},
+ {name:'SR',base:0xdedede,band:0x225c9a,accent:0xd9b64d},
+ {name:'EAGLE',base:0xe9e5d8,band:0xb63b32,accent:0x253f75},
+ {name:'SHAH FATEH ALI',base:0xe5e6dc,band:0x1b6d58,accent:0xe1b84c},
+ {name:'ALHAMRA',base:0xe8e1d3,band:0x8b303b,accent:0xe7bc42},
+ {name:'SAKURA',base:0xe9e4dd,band:0xc14e63,accent:0x3d668e},
+ {name:'LOCAL',base:0xe5dfc9,band:0x247a8b,accent:0xd6a735}
+];
+function makeSideLabel(textValue,color){
+ const c=document.createElement('canvas');c.width=512;c.height=96;
+ const ctx=c.getContext('2d');ctx.fillStyle='#f5f1e5';ctx.fillRect(0,0,512,96);
+ ctx.fillStyle='#'+color.toString(16).padStart(6,'0');ctx.fillRect(0,0,512,17);
+ ctx.fillStyle='#14212b';ctx.font='bold 48px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(textValue,256,59);
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+ return new THREE.MeshBasicMaterial({map:tex});
+}
 function makeTrafficVehicle(spec,index){
- const root=new THREE.Group(),bodyMat=mat(spec.color),dark=mat(0x20262b),windowMat=mat(0x25485b,.3);
+ const root=new THREE.Group(),dark=mat(0x171c20),rubber=mat(0x17191b),hub=mat(0xb8c0c3),windowMat=mat(0x183c50,.22),chrome=mat(0xb9c3c8);
  const w=spec.w,h=spec.h,d=spec.d;
- box(w,h,d,bodyMat,0,h*.55,0,root);
- box(w*.88,h*.34,d*.66,windowMat,0,h*.82,-d*.03,root);
- if(spec.kind==='mini'||spec.kind==='local'||spec.kind==='city'){
-  box(w*.96,.22,d*.96,mat(index%2?0xe9e4d5:0x1c2830),0,h*.22,0,root);
-  // Side windows are separate panes, not a shared texture, for later accurate replacement.
-  const panes=spec.kind==='mini'?3:4;
-  for(let side of [-1,1])for(let j=0;j<panes;j++){
-   const pane=box(.035,h*.28,d/(panes+1)*.58,windowMat,side*(w/2+.018),h*.78,-d*.36+j*d*.72/(panes-1||1),root);
-   pane.rotation.y=0;
+ const isBus=['mini','local','city'].includes(spec.kind),isTruck=spec.kind==='truck',isCng=spec.kind==='cng';
+ const livery=isBus?operatorLiveries[index%operatorLiveries.length]:null;
+ const bodyMat=mat(livery?livery.base:spec.color),bandMat=mat(livery?livery.band:spec.kind==='truck'?0x9b3c36:spec.color);
+ const accentMat=mat(livery?livery.accent:0xe1b94a);
+ // Main chassis and distinct body types.
+ box(w*.94,.28,d*.96,dark,0,.34,0,root);
+ if(isTruck){
+  box(w,h*.68,d*.68,bodyMat,0,h*.39,-d*.10,root);
+  box(w*.88,h*.82,d*.57,mat(index%2?0x7b8790:0xb0a18b),0,h*.92,d*.22,root);
+  box(w*.9,.12,d*.59,chrome,0,h*1.34,d*.22,root);
+  box(w*.86,h*.26,.07,windowMat,0,h*.87,-d*.45,root);
+  for(let side of [-1,1])for(let z of [-d*.25,d*.04,d*.31])box(.045,.28,.06,dark,side*(w*.5+.025),h*.9,z,root);
+ }else if(isCng){
+  box(w*.82,h*.5,d*.75,bandMat,0,h*.48,0,root);
+  box(w*.78,.09,d*.78,accentMat,0,h*.76,0,root);
+  box(w*.78,h*.48,.07,windowMat,0,h*.72,-d*.38,root);
+  box(.06,h*.42,d*.62,dark,-w*.39,h*.72,0,root);
+  box(w*.72,.08,d*.68,chrome,0,h*.27,0,root);
+ }else{
+  const bodyHeight=isBus?h*.78:h*.62;
+  box(w,bodyHeight,d*.96,bodyMat,0,h*.55,0,root);
+  if(isBus){
+   box(w*1.01,.2,d*.94,bandMat,0,h*.38,0,root);
+   box(w*.98,.10,d*.94,accentMat,0,h*.50,0,root);
+   box(w*.94,.12,d*.92,chrome,0,h*.12,0,root);
+   box(w*.92,.22,d*.12,dark,0,h*1.02,d*.43,root);
+   box(w*.72,.10,.06,accentMat,0,h*1.04,-d*.49,root);
+  }else{
+   box(w*.9,.12,d*.88,bandMat,0,h*.25,0,root);
+   box(w*.78,h*.28,d*.40,windowMat,0,h*.91,-d*.06,root);
   }
-  box(w*.72,.09,.06,dark,0,h*.35,d/2+.035,root);
- } else if(spec.kind==='cng'){
-  box(w*.72,.08,d*.72,mat(0xe7c84e),0,h*.35,0,root);
-  box(.06,h*.5,d*.58,dark,-w*.38,h*.68,0,root);
+  // Separate windscreen and rear glass; all vehicles face local -Z.
+  box(w*.84,h*(isBus?.31:.34),.055,windowMat,0,h*.82,-d*.49,root);
+  box(w*.78,h*.22,.055,windowMat,0,h*.78,d*.49,root);
+  if(isBus){
+   const labelMat=makeSideLabel(livery.name,livery.band);
+   const label=new THREE.Mesh(new THREE.PlaneGeometry(d*.53,.22),labelMat);
+   label.rotation.y=Math.PI/2;label.position.set(w*.505,h*.43,-d*.02);root.add(label);
+   const label2=label.clone();label2.material=labelMat;label2.position.x=-w*.505;label2.rotation.y=-Math.PI/2;root.add(label2);
+   const paneCount=spec.kind==='mini'?3:spec.kind==='city'?5:4;
+   for(const side of [-1,1]){
+    for(let j=0;j<paneCount;j++){
+     const z=-d*.34+j*(d*.68/Math.max(1,paneCount-1));
+     box(.045,h*.25,d*.115,windowMat,side*(w*.505),h*.82,z,root);
+     box(.05,.045,d*.12,chrome,side*(w*.51),h*.66,z,root);
+    }
+    box(.055,h*.12,d*.76,bandMat,side*(w*.505),h*.29,0,root);
+   }
+   // Roof air-conditioning and destination board.
+   box(w*.48,.16,d*.22,dark,0,h*1.04,d*.13,root);
+   box(w*.66,.12,.07,accentMat,0,h*1.05,-d*.50,root);
+  }else{
+   for(const side of [-1,1])box(.045,h*.24,d*.22,windowMat,side*(w*.505),h*.8,0,root);
+  }
  }
- for(const z of [-d*.31,d*.31])for(const x of [-w*.53,w*.53]){
-  const wheelMesh=new THREE.Mesh(new THREE.CylinderGeometry(spec.kind==='cng'?.22:.32,spec.kind==='cng'?.22:.32,.13,10),dark);
-  wheelMesh.rotation.z=Math.PI/2;wheelMesh.position.set(x,.28,z);root.add(wheelMesh);
+ // Front bumper, grille and paired head/tail lamps.
+ box(w*.86,.14,.12,chrome,0,.28,-d*.51,root);
+ box(w*.82,.16,.09,dark,0,h*.30,-d*.51,root);
+ for(const x of [-1,1]){
+  box(w*.17,.16,.075,mat(0xf3e7bd,.25),x*w*.34,h*.31,-d*.515,root);
+  box(w*.13,.14,.07,mat(0xc5322b,.3),x*w*.36,h*.31,d*.515,root);
+  // Wheel arches and detailed rotating wheel assemblies.
  }
+ const wheelMeshes=[];
+ const axles=isTruck?[-d*.34,d*.34]:[-d*.32,d*.32];
+ for(const z of axles)for(const x of [-w*.51,w*.51]){
+  const pivot=new THREE.Group();pivot.position.set(x,.29,z);root.add(pivot);
+  const tyre=new THREE.Mesh(new THREE.CylinderGeometry(isCng?.22:.32,isCng?.22:.32,.16,14),rubber);
+  tyre.rotation.z=Math.PI/2;pivot.add(tyre);
+  const rim=new THREE.Mesh(new THREE.CylinderGeometry(isCng?.12:.18,isCng?.12:.18,.17,12),hub);
+  rim.rotation.z=Math.PI/2;pivot.add(rim);
+  wheelMeshes.push({tyre,pivot});
+ }
+ root.rotation.y=0;
  scene.add(root);
- return {root,kind:spec.kind,speed:0,dir:1,lane:0,baseX:0,offset:0,phase:Math.random()*Math.PI*2,spec};
+ return {root,kind:spec.kind,speed:0,currentSpeed:0,dir:1,lane:0,baseX:0,offset:0,phase:Math.random()*Math.PI*2,spec,wheelMeshes,livery:livery?.name||spec.kind};
 }
 const totalWeight=trafficKinds.reduce((a,b)=>a+b.weight,0);
 function chooseTraffic(){let n=Math.random()*totalWeight;for(const k of trafficKinds){n-=k.weight;if(n<=0)return k}return trafficKinds[0]}
 for(let i=0;i<30;i++){
  const spec=chooseTraffic(),v=makeTrafficVehicle(spec,i);
- v.dir=(i%5===0)?-1:1; // a smaller opposing stream
+ v.dir=(i%5===0)?-1:1; // a smaller opposing stream\n v.root.rotation.y=v.dir===1?0:Math.PI; // face the direction of travel
  // Bangladesh left-hand traffic: vehicles travelling toward -Z use the left carriageway (-X); opposing traffic uses +X.
  v.lane=v.dir===1?-3.65:3.65;
  v.offset=-25-i*7.2;
@@ -322,14 +397,14 @@ function updateTraffic(dt){
   }
   v.currentSpeed??=target;
   v.currentSpeed=THREE.MathUtils.lerp(v.currentSpeed,target,Math.min(1,dt*1.8));
-  v.root.position.z-=v.dir*(v.currentSpeed/3.6)*dt;
+  v.root.position.z-=v.dir*(v.currentSpeed/3.6)*dt;\n  for(const wh of v.wheelMeshes)wh.tyre.rotation.x-=v.dir*(v.currentSpeed/3.6)*dt/.32;
   // Recycle traffic around the player to keep a continuous stream without accumulating objects.
   const rel=v.root.position.z-bus.position.z;
   if(v.dir===1&&rel>95)v.root.position.z=bus.position.z-105-Math.random()*55;
   if(v.dir===1&&rel< -125)v.root.position.z=bus.position.z+75+Math.random()*35;
   if(v.dir===-1&&rel< -95)v.root.position.z=bus.position.z+105+Math.random()*55;
   if(v.dir===-1&&rel>125)v.root.position.z=bus.position.z-75-Math.random()*35;
-  v.root.position.x=THREE.MathUtils.lerp(v.root.position.x,v.baseX+Math.sin(performance.now()*.00035+v.phase)*.08,dt*1.5);
+  v.root.position.x=THREE.MathUtils.lerp(v.root.position.x,v.baseX+Math.sin(performance.now()*.00035+v.phase)*.025,dt*1.5);
  }
 }
 
