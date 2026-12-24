@@ -18,7 +18,7 @@
 <body>
 <div id="rotate"><div class="inner"><div class="symbol">↻</div><h2>ROTATE YOUR DEVICE</h2><p>BD BUS is designed for landscape screens only.</p></div></div>
 <div id="hud">
- <div class="top"><div class="panel"><div class="brand">BD BUS</div><div class="sub">BANGLADESH CITY TRAFFIC · PROTOTYPE</div></div><div class="panel"><div class="sub">ROUTE · LEFT-HAND TRAFFIC</div><b>Dhaka City</b><div class="sub">LOCAL BUS · MIXED TRAFFIC</div><div id="traffic">TRAFFIC: HEAVY</div></div></div>
+ <div class="top"><div class="panel"><div class="brand">BD BUS</div><div class="sub">BANGLADESH CITY TRAFFIC · PROTOTYPE</div></div><div class="panel"><div class="sub">ROUTE · LEFT-HAND TRAFFIC</div><b>Dhaka City</b><div class="sub">LOCAL BUS · MIXED TRAFFIC</div><div class="sub">MAP · <span id="mapChunks">0</span> ACTIVE CHUNKS</div><div id="traffic">TRAFFIC: HEAVY</div></div></div>
  <div class="bottom"><div class="panel"><div class="speed"><span id="speed">0</span> <small style="font-size:12px">km/h</small></div><div class="sub">GEAR <span id="gear">N</span> · DIST <span id="dist">0.0</span> km</div></div><div class="controls"><div class="cluster"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div><div class="cluster"><button class="ctrl primary" id="brake">BRAKE</button><button class="ctrl primary" id="gas">GAS</button></div></div><div class="hint">Touch controls or use ← → and ↑ ↓ keys</div></div>
 </div>
 <div id="start"><div class="card"><h1>BD BUS</h1><p>Dhaka city left-lane traffic test</p><p class="sub">Mini buses, local buses, CNG and mixed traffic. Vehicle visuals are prototype blockouts.</p><button id="go">START ENGINE</button></div></div>
@@ -30,9 +30,7 @@ const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerW
 scene.add(new THREE.HemisphereLight(0xe5f6ff,0x53634a,2));const sun=new THREE.DirectionalLight(0xfff1d5,2.2);sun.position.set(-35,65,25);sun.castShadow=true;scene.add(sun);
 const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 const grass=mat(0x668b55),road=mat(0x343a40),line=mat(0xf5f0d7),wheel=mat(0x17191c),glass=mat(0x183b50,.25),white=mat(0xe8e8df),blue=mat(0x087f9d);
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000),grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.08;scene.add(ground);
-const roadMesh=new THREE.Mesh(new THREE.PlaneGeometry(13,1000),road);roadMesh.rotation.x=-Math.PI/2;roadMesh.position.y=0;scene.add(roadMesh);
-for(let z=-490;z<500;z+=12){const dash=new THREE.Mesh(new THREE.PlaneGeometry(.18,5),line);dash.rotation.x=-Math.PI/2;dash.position.set(0,.015,z);scene.add(dash)}
+// Terrain and road are created in streamed chunks below; the full route is never built as one giant mesh.
 function box(w,h,d,m,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 const bus=new THREE.Group();bus.position.x=-3.25;scene.add(bus);
 box(2.8,2.5,7,white,0,2,0,bus);box(2.82,.65,7.02,blue,0,.85,0,bus);box(2.5,.85,5.2,glass,0,2.42,-.15,bus);
@@ -55,18 +53,60 @@ function makeDistantTexture(kind){
 }
 const farTreeMat=new THREE.SpriteMaterial({map:makeDistantTexture('tree-line'),transparent:true,depthWrite:false});
 const farVillageMat=new THREE.SpriteMaterial({map:makeDistantTexture('village'),transparent:true,depthWrite:false});
-for(let i=0;i<34;i++){
- const side=i%2?1:-1,z=-470+i*28;
- const sprite=new THREE.Sprite(i%3===0?farVillageMat:farTreeMat);
- sprite.position.set(side*(30+(i%4)*5),7,z);sprite.scale.set(34,13,1);scene.add(sprite);
+
+// Dynamic map streaming proof-of-concept.
+// Each 100 m chunk owns its terrain, road, markings and lightweight distant scenery.
+// Keep one chunk behind and two ahead; evict anything outside the small active/cache window.
+const MAP_CHUNK_LENGTH=100, MAP_KEEP_BEHIND=1, MAP_KEEP_AHEAD=2, MAP_CACHE_LIMIT=6;
+const mapChunks=new Map();
+let mapLoadCount=0;
+function buildMapChunk(index){
+ const group=new THREE.Group();
+ const centerZ=-(index*MAP_CHUNK_LENGTH+MAP_CHUNK_LENGTH/2);
+ const terrain=new THREE.Mesh(new THREE.PlaneGeometry(220,MAP_CHUNK_LENGTH),grass);
+ terrain.rotation.x=-Math.PI/2;terrain.position.set(0,-.08,centerZ);group.add(terrain);
+ const roadPart=new THREE.Mesh(new THREE.PlaneGeometry(13,MAP_CHUNK_LENGTH),road);
+ roadPart.rotation.x=-Math.PI/2;roadPart.position.set(0,0,centerZ);group.add(roadPart);
+ // Preserve the undivided prototype's painted centre marking; do not invent a median.
+ for(let z=centerZ-MAP_CHUNK_LENGTH/2+6;z<centerZ+MAP_CHUNK_LENGTH/2;z+=12){
+  const dash=new THREE.Mesh(new THREE.PlaneGeometry(.18,5),line);
+  dash.rotation.x=-Math.PI/2;dash.position.set(0,.015,z);group.add(dash);
+ }
+ // Distant countryside is represented by low-cost 2D billboards.
+ for(let sideIndex=0;sideIndex<2;sideIndex++){
+  const side=sideIndex===0?-1:1;
+  const sprite=new THREE.Sprite(index%3===0?farVillageMat:farTreeMat);
+  sprite.position.set(side*(38+(index%3)*4),7,centerZ);sprite.scale.set(42,14,1);group.add(sprite);
+ }
+ // Only a small number of nearby trees use 3D geometry.
+ for(let sideIndex=0;sideIndex<2;sideIndex++){
+  const side=sideIndex===0?-1:1;
+  const tree=new THREE.Group();tree.position.set(side*(13+(index%2)*2),0,centerZ+(sideIndex?22:-22));
+  const trunk=new THREE.Mesh(new THREE.BoxGeometry(.28,2.1,.28),mat(0x60452e));trunk.position.y=1;tree.add(trunk);
+  const crown=new THREE.Mesh(new THREE.ConeGeometry(1.35,3.3,7),mat(index%2?0x397c43:0x27613b));crown.position.y=3.45;tree.add(crown);
+  group.add(tree);
+ }
+ group.position.set(0,0,0);
+ group.userData.chunkIndex=index;
+ scene.add(group);mapLoadCount++;
+ return group;
 }
-// Sparse 3D roadside trees only in the near field; the far tree line stays 2D.
-for(let i=0;i<22;i++){
- const side=i%2?1:-1,z=-455+i*42,g=new THREE.Group();
- g.position.set(side*(11.5+(i%3)*1.5),0,z);
- box(.28,2.1,.28,mat(0x60452e),0,1,0,g);
- const crown=new THREE.Mesh(new THREE.ConeGeometry(1.35,3.3,7),mat([0x27613b,0x397c43,0x4c8849][i%3]));
- crown.position.y=3.45;g.add(crown);scene.add(g);
+function updateMapStreaming(busZ){
+ const current=Math.floor(-busZ/MAP_CHUNK_LENGTH);
+ const wanted=new Set();
+ for(let i=current-MAP_KEEP_BEHIND;i<=current+MAP_KEEP_AHEAD;i++)wanted.add(i);
+ for(const index of wanted){
+  if(!mapChunks.has(index))mapChunks.set(index,buildMapChunk(index));
+ }
+ // Retain a tiny recent cache to avoid rebuilding chunks during small reversals.
+ const all=[...mapChunks.keys()].sort((a,b)=>Math.abs(a-current)-Math.abs(b-current));
+ for(const index of all.slice(MAP_CACHE_LIMIT)){
+  const group=mapChunks.get(index);scene.remove(group);
+  group.traverse(o=>{if(o.geometry)o.geometry.dispose();});
+  mapChunks.delete(index);
+ }
+ const label=document.getElementById('mapChunks');
+ if(label)label.textContent=String([...mapChunks.keys()].filter(i=>wanted.has(i)).length);
 }
 
 
@@ -257,7 +297,7 @@ let speed=0,dist=0,steer=0,gas=0,brake=0,started=false;const keys={};function ho
 hold('left',v=>steer=v?-1:0);hold('right',v=>steer=v?1:0);hold('gas',v=>gas=v?1:0);hold('brake',v=>brake=v?1:0);
 addEventListener('keydown',e=>{keys[e.key]=true});addEventListener('keyup',e=>{keys[e.key]=false});
 document.getElementById('go').onclick=()=>{started=true;document.getElementById('start').style.display='none';if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});};
-const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(started){updateTraffic(dt);const g=gas||keys.ArrowUp||keys.w,b=brake||keys.ArrowDown||keys.s,l=steer||((keys.ArrowLeft||keys.a)?-1:0)||((keys.ArrowRight||keys.d)?1:0);speed+= (g?10:0)*dt;speed-= (b?22:3.5)*dt;speed=THREE.MathUtils.clamp(speed,0,105);bus.position.x=THREE.MathUtils.clamp(bus.position.x+l*speed*.012,-5.0,-1.5);bus.rotation.z=THREE.MathUtils.lerp(bus.rotation.z,-l*.06,.08);bus.position.z-=speed*dt*.12;dist+=speed*dt/3600;document.getElementById('speed').textContent=Math.round(speed);document.getElementById('gear').textContent=speed<1?'N':speed<25?'1':speed<50?'2':'3';document.getElementById('dist').textContent=dist.toFixed(2);
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);if(started){updateMapStreaming(bus.position.z);updateTraffic(dt);const g=gas||keys.ArrowUp||keys.w,b=brake||keys.ArrowDown||keys.s,l=steer||((keys.ArrowLeft||keys.a)?-1:0)||((keys.ArrowRight||keys.d)?1:0);speed+= (g?10:0)*dt;speed-= (b?22:3.5)*dt;speed=THREE.MathUtils.clamp(speed,0,105);bus.position.x=THREE.MathUtils.clamp(bus.position.x+l*speed*.012,-5.0,-1.5);bus.rotation.z=THREE.MathUtils.lerp(bus.rotation.z,-l*.06,.08);bus.position.z-=speed*dt*.12;dist+=speed*dt/3600;document.getElementById('speed').textContent=Math.round(speed);document.getElementById('gear').textContent=speed<1?'N':speed<25?'1':speed<50?'2':'3';document.getElementById('dist').textContent=dist.toFixed(2);
  const avgTraffic=trafficVehicles.reduce((a,v)=>a+(v.currentSpeed??v.speed)/Math.max(1,v.speed),0)/trafficVehicles.length;
  document.getElementById('traffic').textContent=avgTraffic<.28?'TRAFFIC: GRIDLOCK':avgTraffic<.58?'TRAFFIC: HEAVY':avgTraffic<.82?'TRAFFIC: BUSY':'TRAFFIC: MOVING';if(bus.position.z < -430){bus.position.z=0;dist+=.43}}
 camera.position.lerp(new THREE.Vector3(bus.position.x*.55,7.5,bus.position.z+13),.07);camera.lookAt(bus.position.x,1.7,bus.position.z-8);renderer.render(scene,camera)}
