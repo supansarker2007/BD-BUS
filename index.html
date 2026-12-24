@@ -337,9 +337,11 @@ const junctionSpacing=200;
 const trafficVehicles=[];
 
 // Optional authored vehicle models. If an asset is absent, the procedural fallback stays active.
+// CC0 game-ready vehicle assets. Loaded from their pinned public GLB sources.
 const trafficModelAssets={
- hinoRm2:{url:'/assets/models/Hino-RM2-AC-runtime.glb',scale:.86,rotationY:Math.PI},
- tata1615:{url:'/assets/models/Tata-1615-runtime.glb',scale:.82,rotationY:Math.PI}
+ cityBus:{url:'https://tevy.dev/models/city-bus/v1/lod0.glb',target:{w:2.6,h:2.85,d:8.6},rotationY:Math.PI},
+ coach:{url:'https://cdn.mint.gg/owned-artifacts/cb30c12a64bee62d2b3ae7763b1aff64142e26140fd932b47b27c2c5741ef3ea',target:{w:2.6,h:3.15,d:12.0},rotationY:Math.PI},
+ semiTruck:{url:'https://tevy.dev/models/semi-truck/v1/lod1.glb',target:{w:2.6,h:3.1,d:15.5},rotationY:Math.PI}
 };
 const trafficModelLoader=new GLTFLoader();
 const trafficModelPromises=new Map();
@@ -350,9 +352,14 @@ function loadTrafficModel(key){
  const task=new Promise(resolve=>{
   trafficModelLoader.load(config.url,gltf=>{
    const model=gltf.scene;
-   model.scale.setScalar(config.scale);
    model.rotation.y=config.rotationY;
    model.position.set(0,0,0);
+   let bounds=new THREE.Box3().setFromObject(model);
+   const size=bounds.getSize(new THREE.Vector3());
+   model.scale.set(config.target.w/Math.max(.001,size.x),config.target.h/Math.max(.001,size.y),config.target.d/Math.max(.001,size.z));
+   bounds=new THREE.Box3().setFromObject(model);
+   const center=bounds.getCenter(new THREE.Vector3());
+   model.position.set(-center.x,-bounds.min.y,-center.z);
    model.traverse(node=>{
     if(node.isMesh){node.castShadow=false;node.receiveShadow=false;node.frustumCulled=true;}
    });
@@ -371,22 +378,25 @@ function upgradeTrafficVehicleModel(vehicle){
   vehicle.root.clear();
   vehicle.root.add(model);
   vehicle.wheelMeshes.length=0;
+  model.traverse(node=>{
+   if(node.name&&/wheel|tyre/i.test(node.name))vehicle.wheelMeshes.push({tyre:node,pivot:node});
+  });
   vehicle.modelLoaded=true;
  });
 }
 const trafficMats=[0xe4e0d2,0x1877a8,0xd9b33f,0x27764c,0x9b3c36,0xe8e8e8,0x4d5662,0x236b83];
 const trafficKinds=[
  {kind:'mini',w:1.9,h:2.15,d:4.7,color:0xd9b33f,weight:9},
- {kind:'local',w:2.55,h:2.85,d:10.3,color:0x1877a8,weight:8,model:'hinoRm2'},
- {kind:'city',w:2.6,h:2.85,d:8.6,color:0x27764c,weight:3},
- {kind:'sleeper',w:2.6,h:3.15,d:10.2,color:0x176b9d,weight:2},
+ {kind:'local',w:2.6,h:3.15,d:12.0,color:0x1877a8,weight:8,model:'coach'},
+ {kind:'city',w:2.6,h:2.85,d:8.6,color:0x27764c,weight:3,model:'cityBus'},
+ {kind:'sleeper',w:2.6,h:3.15,d:12.0,color:0x176b9d,weight:2,model:'coach'},
  {kind:'double',w:2.6,h:4.05,d:9.2,color:0x27764c,weight:1},
  {kind:'car',w:1.75,h:1.25,d:3.8,color:0xe8e8e8,weight:6},
  {kind:'cng',w:1.35,h:1.65,d:2.5,color:0x27764c,weight:7},
  {kind:'truck',w:2.45,h:2.65,d:6.8,wheels:4,color:0x9b3c36,weight:2},
  {kind:'truck',w:2.5,h:2.8,d:8.2,wheels:6,color:0x9b3c36,weight:3},
- {kind:'truck',w:2.6,h:3.1,d:7.8,wheels:10,color:0x9b3c36,weight:2,model:'tata1615'},
- {kind:'truck',w:2.6,h:3.1,d:15.5,wheels:20,color:0x9b3c36,weight:1,trailer:true}
+ {kind:'truck',w:2.6,h:3.1,d:10.5,wheels:10,color:0x9b3c36,weight:2,model:'semiTruck'},
+ {kind:'truck',w:2.6,h:3.1,d:15.5,wheels:20,color:0x9b3c36,weight:1,trailer:true,model:'semiTruck'}
 ];
 const operatorLiveries=[
  {name:'HANIF',base:0xd9e8ed,band:0x145d9b,accent:0xe0b43b},
