@@ -510,7 +510,7 @@ function createBDBusIntercityCoach(){
   const vent=addBox('roof_ac_vent_grille',.70,.025,.78,0,3.58,z,dark);
  }
  // Replica-style cabin: right-hand-drive cockpit, paired passenger seats, aisle, racks and grab rails.
- addCoachInterior(root,2.64,3.4,12.0);
+ addCoachInterior(root,2.64,3.4,12.0,.58);
  // Rear engine service grille, exhaust outlet and registration panel.
  addBox('rear_engine_vent_panel',1.28,.48,.055,0,1.78,5.94,dark);
  for(let i=0;i<7;i++)addBox('rear_engine_vent_slats',1.12,.022,.035,0,1.59+i*.055,5.98,chrome);
@@ -573,73 +573,117 @@ function createTrafficCoachFromPlayer(spec){
  return {root,kind:spec.kind,speed:0,currentSpeed:0,dir:1,lane:0,baseX:0,offset:0,phase:Math.random()*Math.PI*2,spec,wheelMeshes,livery:'Hyundai Universe AC coach',skinIndex:0};
 }
 function makeBangladeshBusShell(width,height,length,material,parent,centerY,model){
- // Coach shell is an angular, full-width body with a sloped windscreen nose,
- // slightly crowned roof and a distinct rear cap — not a rounded cuboid.
  const half=length*.5,base=centerY-height*.43,top=centerY+height*.50;
  const frontRake=model==='hinoRM2'?.72:model==='hyundaiUniverse'||model==='volvoCoach'?.58:model==='scaniaCoach'?.48:model==='ashokLeylandLocal'?.22:model==='hino1J'?.18:.36;
  const rearRake=model==='hino1J'||model==='ashokLeylandLocal'?.12:.22;
  const crown=model==='volvoCoach'||model==='hyundaiUniverse'?.055:.025;
- const profile=[
-  [-half,base],[-half+frontRake,top-.18],[-half+frontRake+.24,top],
-  [0,top+crown],[half-rearRake-.12,top],[half,top-.13],[half,base]
- ];
+ const profile=[[-half,base],[-half+frontRake,top-.18],[-half+frontRake+.24,top],[0,top+crown],[half-rearRake-.12,top],[half,top-.13],[half,base]];
  const p=[],idx=[],n=profile.length;
  for(const x of [-width*.5,width*.5])for(const [z,y] of profile)p.push(x,y,z);
- // Side walls and roof/front/rear caps, with the front and rear outlines kept angular.
  for(let i=0;i<n;i++){const j=(i+1)%n;idx.push(i,j,n+j,i,n+j,n+i);}
- const centerL=p.length/3;p.push(-width*.5,centerY,0);const centerR=p.length/3;p.push(width*.5,centerY,0);
- for(let i=0;i<n;i++){const j=(i+1)%n;idx.push(centerL,j,i,centerR,n+i,n+j);}
+ if(model!=='hinoRM2'){
+  const centerL=p.length/3;p.push(-width*.5,centerY,0);const centerR=p.length/3;p.push(width*.5,centerY,0);
+  for(let i=0;i<n;i++){const j=(i+1)%n;idx.push(centerL,j,i,centerR,n+i,n+j);}
+ }
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();
- const mesh=new THREE.Mesh(g,material);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
-}
-function addCoachInterior(root,w,h,d){
- const trim=new THREE.MeshStandardMaterial({color:0x252d33,roughness:.82});
- const floorMat=new THREE.MeshStandardMaterial({color:0x3a4145,roughness:.95});
- const seatMat=new THREE.MeshPhysicalMaterial({color:0x263f4b,roughness:.72,clearcoat:.12});
- const seatLight=new THREE.MeshStandardMaterial({color:0x8a765c,roughness:.85});
- const metal=new THREE.MeshStandardMaterial({color:0x929da2,metalness:.72,roughness:.32});
- const dash=new THREE.MeshStandardMaterial({color:0x171e23,roughness:.48});
- const glass=new THREE.MeshPhysicalMaterial({color:0x83adbf,transparent:true,opacity:.32,roughness:.12,side:THREE.DoubleSide});
- const part=(ww,hh,dd,mm,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(ww,hh,dd),mm);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;root.add(m);return m;};
- // Continuous cabin floor and central aisle.
- part(w*.88,.055,d*.82,floorMat,0,h*.20,0);
- part(w*.17,.025,d*.70,trim,0,h*.235,d*.035);
- // Raised driver cockpit, dashboard and steering wheel on the right-hand side.
- part(w*.78,h*.085,d*.14,dash,0,h*.49,-d*.365);
- part(w*.34,h*.15,d*.08,trim,w*.25,h*.56,-d*.39);
- const wheel=new THREE.Mesh(new THREE.TorusGeometry(w*.085,.018,8,28),metal);
- wheel.position.set(w*.27,h*.57,-d*.405);wheel.rotation.x=Math.PI/2;root.add(wheel);
- part(w*.18,h*.28,d*.13,seatMat,w*.27,h*.39,-d*.43);
- part(w*.16,h*.035,d*.10,trim,w*.27,h*.55,-d*.43);
- // Five rows of paired reclining passenger seats, facing the windscreen.
- for(let row=0;row<5;row++){
-  const z=-d*.17+row*d*.105;
+ const mesh=new THREE.Mesh(g,material);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);
+ if(model==='hinoRM2'){
+  // Actual openings in both RM2 side walls: passenger glazing plus the right-side entry door.
   for(const side of [-1,1]){
-   const x=side*w*.205;
-   part(w*.205,h*.045,d*.105,seatMat,x,h*.31,z);
-   part(w*.205,h*.235,d*.045,seatMat,x,h*.435,z+d*.035);
-   part(w*.18,h*.045,d*.025,seatLight,x,h*.555,z+d*.045);
-   part(w*.035,h*.18,d*.13,trim,x+side*w*.105,h*.385,z);
-   part(w*.035,h*.18,d*.13,trim,x-side*w*.105,h*.385,z);
-   part(w*.035,h*.035,d*.11,metal,x+side*w*.12,h*.29,z);
+   const shape=new THREE.Shape();shape.moveTo(profile[0][0],profile[0][1]);for(let i=1;i<profile.length;i++)shape.lineTo(profile[i][0],profile[i][1]);shape.closePath();
+   const span=length*.76,step=span/5,winH=height*.35,winY=base+height*.69;
+   for(let j=0;j<6;j++){
+    const z=-span*.5+j*step,hw=step*.43;
+    const hole=new THREE.Path();hole.moveTo(z-hw,winY-winH*.5);hole.lineTo(z-hw,winY+winH*.5);hole.lineTo(z+hw,winY+winH*.5);hole.lineTo(z+hw,winY-winH*.5);hole.closePath();shape.holes.push(hole);
+   }
+   if(side===1){
+    const hole=new THREE.Path(),z=-length*.31,lo=base+.10,hi=base+height*.76,hw=length*.045;
+    hole.moveTo(z-hw,lo);hole.lineTo(z-hw,hi);hole.lineTo(z+hw,hi);hole.lineTo(z+hw,lo);hole.closePath();shape.holes.push(hole);
+   }
+   const sg=new THREE.ShapeGeometry(shape,2),pos=sg.attributes.position;
+   for(let i=0;i<pos.count;i++){const z=pos.getX(i),y=pos.getY(i);pos.setXYZ(i,side*(width*.5+.001),y,z);}
+   pos.needsUpdate=true;sg.computeVertexNormals();
+   const sideMesh=new THREE.Mesh(sg,material);sideMesh.name='hino_rm2_side_panel_with_real_window_openings';sideMesh.castShadow=true;sideMesh.receiveShadow=true;parent.add(sideMesh);
   }
  }
- // Overhead luggage shelves, handrails and warm ceiling lights.
+ return mesh;
+}
+function addCoachInterior(root,w,h,d,floorY){
+ const trim=new THREE.MeshStandardMaterial({color:0x282b2c,roughness:.82});
+ const floorMat=new THREE.MeshStandardMaterial({color:0x34383a,roughness:.94});
+ const aisleMat=new THREE.MeshStandardMaterial({color:0x742c32,roughness:.9});
+ const seatMat=new THREE.MeshPhysicalMaterial({color:0x70513e,roughness:.68,clearcoat:.16});
+ const seatInset=new THREE.MeshStandardMaterial({color:0x9a7655,roughness:.8});
+ const beige=new THREE.MeshStandardMaterial({color:0xc2b49a,roughness:.78});
+ const metal=new THREE.MeshStandardMaterial({color:0x9ba3a5,metalness:.7,roughness:.3});
+ const dash=new THREE.MeshStandardMaterial({color:0x777064,roughness:.58});
+ const glass=new THREE.MeshPhysicalMaterial({color:0x83adbf,transparent:true,opacity:.22,roughness:.12,side:THREE.DoubleSide});
+ const curtain=new THREE.MeshStandardMaterial({color:0xb39a65,roughness:.92});
+ const part=(ww,hh,dd,mm,x,y,z,name)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(ww,hh,dd),mm);m.position.set(x,y,z);m.name=name||'RM2_cabin_detail';m.castShadow=true;m.receiveShadow=true;root.add(m);return m;};
+ const cyl=(r,depth,mm,x,y,z,name)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,depth,20),mm);m.rotation.x=Math.PI/2;m.position.set(x,y,z);m.name=name;root.add(m);return m;};
+ const f=floorY,roof=f+h*.88;
+ // Floor, red central carpet and low side footwells.
+ part(w*.88,.07,d*.82,floorMat,0,f,0,'cabin_floor');
+ part(w*.17,.018,d*.68,aisleMat,0,f+.045,d*.015,'red_central_aisle_carpet');
+ for(const side of [-1,1])part(w*.035,.10,d*.76,trim,side*w*.43,f+.07,0,'side_floor_trim');
+ // RHD driver's cockpit: beige dashboard, instrument binnacle, switch panel and steering wheel.
+ const dashZ=-d*.405;
+ part(w*.88,h*.105,d*.13,dash,0,f+h*.57,dashZ,'RM2_dashboard_main');
+ part(w*.32,h*.16,d*.075,beige,w*.27,f+h*.68,dashZ-.015,'driver_instrument_binnacle');
+ part(w*.25,h*.045,d*.035,trim,w*.27,f+h*.765,dashZ-.055,'instrument_cluster_hood');
+ for(let i=0;i<3;i++)cyl(.055,.025,metal,w*.20+i*w*.07,f+h*.70,dashZ-.105,'round_dashboard_gauge');
+ part(w*.22,h*.08,.045,trim,-w*.22,f+h*.65,dashZ-.075,'passenger_side_dashboard_panel');
+ for(let i=0;i<6;i++)part(.035,.035,.025,metal,-w*.29+(i%3)*.07,f+h*.66+Math.floor(i/3)*.045,dashZ-.11,'dashboard_switch');
+ const steering=new THREE.Mesh(new THREE.TorusGeometry(w*.105,.022,10,36),metal);steering.position.set(w*.29,f+h*.70,dashZ-.18);steering.name='right_hand_drive_steering_wheel';root.add(steering);
+ part(.045,.045,.12,metal,w*.29,f+h*.70,dashZ-.12,'steering_column');
+ part(w*.15,h*.28,d*.13,seatMat,w*.30,f+h*.34,dashZ+d*.075,'driver_seat_cushion');
+ part(w*.15,h*.31,.09,seatMat,w*.30,f+h*.49,dashZ+d*.13,'driver_seat_back');
+ part(w*.12,.10,.07,seatInset,w*.30,f+h*.66,dashZ+d*.13,'driver_headrest');
+ part(.08,.22,.08,trim,w*.30,f+h*.22,dashZ+d*.075,'driver_seat_pedestal');
+ // Passenger entry steps and front bulkhead.
+ part(w*.52,.045,.08,trim,0,f+h*.36,-d*.285,'front_bulkhead');
+ part(w*.20,.10,.58,metal,w*.39,f+.10,-d*.31,'entry_step_lower_inside');
+ part(w*.18,.08,.48,beige,w*.39,f+.20,-d*.31,'entry_step_upper_inside');
+ // Nine rows of four individual high-back seats (2+2), with tan upholstery and armrests.
+ const rows=9,seatW=w*.145,seatDepth=d*.055;
+ for(let row=0;row<rows;row++){
+  const z=-d*.235+row*d*.067;
+  for(const side of [-1,1])for(const lane of [0,1]){
+   const x=side*(w*.135+lane*w*.145);
+   part(seatW,h*.045,seatDepth,seatMat,x,f+h*.19,z,'passenger_seat_base');
+   const back=part(seatW,h*.235,.075,seatMat,x,f+h*.335,z+d*.024,'high_back_reclining_seat');
+   back.rotation.x=-.055;
+   part(seatW*.82,h*.052,.028,seatInset,x,f+h*.465,z+d*.065,'seat_headrest_inset');
+   part(.035,h*.17,seatDepth*.92,trim,x+side*seatW*.54,f+h*.25,z,'seat_outer_armrest');
+   part(.032,h*.16,seatDepth*.82,metal,x-side*seatW*.54,f+h*.25,z,'seat_inner_armrest');
+   part(.025,.12,.035,metal,x,f+h*.12,z+d*.02,'seat_support_leg');
+  }
+ }
+ // Yellow-beige curtains at each window, with visible pleats and tie-backs.
  for(const side of [-1,1]){
-  part(w*.24,.045,d*.70,trim,side*w*.34,h*.77,d*.015);
-  part(w*.025,h*.38,d*.025,metal,side*w*.44,h*.55,-d*.02);
-  for(let row=0;row<5;row++){
-   const z=-d*.18+row*d*.105;
-   part(.018,h*.22,.018,metal,side*w*.36,h*.64,z);
+  for(let j=0;j<6;j++){
+   const z=-d*.38+j*d*.152;
+   part(.025,h*.31,d*.055,curtain,side*w*.435,f+h*.73,z,'golden_RM2_window_curtain');
+   for(let pleat=0;pleat<3;pleat++)part(.012,h*.29,.012,beige,side*w*.45,f+h*.73,z-d*.018+pleat*d*.018,'curtain_pleat');
+   part(.035,.035,.12,metal,side*w*.44,f+h*.58,z,'curtain_tieback');
+  }
+  // Overhead luggage shelves and polished passenger grab rails.
+  part(w*.23,.045,d*.73,beige,side*w*.34,f+h*.82,0,'overhead_luggage_rack');
+  part(w*.22,.025,d*.70,metal,side*w*.34,f+h*.85,0,'luggage_rack_front_rail');
+  part(.025,h*.44,.025,metal,side*w*.43,f+h*.59,0,'overhead_grab_rail');
+ }
+ // Cream ceiling liner, longitudinal air ducts, AC vents and warm cabin lights.
+ part(w*.84,.07,d*.80,beige,0,roof-.07,0,'cream_ceiling_liner');
+ for(const side of [-1,1]){
+  part(w*.12,.045,d*.72,trim,side*w*.30,roof-.12,0,'overhead_air_duct');
+  for(let row=0;row<8;row++){
+   const z=-d*.31+row*d*.085;
+   part(.11,.025,.07,metal,side*w*.30,roof-.085,z,'individual_AC_vent');
+   part(.07,.018,.09,beige,side*w*.22,roof-.085,z,'cabin_reading_light');
   }
  }
- for(let i=0;i<4;i++){
-  const z=-d*.27+i*d*.17;
-  part(w*.22,.025,.12,seatLight,0,h*.89,z);
- }
- // Driver partition and modest tinted divider behind the cockpit.
- part(w*.66,h*.36,.035,trim,0,h*.43,-d*.29);
- part(w*.54,h*.20,.025,glass,0,h*.58,-d*.29);
+ // Rear bulkhead and parcel panel.
+ part(w*.72,h*.32,.06,beige,0,f+h*.40,d*.39,'rear_cabin_bulkhead');
 }
 function makeTrafficVehicle(spec,index){
  const root=new THREE.Group(),dark=mat(0x171c20),rubber=mat(0x111416,.95),hub=mat(0xb8c0c3,.28),chrome=mat(0xb9c3c8,.24);
@@ -753,7 +797,7 @@ function makeTrafficVehicle(spec,index){
    const shellW=model==='hino1J'?w*.94:model==='mitsubishiFuso'?w*.97:model==='ashokLeylandLocal'?w*.93:model==='tataBusChassis'?w*.95:model==='manCoach'?w*.95:w*.96;
    const shellD=model==='hyundaiUniverse'?d*.92:model==='hino1J'?d*.90:model==='hino8J'?d*.93:model==='ashokLeylandViking'?d*.95:model==='ashokLeylandLocal'?d*.91:model==='tataBusChassis'?d*.93:model==='volvoCoach'?d*.96:model==='manCoach'?d*.91:model==='daewooCoach'?d*.93:d*.94;
    makeBangladeshBusShell(shellW,shellH,shellD,body,root,h*.49,model);
-   if(model==='hinoRM2')addCoachInterior(root,shellW,shellH,shellD);
+   if(model==='hinoRM2')addCoachInterior(root,shellW,shellH,shellD,h*.49-shellH*.43+.12);
    // Distinct roof and shoulder profiles for the seven AC coach families.
    if(model==='hyundaiUniverse'){add(w*.90,.18,d*.18,body,0,h*.84,-d*.37);add(w*.86,.12,d*.16,band,0,h*.88,d*.22);}
    else if(model==='scaniaCoach'){add(w*.94,.16,d*.22,body,0,h*.87,.02);add(w*.88,.12,d*.15,dark,0,h*.91,-d*.30);}
