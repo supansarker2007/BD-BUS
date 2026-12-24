@@ -39,8 +39,35 @@ box(2.8,2.5,7,white,0,2,0,bus);box(2.82,.65,7.02,blue,0,.85,0,bus);box(2.5,.85,5
 box(2.55,.5,.08,glass,0,2.35,3.53,bus);box(2.55,.5,.08,glass,0,2.35,-3.53,bus);
 for(const z of [-2.3,2.3])for(const x of [-1.48,1.48]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.22,16),wheel);w.rotation.z=Math.PI/2;w.position.set(x,.55,z);bus.add(w)}
 box(2.3,.12,1.3,mat(0x222b34),0,3.28,0,bus);
-const trees=[];for(let i=0;i<110;i++){const side=i%2?1:-1,z=-490+i*9;const g=new THREE.Group();g.position.set(side*(10+Math.random()*14),0,z);box(.35,2,.35,mat(0x60452e),0,1,0,g);const crown=new THREE.Mesh(new THREE.ConeGeometry(1.7,4,7),mat([0x27613b,0x397c43,0x4c8849][i%3]));crown.position.y=3.7;g.add(crown);scene.add(g);trees.push(g)}
-for(let i=0;i<28;i++){const z=-450+i*34;const x=(i%2?1:-1)*(13+Math.random()*5);box(5,2.7,5,mat(i%3?0xd7b77c:0xb8c8c9),x,1.35,z);box(5.2,.35,5.2,mat(0x8c5140),x,2.9,z)}
+// Hybrid scenery: keep nearby landmarks in 3D; represent distant countryside as lightweight 2D billboard layers.
+function makeDistantTexture(kind){
+ const c=document.createElement('canvas');c.width=512;c.height=192;const ctx=c.getContext('2d');
+ ctx.clearRect(0,0,c.width,c.height);
+ if(kind==='tree-line'){
+  ctx.fillStyle='#557a4d';ctx.beginPath();ctx.moveTo(0,192);
+  for(let x=0;x<=512;x+=16){const y=95+Math.sin(x*.045)*16+Math.sin(x*.13)*9;ctx.lineTo(x,y)}
+  ctx.lineTo(512,192);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#668b55';for(let x=8;x<512;x+=31){ctx.beginPath();ctx.arc(x,105+Math.sin(x*.08)*12,19+(x%4)*2,0,Math.PI*2);ctx.fill()}
+ }else{
+  ctx.fillStyle='#9a987f';for(let x=8;x<512;x+=58){const h=28+(x*7%48),w=25+(x*3%28);ctx.fillRect(x,192-h,w,h);ctx.fillStyle='#776e60';ctx.fillRect(x-3,192-h-5,w+6,6);ctx.fillStyle='#9a987f'}
+ }
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
+}
+const farTreeMat=new THREE.SpriteMaterial({map:makeDistantTexture('tree-line'),transparent:true,depthWrite:false});
+const farVillageMat=new THREE.SpriteMaterial({map:makeDistantTexture('village'),transparent:true,depthWrite:false});
+for(let i=0;i<34;i++){
+ const side=i%2?1:-1,z=-470+i*28;
+ const sprite=new THREE.Sprite(i%3===0?farVillageMat:farTreeMat);
+ sprite.position.set(side*(30+(i%4)*5),7,z);sprite.scale.set(34,13,1);scene.add(sprite);
+}
+// Sparse 3D roadside trees only in the near field; the far tree line stays 2D.
+for(let i=0;i<22;i++){
+ const side=i%2?1:-1,z=-455+i*42,g=new THREE.Group();
+ g.position.set(side*(11.5+(i%3)*1.5),0,z);
+ box(.28,2.1,.28,mat(0x60452e),0,1,0,g);
+ const crown=new THREE.Mesh(new THREE.ConeGeometry(1.35,3.3,7),mat([0x27613b,0x397c43,0x4c8849][i%3]));
+ crown.position.y=3.45;g.add(crown);scene.add(g);
+}
 
 
 // Dhaka streetscape: footpaths, shopfronts, zebra crossings, junctions, shelters and streetlights.
@@ -116,6 +143,39 @@ for(const z of [-245,55,365]){
  for(let x=-5.5;x<=5.5;x+=1.5){
   const mark=new THREE.Mesh(new THREE.BoxGeometry(.65,.015,.75),paintWhite);
   mark.position.set(x,.15,z-13);scene.add(mark);
+ }
+}
+
+// Road-surface variation and temporary roadwork. Locations remain configurable and must be evidence-checked before route-specific release.
+const potholeMat=mat(0x202326),repairMat=mat(0x45484a),workConeMat=mat(0xf07827),barrierMat=mat(0xe7e0cc),warningMat=mat(0xf0c33d);
+function roadPatch(x,z,w,d,material=potholeMat){
+ const patch=new THREE.Mesh(new THREE.PlaneGeometry(w,d),material);patch.rotation.x=-Math.PI/2;patch.position.set(x,.026,z);scene.add(patch);return patch;
+}
+function addSpeedBreaker(z){
+ const hump=new THREE.Mesh(new THREE.BoxGeometry(11.4,.14,.72),mat(0xc5bda7));hump.position.set(0,.09,z);scene.add(hump);
+ for(let x=-5.1;x<=5.1;x+=1.7){const stripe=new THREE.Mesh(new THREE.BoxGeometry(1.05,.012,.76),mat(0x25292c));stripe.position.set(x,.165,z);scene.add(stripe)}
+}
+function addWorkZone(z,side=1){
+ // Surface repairs and an active work shoulder, leaving a drivable passage.
+ roadPatch(side*2.15,z,1.05,3.8,potholeMat);
+ roadPatch(side*2.05,z-5.2,1.5,2.4,repairMat);
+ for(let i=0;i<5;i++){
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(.28,.78,8),workConeMat);
+  cone.position.set(side*(4.7+i*.2),.39,z-10+i*3.2);scene.add(cone);
+ }
+ const barrier=box(2.9,.72,.22,barrierMat,side*5.0,.72,z+7);
+ for(let i=0;i<3;i++)box(.72,.74,.24,warningMat,side*(3.95+i*.95),.73,z+6.98);
+ box(.12,2.2,.12,mat(0x4b4d4d),side*6.4,1.1,z+1.5);
+ const sign=box(1.25,1.05,.12,warningMat,side*6.4,2.2,z+1.5);
+ sign.rotation.z=-.08;
+}
+addSpeedBreaker(-175);addSpeedBreaker(185);
+addWorkZone(-300,1);addWorkZone(95,-1);
+// Roadside boundary/guardrail segments protect steep edges or work areas; open shoulders remain passable elsewhere.
+for(const z of [-330,-315,80,110]){
+ for(const side of [-1,1]){
+  box(.12,.75,13,mat(0x777d7c),side*10.4,.48,z);
+  for(let dz=-5;dz<=5;dz+=5)box(.16,1.0,.16,mat(0x565c5b),side*10.4,.5,z+dz);
  }
 }
 
