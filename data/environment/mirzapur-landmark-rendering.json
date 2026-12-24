@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "profileId": "MIRZAPUR-BYPASS-RAILWAY-STATION",
+  "area": "Mirzapur, Tangail, Bangladesh",
+  "status": "landmark-boundary-defined-geometry-pending",
+  "renderingRule": {
+    "nearCorridor": {
+      "from": "Mirzapur Bypass road corridor",
+      "to": "Mirzapur Railway Station area",
+      "mode": "3D",
+      "include": [
+        "drivable-road-and-shoulders",
+        "nearby-buildings-and-shops",
+        "trees-and-roadside-assets",
+        "railway-station-and-visible-rail-infrastructure",
+        "verified-junctions-and-crossings"
+      ]
+    },
+    "beyondStationBoundary": {
+      "mode": "hybrid-2D-distant-scenery",
+      "rule": "Keep drivable roads and nearby required road infrastructure in 3D. Transition distant/off-road fields, villages, far buildings and tree lines to 2D billboards or impostors.",
+      "keep3DWhenNearby": [
+        "drivable-road",
+        "road-markings",
+        "real-medians-and-barriers",
+        "bridges",
+        "important-landmarks",
+        "railway-crossings"
+      ]
+    },
+    "boundaryType": "landmark-and-corridor-based",
+    "fixedGlobalRadius": false
+  },
+  "geometry": {
+    "roadCenterlineStatus": "pending",
+    "railwayCenterlineStatus": "pending",
+    "stationFootprintStatus": "pending",
+    "exactBoundaryCoordinates": null,
+    "note": "Do not invent coordinates or infer the exact 3D/2D boundary from the landmark names alone. Import licensed GIS geometry and verify the corridor and station-side boundary."
+  },
+  "sources": {
+    "required": [
+      "attributable road/rail GIS geometry",
+      "official station and route records",
+      "dated ground-level visual references"
+    ],
+    "googleMapsPolicy": "Google Maps may be visually consulted only within its permitted terms; do not scrape, screenshot-extract, trace, digitize or ship Google imagery/derived geometry."
+  }
+}
