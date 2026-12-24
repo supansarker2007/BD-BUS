@@ -512,7 +512,7 @@ function animate(){
 if(cameraMode==='cockpit'){
  const eye=bus.localToWorld(new THREE.Vector3(.70,2.52,-2.12));
  const aim=bus.localToWorld(new THREE.Vector3(.70,2.35,-22));
- camera.position.lerp(eye,1-Math.exp(-9*dt));
+ camera.position.copy(eye);
  camera.lookAt(aim);
  }else{
  const camTarget=bus.localToWorld(new THREE.Vector3(0,5.2,12.5));
