@@ -22,3 +22,10 @@ This is an early gameplay prototype, not a geographically accurate N1 map. Road 
 
 ## Deployment
 Designed as a static website. It can be deployed from this repository using Render Static Sites.
+
+## Map data pipeline
+- `tools/compile-road-geojson.mjs` converts a licensed WGS84 GeoJSON road extract into compressed, approximately 3 km chunks.
+- Example: `node tools/compile-road-geojson.mjs input.geojson public/map/n1 N1`
+- The compiler preserves source features independently and does not invent road connections, lane counts or medians.
+- Generated chunks remain marked as awaiting geographic validation; successful import does not mean the route is playable.
+- See `docs/N1-GEOMETRY-IMPORT.md` for source, licensing, validation and attribution requirements.
