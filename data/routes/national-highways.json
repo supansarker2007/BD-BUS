@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "title": "Bangladesh National Highway Route Catalogue",
+  "country": "Bangladesh",
+  "sourceAuthority": "Roads and Highways Department (RHD), Bangladesh",
+  "sourcePolicy": "Official RHD road-network records are used for route identity, endpoints and published lengths. These records are not road geometry. Do not draw straight lines between towns and label them as real roads.",
+  "geometryStatus": "pending",
+  "geometryPolicy": {
+    "required": "Use ordered road-centerline geometry from an attributable geographic dataset, then validate it against RHD alignment drawings and route milestones.",
+    "preferredSources": [
+      "RHD road alignment drawings and road-network GIS data",
+      "OpenStreetMap road ways carrying the relevant national-road reference, with ODbL attribution"
+    ],
+    "doNot": [
+      "Generate geometry by connecting city coordinates with straight segments",
+      "Treat milestone lists or route lengths as coordinate geometry",
+      "Claim a route is playable until its geometry is imported and checked"
+    ]
+  },
+  "routes": [
+    {
+      "id": "N1",
+      "name": "Dhaka (Jatrabari)-Cumilla (Mainamati)-Chattogram-Teknaf Road",
+      "start": "Dhaka (Jatrabari)",
+      "end": "Teknaf",
+      "officialLengthKm": 462.254,
+      "firstPlayableSegment": {
+        "from": "Dhaka (Jatrabari)",
+        "to": "Chattogram (Alangkar Mor)",
+        "approximateCorridorLengthKm": 231,
+        "milestones": [
+          "Jatrabari",
+          "Madanpur",
+          "Gazaria",
+          "Daudkandi",
+          "Nimsar",
+          "Suagazi Bazar",
+          "Mohammad Ali Bazar",
+          "Bariyarhat",
+          "Barabkunda",
+          "Salimpur",
+          "City Gate",
+          "Alangkar Mor"
+        ],
+        "geometryStatus": "pending"
+      },
+      "rhdRoadId": 1958,
+      "rhdDetailUrl": "https://rhd.gov.bd/OnlineRoadNetwork/roaddetail.asp?RoadID=1958",
+      "rhdLocationUrl": "https://rhd.gov.bd/OnlineRoadNetwork/roadlocation.asp?RoadID=1958&RoadName=Dhaka+%28Jatrabari%29-Cumilla+%28Mainamati%29-Chattogram-Teknaf+Road&RoadNo=N1",
+      "alignmentDrawingUrl": "https://gims.oneacebd.com/n1exp/storage/reports/2025-01-16_3.1_General%20Drawing.pdf"
+    },
+    {
+      "id": "N2",
+      "name": "Dhaka (Katchpur)-Bhairab-Jagadishpur-Shaistaganj-Sylhet-Tamabil-Jaflong Road",
+      "start": "Dhaka (Katchpur)",
+      "end": "Jaflong",
+      "officialLengthKm": 286.516,
+      "rhdRoadId": 1986,
+      "rhdDetailUrl": "https://rhd.gov.bd/OnlineRoadNetwork/roaddetail.asp?RoadID=1986",
+      "rhdLocationUrl": "https://rhd.gov.bd/OnlineRoadNetwork/roadlocation.asp?RoadID=1986&RoadName=Dhaka+%28Katchpur%29-Bhairab-Jagadishpur-Shaistaganj-Sylhet-Tamabil-Jaflong+Road&RoadNo=N2",
+      "geometryStatus": "pending"
+    },
+    {
+      "id": "N3",
+      "name": "Dhaka (Banani)-Joydebpur-Mymensingh Road",
+      "start": "Dhaka (Banani)",
+      "end": "Mymensingh DC Office",
+      "officialLengthKm": 111.612,
+      "rhdRoadId": 1999,
+      "rhdDetailUrl": "https://rhd.gov.bd/OnlineRoadNetwork/roaddetail.asp?RoadID=1999",
+      "rhdLocationUrl": "https://rhd.gov.bd/OnlineRoadNetwork/roadlocation.asp?RoadID=1999&RoadName=Dhaka+%28Banani%29-Joydebpur-Mymensingh+Road&RoadNo=N3",
+      "geometryStatus": "pending"
+    },
+    {
+      "id": "N4",
+      "name": "Joydebpur-Tangail-Jamalpur Road",
+      "start": "Joydebpur",
+      "end": "Jamalpur",
+      "officialLengthKm": 146.512,
+      "rhdRoadId": 2004,
+      "rhdDetailUrl": "https://rhd.gov.bd/OnlineRoadNetwork/roaddetail.asp?RoadID=2004",
+      "geometryStatus": "pending"
+    },
+    {
+      "id": "N5",
+      "name": "Dhaka (Mirpur)-Utholi-Paturia-Natakhola-Kashinathpur-Bogra-Rangpur-Beldanga-Banglabandh Road",
+      "start": "Mirpur Bridge",
+      "end": "Banglabandha",
+      "officialLengthKm": 527.035,
+      "rhdRoadId": 2012,
+      "rhdDetailUrl": "https://rhd.gov.bd/OnlineRoadNetwork/roaddetail.asp?RoadID=2012",
+      "rhdLocationUrl": "https://rhd.gov.bd/OnlineRoadNetwork/roadlocation.asp?RoadID=2012&RoadName=Dhaka+%28Mirpur%29-Utholi-Paturia-+Natakhola-Kashinathpur-+Bogra-Rangpur-Beldanga-+Banglabandh+Road&RoadNo=N5",
+      "geometryStatus": "pending"
+    },
+    {
+      "id": "N6",
+      "name": "Kashinathpur-Dasuria-Natore-Rajshahi-Nawabganj-Kansat-Sona Masjid-Baliadighi Border Road",
+      "start": "Kashinathpur",
+      "end": "Baliadighi Border",
+      "officialLengthKm": 233.7,
+      "rhdRoadId": 2032,
+      "rhdDetailUrl": "https://rhd.gov.bd/OnlineRoadNetwork/roaddetail.asp?RoadID=2032",
+      "rhdLocationUrl": "https://rhd.gov.bd/OnlineRoadNetwork/roadlocation.asp?RoadID=2032&RoadName=Kashinathpur-Dasuria-Natore-Rajshahi-Nawabganj-Kansat-Sona+Masjid-Baliadighi+Border+Road&RoadNo=N6",
+      "geometryStatus": "pending"
+    }
+  ],
+  "notes": [
+    "The six routes are a first national-highway shortlist, not the complete Bangladesh road network.",
+    "RHD pages can show different historical road IDs or measurements; the road number and current road detail record should be rechecked before each release.",
+    "The official N1 record includes the full Jatrabari-to-Teknaf route. The first simulator route is intentionally limited to the Dhaka-to-Chattogram corridor."
+  ]
+}
