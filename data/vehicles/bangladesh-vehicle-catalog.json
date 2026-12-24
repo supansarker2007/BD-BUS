@@ -73,7 +73,6 @@
       ],
       "referenceModels": [
         "Ashok Leyland standard bus",
-        "Buller bus (user-specified local type; exact manufacturer/model to verify)",
         "Tata bus chassis",
         "Ashok Leyland goods truck",
         "Tata goods truck"
