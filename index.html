@@ -253,7 +253,7 @@ function buildMapChunk(index){
   const roof=new THREE.Mesh(new THREE.BoxGeometry(11,.32,8.5),streamRoof);
   roof.position.set(hx,3.58,hz);roof.rotation.z=(index%2?-.035:.035);group.add(roof);
   box(3.2,1.65,.12,streamLamp,hx,1.15,hz+3.82,group);
-  for(let w=-1;w<=1;w++)box(.95,1.05,.08,glassShopMat,hx+w*2.8,2.05,hz+3.84,group);
+  for(let w=-1;w<=1;w++)box(.95,1.05,.08,mat(0x294a58,.18),hx+w*2.8,2.05,hz+3.84,group);
   const pond=new THREE.Mesh(new THREE.PlaneGeometry(12,7),new THREE.MeshStandardMaterial({color:0x347f91,roughness:.3}));
   pond.rotation.x=-Math.PI/2;pond.position.set(hx+side*12,-.025,hz-8);group.add(pond);
   // Coconut/palm-like trees around homesteads.
