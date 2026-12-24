@@ -61,7 +61,7 @@ document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe5f6ff,0x53634a,2));const sun=new THREE.DirectionalLight(0xfff1d5,2.2);sun.position.set(-35,65,25);sun.castShadow=false;scene.add(sun);
 const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 const grass=mat(0x668b55),road=mat(0x343a40),line=mat(0xf5f0d7),wheel=mat(0x17191c),glass=mat(0x183b50,.25),white=mat(0xe8e8df),blue=mat(0x087f9d);
-glass.transparent=true;glass.opacity=.24;glass.depthWrite=false;glass.side=THREE.DoubleSide;
+glass.transparent=true;glass.opacity=.82;glass.depthWrite=false;glass.side=THREE.DoubleSide;
 // Terrain and road are created in streamed chunks below; the full route is never built as one giant mesh.
 function box(w,h,d,m,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 const bus=new THREE.Group();bus.position.x=-3.25;scene.add(bus);
@@ -435,7 +435,7 @@ function createBDBusIntercityCoach(){
  const rubber=new THREE.MeshStandardMaterial({color:0x101416,roughness:.92});
  const chrome=new THREE.MeshStandardMaterial({color:0xb6c2c8,metalness:.82,roughness:.22});
  const dark=new THREE.MeshStandardMaterial({color:0x18232b,roughness:.7});
- const glass=new THREE.MeshPhysicalMaterial({color:0x83adbf,metalness:.08,roughness:.08,transparent:true,opacity:.48,depthWrite:false,side:THREE.DoubleSide,clearcoat:1,clearcoatRoughness:.05});
+ const glass=new THREE.MeshPhysicalMaterial({color:0x31576a,metalness:.04,roughness:.12,transparent:true,opacity:.84,depthWrite:false,side:THREE.DoubleSide,clearcoat:1,clearcoatRoughness:.05});
  const lamp=new THREE.MeshPhysicalMaterial({color:0xeaf3f5,emissive:0x8299a0,emissiveIntensity:.28,roughness:.12,metalness:.1});
  const redLamp=new THREE.MeshStandardMaterial({color:0xc51f2b,emissive:0x45080c});
  const addBox=(name,w,h,d,x,y,z,material,parent=root)=>{
@@ -469,7 +469,7 @@ function createBDBusIntercityCoach(){
   indices.push(a,b,d,b,c,d);
  }
  const shellGeo=new THREE.BufferGeometry();shellGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));shellGeo.setIndex(indices);shellGeo.computeVertexNormals();
- const shell=new THREE.Mesh(shellGeo,paint);shell.name='sculpted_Bangladesh_intercity_coach_shell';shell.castShadow=true;shell.receiveShadow=true;root.add(shell);
+ const shell=new THREE.Mesh(shellGeo,paint);shell.material.side=THREE.DoubleSide;shell.name='sculpted_Bangladesh_intercity_coach_shell';shell.castShadow=true;shell.receiveShadow=true;root.add(shell);
  // Dark glazed panoramic front screen follows the sloped nose rather than a flat upright pane.
  addQuad('curved_swept_front_windshield',[[-1.08,2.30,-5.83],[1.08,2.30,-5.83],[1.00,3.12,-5.05],[-1.00,3.12,-5.05]],glass);
  addQuad('rear_tinted_glass',[[-1.00,2.34,5.91],[1.00,2.34,5.91],[.91,3.05,5.52],[-.91,3.05,5.52]],glass);
@@ -1328,10 +1328,9 @@ function animate(){
  const gearPull=[1,.73,.54,.42,.34,.28][Math.max(0,currentGear-1)];
  const speedMS=speed/3.6,rolling=.13+Math.abs(speedMS)*.018;
  let acceleration=0;
- if(r){acceleration=speed>0?-6.8:(g?-1.15:0);}else{acceleration=speed<0?6.8:(g?1.65*gearPull:0);}
- if(b)acceleration+=speed>0?-6.8:speed<0?6.8:0;
- if(!g&&!b&&!r)acceleration+=speed>0?-rolling:speed<0?rolling:0;
- speed=THREE.MathUtils.clamp(speed+acceleration*3.6*dt,-18,110);
+ if(r){acceleration=speed>0?-7.2:-1.05;}else if(g){acceleration=speed<0?7.2:1.65*gearPull;}else{acceleration=speed>0?-rolling:speed<0?rolling:0;}
+ if(b)acceleration+=speed>0?-7.2:speed<0?7.2:0;
+ speed=THREE.MathUtils.clamp(speed+acceleration*3.6*dt,-10,95);
  engineRpm=g?Math.min(2850,1050+Math.abs(speed)*[3.5,2.35,1.75,1.35,1.08,.88][Math.max(0,currentGear-1)]*15+(Math.abs(speed)<2?850:0)):Math.max(850,engineRpm-950*dt);gaugeNeedles[0].rotation.z=THREE.MathUtils.lerp(-1.05,1.05,THREE.MathUtils.clamp(Math.abs(speed)/120,0,1));gaugeNeedles[1].rotation.z=THREE.MathUtils.lerp(-1.05,1.05,THREE.MathUtils.clamp((engineRpm-850)/2000,0,1));
  const wheelbase=6.2,maxSteer=.34,steerAngle=steer*maxSteer*(1-Math.min(speed/125,.62));const targetYawRate=-(speedMS/wheelbase)*Math.tan(steerAngle);yawRate=THREE.MathUtils.damp(yawRate,targetYawRate,2.8,dt);yaw+=yawRate*dt;bus.rotation.y=yaw;forward.set(-Math.sin(yaw),0,-Math.cos(yaw));const previousBusPosition=bus.position.clone();bus.position.addScaledVector(forward,speedMS*dt);bus.position.x=THREE.MathUtils.clamp(bus.position.x,-4.85,4.85);for(const item of wheelMeshes){if(item.front)item.pivot.rotation.y=steerAngle;item.mesh.rotation.x-=speedMS*dt/.48;}const lateralAccel=speedMS*yawRate;bodyRoll=THREE.MathUtils.damp(bodyRoll,THREE.MathUtils.clamp(-lateralAccel*.022,-.12,.12),3.2,dt);const roadInput=sampleRoadBump(bus.position.z);const suspensionAccel=(roadInput-verticalBob)*42-suspensionVelocity*9;suspensionVelocity+=suspensionAccel*dt;verticalBob=THREE.MathUtils.clamp(verticalBob+suspensionVelocity*dt,-.16,.16);const pitchTarget=THREE.MathUtils.clamp((b?-.055:0)+(g?.018:0)+THREE.MathUtils.clamp(-yawRate*.025,-.025,.025),-.075,.045);bodyPitch=THREE.MathUtils.damp(bodyPitch,pitchTarget,4.5,dt);busBody.rotation.z=bodyRoll;busBody.rotation.x=bodyPitch;busBody.position.y=verticalBob;for(const item of wheelMeshes){item.pivot.position.y=.55-verticalBob*.55;}updateMapStreaming(bus.position.z,speed);updateTraffic(dt);let collision=false;for(const v of trafficVehicles){const hit=vehicleFootprintsOverlap(bus.position.x,bus.position.z,yaw,1.43,6.05,v.root.position.x,v.root.position.z,v.root.rotation.y,(v.spec.w||2.5)*.5,(v.spec.d||6)*.5);if(hit){collision=true;if(v.hitCooldown<=0){let nx=v.root.position.x-bus.position.x,nz=v.root.position.z-bus.position.z;const nl=Math.hypot(nx,nz)||1;nx/=nl;nz/=nl;const impact=Math.max(3,Math.abs(speedMS)*.72);v.impactVX+=nx*impact;v.impactVZ+=nz*impact;v.hitCooldown=.42;v.currentSpeed=Math.max(0,(v.currentSpeed||0)-Math.min(14,Math.abs(speed)*.22));}break;}}if(!collision){for(const chunk of mapChunks.values()){if(chunk.parent!==scene)continue;for(const obstacle of chunk.userData.colliders||[]){if(vehicleFootprintsOverlap(bus.position.x,bus.position.z,yaw,1.43,6.05,obstacle.x,obstacle.z,0,obstacle.halfW,obstacle.halfD)){collision=true;break;}}if(collision)break;}}if(collision){bus.position.copy(previousBusPosition);speed*=.25;engineRpm=Math.max(engineRpm,1450);yawRate*=.55;busBody.rotation.x=THREE.MathUtils.damp(busBody.rotation.x,-.065,6,dt);bodyRoll=THREE.MathUtils.damp(bodyRoll,steer*.055,7,dt);suspensionVelocity+=.65;}else{busBody.rotation.x=THREE.MathUtils.damp(busBody.rotation.x,0,2,dt);}dist+=Math.abs(speedMS)*dt/1000;document.getElementById('speed').textContent=Math.round(speed);document.getElementById('gear').textContent=speed<-.2?'R':speed<.5?'N':String(currentGear);document.getElementById('rpm').textContent=Math.round(engineRpm);document.getElementById('dist').textContent=dist.toFixed(2);const avgTraffic=trafficVehicles.reduce((a,v)=>a+(v.currentSpeed??v.speed)/Math.max(1,v.speed),0)/trafficVehicles.length;document.getElementById('traffic').textContent=avgTraffic<.28?'TRAFFIC: GRIDLOCK':avgTraffic<.58?'TRAFFIC: HEAVY':avgTraffic<.82?'TRAFFIC: BUSY':'TRAFFIC: MOVING';// No artificial end-of-road teleport: streamed road chunks continue ahead.
 }
@@ -1342,8 +1341,8 @@ if(vehicleLabMode){
  camera.position.set(a[0]*radius,Math.max(2.1,(spec.h||3)*.52)+a[1]*radius,a[2]*radius);
  camera.lookAt(0,(spec.h||3)*.48,0);
 }else if(cameraMode==='cockpit'){
- const eye=busBody.localToWorld(new THREE.Vector3(.78,2.43,-2.02));
- const aim=busBody.localToWorld(new THREE.Vector3(.78,2.30,-22));
+ const eye=busBody.localToWorld(new THREE.Vector3(.78,2.42,-1.72));
+ const aim=busBody.localToWorld(new THREE.Vector3(.78,2.34,-24));
  camera.position.copy(eye);
  camera.lookAt(aim);
  }else{
