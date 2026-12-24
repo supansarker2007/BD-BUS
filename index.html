@@ -51,7 +51,7 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.
 document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe5f6ff,0x53634a,2));const sun=new THREE.DirectionalLight(0xfff1d5,2.2);sun.position.set(-35,65,25);sun.castShadow=false;scene.add(sun);
 const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
-const grass=mat(0x668b55),road=mat(0x343a40),line=mat(0xf5f0d7),wheel=mat(0x17191c),glass=mat(0x183b50,.25),white=mat(0xe8e8df),blue=mat(0x087f9d);
+const grass=mat(0x668b55),road=mat(0x343a40),line=mat(0xf5f0d7),wheel=mat(0x17191c),glass=mat(0x183b50,.25),white=mat(0xe8e8df),blue=mat(0x087f9d);\nglass.transparent=true;glass.opacity=.24;glass.depthWrite=false;glass.side=THREE.DoubleSide;
 // Terrain and road are created in streamed chunks below; the full route is never built as one giant mesh.
 function box(w,h,d,m,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 const bus=new THREE.Group();bus.position.x=-3.25;scene.add(bus);
