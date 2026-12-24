@@ -572,14 +572,32 @@ function makeTrafficVehicle(spec,index){
   // Tractor unit: one cab with a fifth-wheel coupling; the semi-trailer is one
   // articulated cargo body, never a chain of train-like wagons.
   const cabD=Math.min(d*.30,3.05),cabZ=-d*.5+cabD*.53;
-  add(w*.94,h*.70,cabD,body,0,h*.55,cabZ);
-  pane(w*.78,h*.25,.045,0,h*.78,cabZ-cabD*.5-.055);
+  const tata=spec.model==='tataGoods',heavy=spec.model==='ashokLeylandHeavy';
+  add(w*.94,h*(heavy?.75:.70),cabD,body,0,h*.55,cabZ);
+  // Brand-specific cab silhouette: Tata gets a projecting bonnet; heavy
+  // Ashok Leyland cab has a taller squared roof and deeper front fascia.
+  if(tata)add(w*.88,h*.22,.62,body,0,h*.40,-d*.5-.24);
+  if(heavy)add(w*.91,.16,cabD*.86,body,0,h*.94,cabZ);
+  pane(w*(tata?.73:.78),h*.25,.045,0,h*.78,cabZ-cabD*.5-.055);
   for(const side of [-1,1]){
    pane(.045,h*.27,cabD*.40,side*w*.478,h*.76,cabZ);
    add(.055,.08,cabD*.72,chrome,side*w*.49,h*.58,cabZ);
    add(.10,.09,.42,dark,side*w*.52,h*.83,cabZ-cabD*.35);
    add(.10,.38,.18,dark,side*w*.52,h*.48,cabZ+cabD*.22);
+   add(.045,.30,.045,chrome,side*w*.47,h*.55,cabZ-cabD*.02);
   }
+  // Front face: split lamps, bumper and grille proportions vary by truck family.
+  const faceZ=-d*.5-.055,grilleW=w*(tata?.42:heavy?.36:.32);
+  add(grilleW,h*.22,.075,dark,0,h*.49,faceZ);
+  for(let k=0;k<(tata?5:heavy?4:3);k++)
+   add(grilleW*.82,.025,.035,chrome,0,h*(.40+k*.045),faceZ-.045);
+  for(const side of [-1,1]){
+   add(w*.19,.13,.07,dark,side*w*.35,h*.66,faceZ);
+   add(w*.14,.075,.035,mat(0xf1ead0,.16),side*w*.35,h*.66,faceZ-.05);
+   add(w*.17,.11,.16,chrome,side*w*.37,h*.32,faceZ);
+   add(.12,.12,.48,dark,side*w*.51,h*.59,cabZ-cabD*.28);
+  }
+  add(w*.92,.16,.24,chrome,0,h*.22,faceZ-.06);
   // Exposed tractor chassis and the coupling neck behind the cab.
   const chassisEnd=spec.trailer?d*.02:d*.38;
   add(w*.66,.28,Math.max(1.2,chassisEnd-(cabZ+cabD*.5)),dark,0,.72,(cabZ+cabD*.5+chassisEnd)*.5);
@@ -609,9 +627,38 @@ function makeTrafficVehicle(spec,index){
    const coupling=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,.12,16),chrome);
    coupling.position.set(0,.91,-d*.035);trailer.add(coupling);
    root.add(trailer);
+  }else if(heavy){
+   // Heavy Ashok Leyland-style tipper: deep steel dump box, raised front wall,
+   // segmented side panels and visible underbody hydraulic ram.
+   const tipMat=mat(0x8b3430,.72),bedLen=d*.49,bedZ=d*.22;
+   add(w*.91,.18,bedLen,dark,0,.88,bedZ);
+   add(w*.88,h*.39,bedLen,tipMat,0,h*.98,bedZ);
+   for(const side of [-1,1]){
+    add(.075,h*.42,bedLen*.98,chrome,side*w*.45,h*.98,bedZ);
+    for(let j=0;j<5;j++)add(.045,h*.36,.045,dark,side*w*.455,h*.98,bedZ-bedLen*.43+j*bedLen*.215);
+   }
+   const ram=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,d*.22,10),chrome);
+   ram.position.set(0,.90,-.02);ram.rotation.x=-.28;root.add(ram);
+  }else if(tata){
+   // Tata goods: enclosed high-sided cargo box with rear double doors.
+   const boxMat=mat(0x477b91,.68),boxLen=d*.49,boxZ=d*.22;
+   add(w*.90,h*.46,boxLen,boxMat,0,h*.96,boxZ);
+   for(const side of [-1,1]){
+    add(.045,h*.40,boxLen*.92,chrome,side*w*.455,h*.96,boxZ);
+    for(let j=0;j<4;j++)add(.035,.055,boxLen*.90,chrome,side*w*.48,h*.77+j*.12,boxZ);
+   }
+   add(w*.88,h*.42,.055,dark,0,h*.96,boxZ+boxLen*.5);
+   add(.045,h*.38,.06,chrome,-w*.20,h*.96,boxZ+boxLen*.53);
+   add(.045,h*.38,.06,chrome,w*.20,h*.96,boxZ+boxLen*.53);
   }else{
-   // Rigid goods body for non-articulated trucks.
-   add(w*.90,h*.43,d*.48,mat(index%2?0x7d8589:0xa58d6b,.78),0,h*.90,d*.20);
+   // Ashok Leyland goods: open flatbed with individual drop-side panels.
+   const bedLen=d*.50,bedZ=d*.22;
+   add(w*.92,.16,bedLen,dark,0,.82,bedZ);
+   for(const side of [-1,1]){
+    add(.07,h*.30,bedLen*.96,body,side*w*.46,h*.92,bedZ);
+    for(let j=0;j<5;j++)add(.035,h*.27,.045,chrome,side*w*.48,h*.92,bedZ-bedLen*.42+j*bedLen*.21);
+   }
+   add(w*.90,h*.28,.06,body,0,h*.92,bedZ+bedLen*.49);
   }
  }else if(isCng){
   add(w*.88,h*.40,d*.68,body,0,h*.48,.02);add(w*.84,.10,d*.70,accent,0,h*.72,.02);add(w*.78,.09,d*.68,dark,0,h*.79,.02);
