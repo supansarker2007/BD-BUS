@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "coordinateReferenceSystem": "EPSG:4326",
+  "status": "empty-awaiting-validated-geometry",
+  "description": "Each entry will reference a small geographic railway chunk. No chunk is published until source, license and topology checks pass.",
+  "chunks": []
+}
