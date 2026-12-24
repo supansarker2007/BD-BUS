@@ -975,7 +975,7 @@ for(let i=0;i<30;i++){
 }
 
 // VEHICLE LAB: isolated model viewer with front/rear/side/three-quarter inspection.
-let vehicleLabMode=false,vehicleLabIndex=0,vehicleLabAngle=4,vehicleLabRoot=null,vehicleLabSaved=[];
+let vehicleLabMode=false,vehicleLabIndex=0,vehicleLabAngle=4,vehicleLabRoot=null,vehicleLabSaved=[],vehicleLabZoom=1,vehicleLabDrag=null,vehicleLabSpin=0;
 const vehicleLabAngles=[
  {label:'FRONT',pos:[0,0,-1]},{label:'REAR',pos:[0,0,1]},
  {label:'LEFT',pos:[-1,0,0]},{label:'RIGHT',pos:[1,0,0]},
@@ -1009,8 +1009,8 @@ function vehicleLabUpdate(){
  const spec=vehicleLabSpecs[vehicleLabIndex%vehicleLabSpecs.length];
  document.getElementById('labName').textContent=(spec.model||spec.kind).replace(/([A-Z])/g,' $1').toUpperCase();
  document.getElementById('labCount').textContent=(vehicleLabIndex+1)+' / '+vehicleLabSpecs.length;
- document.getElementById('labAngle').textContent=vehicleLabAngles[vehicleLabAngle].label;
- vehicleLabRoot.root.rotation.y=vehicleLabAngle===0?0:vehicleLabAngle===1?Math.PI:vehicleLabAngle===2?Math.PI/2:vehicleLabAngle===3?-Math.PI/2:Math.PI/4;
+ document.getElementById('labAngle').textContent=vehicleLabAngles[vehicleLabAngle].label+' · DRAG TO ROTATE';
+ vehicleLabSpin=vehicleLabAngle===0?0:vehicleLabAngle===1?Math.PI:vehicleLabAngle===2?Math.PI/2:vehicleLabAngle===3?-Math.PI/2:Math.PI/4;vehicleLabRoot.root.rotation.y=vehicleLabSpin;
 }
 function vehicleLabStep(dir){
  if(!vehicleLabMode)return;
@@ -1023,11 +1023,11 @@ function vehicleLabStep(dir){
 }
 function vehicleLabSetAngle(n){vehicleLabAngle=n;vehicleLabUpdate();}
 const lab=document.createElement('div');lab.id='vehicleLab';
-lab.innerHTML='<div class="labHead"><b>BD BUS · VEHICLE LAB</b><button id="labClose">CLOSE</button></div><div class="labName" id="labName">MODEL</div><div class="labMeta"><span id="labCount"></span><span id="labAngle"></span></div><div class="labControls"><button id="labPrev">‹ PREV</button><button id="labNext">NEXT ›</button></div><div class="labAngles"><button data-angle="0">FRONT</button><button data-angle="1">REAR</button><button data-angle="2">LEFT</button><button data-angle="3">RIGHT</button><button data-angle="4">3/4</button></div><p>Model preview only · inspect each side before final approval</p>';
+lab.innerHTML='<div class="labHead"><b>BD BUS · VEHICLE LAB</b><button id="labClose">CLOSE</button></div><div class="labName" id="labName">MODEL</div><div class="labMeta"><span id="labCount"></span><span id="labAngle"></span></div><div class="labControls"><button id="labPrev">‹ PREV</button><button id="labNext">NEXT ›</button><button id="labZoomOut">− ZOOM</button><button id="labZoomIn">+ ZOOM</button></div><div class="labAngles"><button data-angle="0">FRONT</button><button data-angle="1">REAR</button><button data-angle="2">LEFT</button><button data-angle="3">RIGHT</button><button data-angle="4">3/4</button></div><p>Drag the vehicle to rotate · use zoom buttons for details</p>';
 document.body.appendChild(lab);
 document.getElementById('labClose').onclick=vehicleLabClose;
 document.getElementById('labPrev').onclick=()=>vehicleLabStep(-1);
-document.getElementById('labNext').onclick=()=>vehicleLabStep(1);
+document.getElementById('labNext').onclick=()=>vehicleLabStep(1);\ndocument.getElementById('labZoomIn').onclick=()=>vehicleLabZoom=Math.max(.62,vehicleLabZoom-.12);\ndocument.getElementById('labZoomOut').onclick=()=>vehicleLabZoom=Math.min(1.8,vehicleLabZoom+.12);\nrenderer.domElement.addEventListener('pointerdown',e=>{if(vehicleLabMode)vehicleLabDrag={x:e.clientX,y:e.clientY};});\naddEventListener('pointerup',()=>vehicleLabDrag=null);\naddEventListener('pointermove',e=>{if(vehicleLabMode&&vehicleLabDrag&&vehicleLabRoot){const dx=e.clientX-vehicleLabDrag.x;vehicleLabDrag={x:e.clientX,y:e.clientY};vehicleLabSpin+=dx*.009;vehicleLabRoot.root.rotation.y=vehicleLabSpin;}});
 lab.querySelectorAll('[data-angle]').forEach(b=>b.onclick=()=>vehicleLabSetAngle(Number(b.dataset.angle)));
 const labButton=document.createElement('button');labButton.id='labOpen';labButton.textContent='VEHICLE LAB';
 labButton.onclick=vehicleLabOpen;document.body.appendChild(labButton);
@@ -1095,7 +1095,7 @@ function animate(){
   else if(measuredFps>88&&renderScale<1)renderScale=Math.min(1,renderScale+.04);
   const nextDpr=Math.min(devicePixelRatio,perfProfile.maxDpr)*renderScale;
   if(Math.abs(renderer.getPixelRatio()-nextDpr)>.025){renderer.setPixelRatio(nextDpr);renderer.setSize(innerWidth,innerHeight,false);}
- }if(started){const g=gas||keys.arrowup||keys.w,b=brake||keys.arrowdown||keys.s,l=steerInput||((keys.arrowleft||keys.a)?-1:0)||((keys.arrowright||keys.d)?1:0);
+ }if(started&&!vehicleLabMode){const g=gas||keys.arrowup||keys.w,b=brake||keys.arrowdown||keys.s,l=steerInput||((keys.arrowleft||keys.a)?-1:0)||((keys.arrowright||keys.d)?1:0);
  steer=THREE.MathUtils.damp(steer,l,2.7,dt);steeringAssembly.rotation.z=-steer*.82;
  // Six-speed automatic gearbox: engine torque falls as gears rise; shifts use vehicle speed.
  const upshift=[16,31,49,70,92],downshift=[0,12,25,42,62];
@@ -1110,7 +1110,7 @@ function animate(){
 }
 if(vehicleLabMode){
  const spec=vehicleLabSpecs[vehicleLabIndex%vehicleLabSpecs.length];
- const radius=Math.max(spec.d||8,spec.h||3)*1.18;
+ const radius=Math.max(spec.d||8,spec.h||3)*1.18*vehicleLabZoom;
  const a=vehicleLabAngles[vehicleLabAngle].pos;
  camera.position.set(a[0]*radius,Math.max(2.1,(spec.h||3)*.52)+a[1]*radius,a[2]*radius);
  camera.lookAt(0,(spec.h||3)*.48,0);
