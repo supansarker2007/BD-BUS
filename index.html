@@ -10,6 +10,7 @@
 .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.panel{background:#07111fbb;border:1px solid #ffffff26;border-radius:12px;padding:9px 12px;backdrop-filter:blur(8px)}.brand{font-weight:900;letter-spacing:2px;color:#7ce7ff}.sub{font-size:11px;color:#c6d7e5}.speed{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}.bottom{display:flex;justify-content:space-between;align-items:end;gap:12px}.controls{pointer-events:auto;display:flex;gap:10px;align-items:end}.cluster{display:flex;gap:8px}.ctrl{width:66px;height:66px;border-radius:50%;border:1px solid #ffffff55;background:#0b243bcc;color:white;font-weight:800;font-size:13px;touch-action:none}.ctrl.primary{background:#087e9bde}.ctrl:active{background:#19a6c5}.hint{font-size:11px;color:#d8e7f0;text-align:right;max-width:150px}#steerReadout{font-size:10px;color:#a9d9e7}
 #start{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#06101dcc,#06101d99);z-index:4}#start .card{padding:24px;text-align:center;background:#0b1b2deF;border:1px solid #ffffff30;border-radius:18px;width:min(88vw,360px)}#start h1{margin:0;color:#7ce7ff;letter-spacing:3px}#start button{margin-top:16px;border:0;border-radius:12px;padding:14px 28px;background:#0ca3c2;color:#00131a;font-weight:900;font-size:16px}
 
+.labChecks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.labCheck{font-size:10px!important;text-align:left;padding:7px 5px!important}.labCheck.done{border-color:#58d6a0!important;background:#124638!important}.labCheckCount{grid-column:1/-1;color:#bfe8f3;font-size:11px;text-align:right}@media(max-width:520px){.labChecks{grid-template-columns:repeat(2,minmax(0,1fr))}#vehicleLab{max-height:48vh;overflow:auto}}
 #labOpen{position:fixed;right:12px;top:108px;z-index:8;border:1px solid #78dff5;background:#09283aee;color:#dffaff;border-radius:10px;padding:10px 12px;font-weight:800}
 #vehicleLab{display:none;position:fixed;z-index:9;left:12px;right:12px;top:12px;flex-direction:column;gap:8px;padding:12px;background:#071522ee;border:1px solid #8ceaff88;border-radius:14px;backdrop-filter:blur(10px);pointer-events:auto}
 .labHead,.labMeta,.labControls,.labAngles{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
@@ -975,7 +976,7 @@ for(let i=0;i<30;i++){
 }
 
 // VEHICLE LAB: isolated model viewer with front/rear/side/three-quarter inspection.
-let vehicleLabMode=false,vehicleLabIndex=0,vehicleLabAngle=4,vehicleLabRoot=null,vehicleLabSaved=[],vehicleLabZoom=1,vehicleLabDrag=null,vehicleLabSpin=0;
+let vehicleLabMode=false,vehicleLabIndex=0,vehicleLabAngle=4,vehicleLabRoot=null,vehicleLabSaved=[],vehicleLabZoom=1,vehicleLabDrag=null,vehicleLabSpin=0,vehicleLabChecks=[false,false,false,false,false,false];
 const vehicleLabAngles=[
  {label:'FRONT',pos:[0,0,-1]},{label:'REAR',pos:[0,0,1]},
  {label:'LEFT',pos:[-1,0,0]},{label:'RIGHT',pos:[1,0,0]},
@@ -1006,6 +1007,8 @@ function vehicleLabClose(){
 }
 function vehicleLabUpdate(){
  if(!vehicleLabRoot)return;
+ vehicleLabChecks=[false,false,false,false,false,false];
+ vehicleLabRenderChecks();
  const spec=vehicleLabSpecs[vehicleLabIndex%vehicleLabSpecs.length];
  document.getElementById('labName').textContent=(spec.model||spec.kind).replace(/([A-Z])/g,' $1').toUpperCase();
  document.getElementById('labCount').textContent=(vehicleLabIndex+1)+' / '+vehicleLabSpecs.length;
@@ -1022,8 +1025,9 @@ function vehicleLabStep(dir){
  vehicleLabUpdate();
 }
 function vehicleLabSetAngle(n){vehicleLabAngle=n;vehicleLabUpdate();}
+function vehicleLabRenderChecks(){const box=document.getElementById('labChecks');if(!box)return;const labels=['Front shape','Rear shape','Left & right sides','Glass & windows','Wheels inside body','Lights & small details'];box.innerHTML=labels.map((v,i)=>'<button class="labCheck '+(vehicleLabChecks[i]?'done':'')+'" data-check="'+i+'">'+(vehicleLabChecks[i]?'✓ ':'○ ')+v+'</button>').join('')+'<span class="labCheckCount">'+vehicleLabChecks.filter(Boolean).length+'/6 inspected</span>';box.querySelectorAll('[data-check]').forEach(b=>b.onclick=()=>{vehicleLabChecks[Number(b.dataset.check)]=!vehicleLabChecks[Number(b.dataset.check)];vehicleLabRenderChecks();});}
 const lab=document.createElement('div');lab.id='vehicleLab';
-lab.innerHTML='<div class="labHead"><b>BD BUS · VEHICLE LAB</b><button id="labClose">CLOSE</button></div><div class="labName" id="labName">MODEL</div><div class="labMeta"><span id="labCount"></span><span id="labAngle"></span></div><div class="labControls"><button id="labPrev">‹ PREV</button><button id="labNext">NEXT ›</button><button id="labZoomOut">− ZOOM</button><button id="labZoomIn">+ ZOOM</button></div><div class="labAngles"><button data-angle="0">FRONT</button><button data-angle="1">REAR</button><button data-angle="2">LEFT</button><button data-angle="3">RIGHT</button><button data-angle="4">3/4</button></div><p>Drag the vehicle to rotate · use zoom buttons for details</p>';
+lab.innerHTML='<div class="labHead"><b>BD BUS · VEHICLE LAB</b><button id="labClose">CLOSE</button></div><div class="labName" id="labName">MODEL</div><div class="labMeta"><span id="labCount"></span><span id="labAngle"></span></div><div class="labControls"><button id="labPrev">‹ PREV</button><button id="labNext">NEXT ›</button><button id="labZoomOut">− ZOOM</button><button id="labZoomIn">+ ZOOM</button></div><div class="labAngles"><button data-angle="0">FRONT</button><button data-angle="1">REAR</button><button data-angle="2">LEFT</button><button data-angle="3">RIGHT</button><button data-angle="4">3/4</button></div><div id="labChecks" class="labChecks"></div><p>Inspect each item manually; checks are a local review checklist, not automatic quality approval.</p>';
 document.body.appendChild(lab);
 document.getElementById('labClose').onclick=vehicleLabClose;
 document.getElementById('labPrev').onclick=()=>vehicleLabStep(-1);
