@@ -582,11 +582,31 @@ function makeTrafficVehicle(spec,index){
   for(const side of [-1,1]){add(.055,h*.42,d*.62,dark,side*w*.43,h*.70,.02);pane(.035,h*.24,d*.55,side*w*.435,h*.76,.02);add(.06,.08,.34,chrome,side*w*.46,h*.43,.04);}
   pane(w*.76,h*.36,.05,0,h*.72,-d*.36);
  }else if(isBus){
-  const double=spec.kind==='double',rows=double?2:1,panes=spec.kind==='mini'?3:spec.kind==='city'?5:6;
-  add(w*.96,h*.68,d*.94,body,0,h*.49,0);add(w*.98,.17,d*.94,band,0,h*.31,0);add(w*.97,.07,d*.94,accent,0,h*.42,0);add(w*.92,.13,d*.88,chrome,0,.50,0);
+  const double=spec.kind==='double',rows=double?2:1,model=spec.model||'localBus';
+  const panes=spec.windowCount||(spec.kind==='mini'?3:spec.kind==='city'?5:6);
+  const nonAc=spec.ac===false,frameY=nonAc?.06:0;
+  const shellH=model==='hino1J'?h*.65:model==='hino8J'?h*.67:model==='scaniaCoach'?h*.70:h*.68;
+  const shellD=model==='hyundaiUniverse'?d*.92:d*.94;
+  add(w*.96,shellH,shellD,body,0,h*.49,0);
+  add(w*.98,.17,d*.94,band,0,h*.31,0);add(w*.97,.07,d*.94,accent,0,h*.42,0);add(w*.92,.13,d*.88,chrome,0,.50,0);
+  // Distinct roof crowns and front/rear shoulder shapes by chassis family.
+  if(model==='hyundaiUniverse'||model==='volvoCoach')add(w*.88,.09,d*.82,body,0,h*.86,0);
+  if(model==='hino1J'||model==='hino8J')add(w*.90,.11,d*.90,dark,0,h*.84,0);
   for(const side of [-1,1]){
-   for(let row=0;row<rows;row++){const wy=rows===2?h*.72-row*h*.34:h*.78,ph=rows===2?h*.20:h*.28;
-    for(let j=0;j<panes;j++){const z=-d*.38+j*d*.76/Math.max(1,panes-1);pane(.045,ph,d*.105,side*w*.49,wy,z);add(.055,.045,d*.14,chrome,side*w*.50,wy-ph*.58,z);if(j<panes-1)add(.045,ph+.08,.045,dark,side*w*.50,wy,z+d*.38/(panes-1)*.5);}
+   for(let row=0;row<rows;row++){
+    const wy=rows===2?h*.72-row*h*.34:h*(nonAc?.77:.78),ph=rows===2?h*.20:h*(nonAc?.25:.28);
+    const span=d*.76,step=span/Math.max(1,panes-1),glassLen=step*(nonAc?.78:.88);
+    for(let j=0;j<panes;j++){
+     const z=-span*.5+j*step;
+     pane(.045,ph,glassLen,side*w*.49,wy+frameY,z);
+     add(.055,.045,glassLen+.045,chrome,side*w*.50,wy-ph*.58+frameY,z);
+     if(nonAc&&j%2===1){
+      // Small sliding vent pane creates a visibly different older non-AC window rhythm.
+      add(.052,ph*.48,.035,dark,side*w*.505,wy+ph*.23,z);
+      add(.06,.035,glassLen*.72,chrome,side*w*.51,wy+ph*.49,z);
+     }
+     if(j<panes-1)add(.045,ph+.08,.045,dark,side*w*.50,wy+frameY,z+step*.5);
+    }
    }
    const doorZ=-d*.31;add(.055,h*.54,d*.105,dark,side*w*.50,h*.57,doorZ);pane(.06,h*.34,d*.085,side*w*.505,h*.69,doorZ);add(.08,.09,d*.14,chrome,side*w*.51,.55,doorZ);
    add(.07,.06,d*.78,band,side*w*.50,h*.28,0);
@@ -594,9 +614,11 @@ function makeTrafficVehicle(spec,index){
   pane(w*.78,h*.27,.05,0,h*.78,-d*.48);pane(w*.74,h*.22,.05,0,h*.76,d*.48);
   add(w*.74,.16,.06,dark,0,h*.98,-d*.49);
   // Brand-family-specific fascia signatures and non-AC/AC roof treatment (unlicensed, abstract details).
-  const model=spec.model||'localBus',grilleY=h*.43,grilleW=w*.38;
-  add(grilleW,.24,.055,dark,0,grilleY,-d*.505);
-  const slats=model==='scaniaCoach'?7:model==='volvoCoach'?5:model==='manCoach'?4:model==='mercedesCoach'?6:3;
+  const grilleY=h*(model==='hino1J'||model==='hino8J'?.39:.43),grilleW=w*(model==='scaniaCoach'?.31:model==='volvoCoach'?.42:model==='mercedesCoach'?.34:.38);
+  const frontScreenW=w*(model==='hyundaiUniverse'?.90:model==='scaniaCoach'?.84:model==='hino1J'?.76:.80);
+  pane(frontScreenW,h*(nonAc?.22:.27),.055,0,h*(nonAc?.75:.78),-d*.48);
+  add(grilleW,model==='volvoCoach'?.31:.24,.055,dark,0,grilleY,-d*.505);
+  const slats=model==='scaniaCoach'?7:model==='volvoCoach'?5:model==='manCoach'?4:model==='mercedesCoach'?6:model==='hino1J'?2:3;
   for(let k=0;k<slats;k++){
    const gx=model==='mercedesCoach'?0:-grilleW*.42+k*(grilleW*.84/Math.max(1,slats-1));
    if(model==='volvoCoach'){
