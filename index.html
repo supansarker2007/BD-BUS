@@ -1019,50 +1019,72 @@ function makeTrafficVehicle(spec,index){
   const model=spec.model||'sedan';
   const german=model==='bmw3Series'||model==='audiA4'||model==='mercedesCClass';
   const axio=model==='toyotaAxio',premio=model==='toyotaPremio',allion=model==='toyotaAllion';
-  const cabinD=d*(axio?.49:premio||allion?.55:german?.51:.53);
-  const cabinZ=d*(axio?.015:premio||allion?-.015:german?.005:-.02);
-  const hoodD=d*(german?.29:axio?.27:.25),trunkD=d*.20;
-  // Separate bonnet, passenger cabin and boot establish a three-box sedan silhouette.
-  add(w*.98,h*.28,hoodD,body,0,h*.38,-d*.36);
-  add(w,h*.34,d*.94,body,0,h*.42,0);
-  add(w*.91,h*.25,trunkD,body,0,h*.38,d*.37);
-  add(w*(german?.80:.78),h*(axio?.36:.38),cabinD,body,0,h*.77,cabinZ);
-  pane(w*.70,h*.25,.045,0,h*.82,cabinZ-cabinD*.5-.025);
-  pane(w*.66,h*.24,.045,0,h*.82,cabinZ+cabinD*.5+.025);
-  for(const side of [-1,1]){
-   pane(.04,h*.22,cabinD*.40,side*w*.395,h*.82,cabinZ);
-   add(.055,.045,cabinD*.44,chrome,side*w*.41,h*.69,cabinZ);
-   add(.045,h*.29,.045,body,side*w*.40,h*.76,cabinZ-cabinD*.04);
-   add(.07,.09,.34,dark,side*w*.52,h*.70,-d*.23);
-   // Distinct shoulder crease and lower sill on each model's side.
-   add(.025,.035,d*.78,chrome,side*w*.495,h*.48,0);
-   add(.035,.07,d*.72,dark,side*w*.49,h*.23,0);
+  // A continuous rounded cross-section body replaces the old stack of rectangular blocks.
+  const stations=[
+   {z:-d*.50,w:w*.78,b:h*.22,s:h*.43,r:h*.48,rw:w*.70},
+   {z:-d*.43,w:w*.91,b:h*.20,s:h*.50,r:h*.53,rw:w*.76},
+   {z:-d*.30,w:w*.98,b:h*.20,s:h*.54,r:h*.57,rw:w*.78},
+   {z:-d*.18,w:w*.99,b:h*.20,s:h*.55,r:h*(axio?.79:.82),rw:w*.72},
+   {z:d*.08,w:w*.99,b:h*.20,s:h*.55,r:h*(axio?.80:.83),rw:w*.72},
+   {z:d*.22,w:w*.97,b:h*.20,s:h*.53,r:h*.77,rw:w*.73},
+   {z:d*.34,w:w*.91,b:h*.21,s:h*.49,r:h*.55,rw:w*.78},
+   {z:d*.43,w:w*.84,b:h*.22,s:h*.45,r:h*.50,rw:w*.72},
+   {z:d*.50,w:w*.76,b:h*.23,s:h*.42,r:h*.47,rw:w*.66}
+  ];
+  const ring=[],faces=[],ringN=8;
+  for(const q of stations){
+   const p=[[-q.w,q.b],[-q.w*1.015,q.b+h*.07],[-q.w,q.s],[-q.rw,q.r],[0,q.r+h*.018],[q.rw,q.r],[q.w,q.s],[q.w*1.015,q.b+h*.07]];
+   for(const [x,y] of p)ring.push(x,y,q.z);
   }
-  const grilleW=model==='bmw3Series'?w*.32:model==='audiA4'?w*.43:model==='mercedesCClass'?w*.30:premio||allion?w*.42:w*.34;
-  const grilleH=model==='bmw3Series'?.30:model==='audiA4'?.34:.23;
-  add(grilleW,grilleH,.075,dark,0,h*.43,-d*.515);
+  for(let j=0;j<stations.length-1;j++)for(let k=0;k<ringN;k++){
+   const a=j*ringN+k,b=j*ringN+(k+1)%ringN,c=(j+1)*ringN+(k+1)%ringN,e=(j+1)*ringN+k;
+   faces.push(a,b,e,b,c,e);
+  }
+  const shellGeo=new THREE.BufferGeometry();shellGeo.setAttribute('position',new THREE.Float32BufferAttribute(ring,3));shellGeo.setIndex(faces);shellGeo.computeVertexNormals();
+  const shell=new THREE.Mesh(shellGeo,new THREE.MeshPhysicalMaterial({color:spec.color,metalness:.32,roughness:.26,clearcoat:1,clearcoatRoughness:.16}));shell.name=model+'_rounded_sedan_shell';shell.castShadow=true;shell.receiveShadow=true;root.add(shell);
+  const glassGeo=(pts,name)=>{
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts.flat(),3));g.setIndex([0,1,2,0,2,3]);g.computeVertexNormals();
+   const m=new THREE.Mesh(g,windowMat);m.name=name;m.material.side=THREE.DoubleSide;root.add(m);return m;
+  };
+  // Swept front and rear screens sit on sloped glazing planes, not upright box panes.
+  glassGeo([[-w*.35,h*.53,-d*.475],[w*.35,h*.53,-d*.475],[w*.31,h*.77,-d*.205],[-w*.31,h*.77,-d*.205]],'curved_front_windscreen');
+  glassGeo([[-w*.31,h*.77,d*.205],[w*.31,h*.77,d*.205],[w*.35,h*.51,d*.475],[-w*.35,h*.51,d*.475]],'sloped_rear_windscreen');
+  for(const side of [-1,1]){
+   const x=side*w*.865;
+   glassGeo([[x,h*.585,-d*.17],[x,h*.735,-d*.145],[x,h*.735,-d*.015],[x,h*.585,-d*.015]],'front_side_window');
+   glassGeo([[x,h*.585,d*.005],[x,h*.735,d*.025],[x,h*.72,d*.175],[x,h*.575,d*.17]],'rear_side_window');
+   // Fine pillars, door handles and subtle lower character line.
+   add(.035,h*.18,.035,dark,side*w*.87,h*.66,-d*.005);
+   add(.035,.035,.16,chrome,side*w*.985,h*.55,-d*.06);
+   add(.025,.025,d*.68,chrome,side*w*.99,h*.34,0);
+   const mirror=add(.09,.07,.18,dark,side*w*.99,h*.70,-d*.24);mirror.rotation.y=side*.18;
+   const archMat=new THREE.MeshStandardMaterial({color:0x171a1c,roughness:.9});
+   for(const z of [-d*.32,d*.32]){
+    const arch=new THREE.Mesh(new THREE.TorusGeometry(.32,.025,8,32),archMat);
+    arch.rotation.y=Math.PI/2;arch.position.set(side*w*.955,h*.275,z);root.add(arch);
+   }
+  }
+  // Model-specific front identity: kidney, single-frame or Toyota horizontal grille.
+  const grilleW=model==='bmw3Series'?w*.31:model==='audiA4'?w*.40:model==='mercedesCClass'?w*.29:premio||allion?w*.39:w*.33;
+  const grilleH=model==='audiA4'?.30:model==='bmw3Series'?.25:.22;
+  add(grilleW,grilleH,.055,dark,0,h*.405,-d*.505);
   if(model==='bmw3Series'){
-   // Twin kidney grille and paired circular headlamp signature.
-   for(const side of [-1,1]){add(w*.13,.27,.09,dark,side*w*.075,h*.43,-d*.55);add(w*.105,.20,.035,chrome,side*w*.075,h*.43,-d*.60);}
-  }else if(model==='audiA4'){
-   // Wide single-frame grille with four horizontal bars.
-   for(let j=0;j<4;j++)add(grilleW*.84,.025,.045,chrome,0,h*.34+j*.065,-d*.56);
-  }else if(model==='mercedesCClass'){
-   add(w*.16,.08,.04,chrome,0,h*.55,-d*.56);
-   for(let j=0;j<3;j++)add(grilleW*.76,.022,.04,chrome,0,h*.37+j*.055,-d*.56);
+   for(const side of [-1,1])add(w*.115,.25,.065,dark,side*w*.067,h*.41,-d*.535);
   }else{
    const bars=premio||allion?4:3;
-   for(let j=0;j<bars;j++)add(grilleW*.82,.022,.04,chrome,0,h*.36+j*.055,-d*.56);
+   for(let j=0;j<bars;j++)add(grilleW*.82,.018,.025,chrome,0,h*.335+j*.048,-d*.54);
   }
   for(const side of [-1,1]){
-   const lampW=german?w*.19:premio||allion?w*.18:w*.16;
-   add(lampW,.105,.065,mat(0xf5f1dd,.18),side*w*.35,h*.51,-d*.52);
-   add(lampW*.82,.035,.025,chrome,side*w*.35,h*.51,-d*.56);
-   add(w*.10,.08,.05,mat(0xc62d32,.24),side*w*.38,h*.34,d*.49);
-   add(w*.14,.055,.035,chrome,side*w*.34,h*.31,-d*.51);
+   const lampW=german?w*.18:w*.16;
+   const lamp=new THREE.Mesh(new THREE.SphereGeometry(1,20,12),new THREE.MeshPhysicalMaterial({color:0xf5f3e8,roughness:.12,clearcoat:1,emissive:0x292a25}));
+   lamp.scale.set(lampW*.58,h*.045,.035);lamp.position.set(side*w*.35,h*.49,-d*.505);root.add(lamp);
+   const tail=new THREE.Mesh(new THREE.BoxGeometry(w*.10,h*.16,.035),new THREE.MeshPhysicalMaterial({color:0xb82029,roughness:.22,clearcoat:.8}));
+   tail.position.set(side*w*.39,h*.40,d*.49);root.add(tail);
+   add(w*.12,.045,.04,chrome,side*w*.35,h*.31,-d*.50);
   }
-  add(w*.78,.09,d*.17,chrome,0,h*.30,-d*.40);
-  add(w*.78,.09,d*.16,chrome,0,h*.30,d*.40);
+  add(w*.82,.075,.09,chrome,0,h*.285,-d*.47);
+  add(w*.82,.07,.08,dark,0,h*.28,d*.47);
+ }
  }else{
   add(w,h*.62,d*.92,body,0,h*.50,0);add(w*.78,h*.35,d*.44,body,0,h*.86,-d*.04);pane(w*.70,h*.25,.045,0,h*.86,-d*.27);pane(w*.68,h*.22,.045,0,h*.84,d*.20);
   for(const side of [-1,1])pane(.04,h*.22,d*.22,side*w*.40,h*.84,0);
