@@ -1027,7 +1027,11 @@ lab.innerHTML='<div class="labHead"><b>BD BUS · VEHICLE LAB</b><button id="labC
 document.body.appendChild(lab);
 document.getElementById('labClose').onclick=vehicleLabClose;
 document.getElementById('labPrev').onclick=()=>vehicleLabStep(-1);
-document.getElementById('labNext').onclick=()=>vehicleLabStep(1);\ndocument.getElementById('labZoomIn').onclick=()=>vehicleLabZoom=Math.max(.62,vehicleLabZoom-.12);\ndocument.getElementById('labZoomOut').onclick=()=>vehicleLabZoom=Math.min(1.8,vehicleLabZoom+.12);\nrenderer.domElement.addEventListener('pointerdown',e=>{if(vehicleLabMode)vehicleLabDrag={x:e.clientX,y:e.clientY};});\naddEventListener('pointerup',()=>vehicleLabDrag=null);\naddEventListener('pointermove',e=>{if(vehicleLabMode&&vehicleLabDrag&&vehicleLabRoot){const dx=e.clientX-vehicleLabDrag.x;vehicleLabDrag={x:e.clientX,y:e.clientY};vehicleLabSpin+=dx*.009;vehicleLabRoot.root.rotation.y=vehicleLabSpin;}});
+document.getElementById('labNext').onclick=()=>vehicleLabStep(1);
+document.getElementById('labZoomIn').onclick=()=>vehicleLabZoom=Math.max(.62,vehicleLabZoom-.12);
+document.getElementById('labZoomOut').onclick=()=>vehicleLabZoom=Math.min(1.8,vehicleLabZoom+.12);
+renderer.domElement.addEventListener('pointerdown',e=>{if(vehicleLabMode)vehicleLabDrag={x:e.clientX,y:e.clientY};});\naddEventListener('pointerup',()=>vehicleLabDrag=null);
+addEventListener('pointermove',e=>{if(vehicleLabMode&&vehicleLabDrag&&vehicleLabRoot){const dx=e.clientX-vehicleLabDrag.x;vehicleLabDrag={x:e.clientX,y:e.clientY};vehicleLabSpin+=dx*.009;vehicleLabRoot.root.rotation.y=vehicleLabSpin;}});
 lab.querySelectorAll('[data-angle]').forEach(b=>b.onclick=()=>vehicleLabSetAngle(Number(b.dataset.angle)));
 const labButton=document.createElement('button');labButton.id='labOpen';labButton.textContent='VEHICLE LAB';
 labButton.onclick=vehicleLabOpen;document.body.appendChild(labButton);
