@@ -99,6 +99,7 @@ for(let i=0;i<12;i++){
 const MAP_CHUNK_LENGTH=100, MAP_KEEP_BEHIND=2, MAP_KEEP_AHEAD=4, MAP_CACHE_LIMIT=7;
 const mapChunks=new Map();
 let mapLoadCount=0;
+const mapLampGlow=mat(0xffe5a3,.35);
 const streamedConcrete=mat(0x969993),streamCurb=mat(0xc9c5b9),streamShopMats=[mat(0xc58b55),mat(0x8b9f9b),mat(0xd1b36e),mat(0x9a7771),mat(0x8d9cbd)],streamRoof=mat(0x625b50),streamLamp=mat(0x444b50),streamSign=mat(0xe8d69a);
 function buildMapChunk(index){
  const group=new THREE.Group();
@@ -173,7 +174,7 @@ function buildMapChunk(index){
    const z=centerZ+dz;
    box(.16,5.1,.16,streamLamp,side*9.45,2.55,z,group);
    box(1.25,.12,.16,streamLamp,side*8.85,5.1,z,group);
-   box(.42,.16,.28,headlamp,side*8.25,5.04,z,group);
+   box(.42,.16,.28,mapLampGlow,side*8.25,5.04,z,group);
    addMapCollider(side*9.45,z,.18,.18);
   }
  }
