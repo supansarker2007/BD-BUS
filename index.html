@@ -243,18 +243,42 @@ function buildMapChunk(index){
   const dash=new THREE.Mesh(new THREE.PlaneGeometry(.18,5),line);
   dash.rotation.x=-Math.PI/2;dash.position.set(0,.015,z);group.add(dash);
  }
- // Each segment receives a repeatable arrangement of low-rise shops and local streetscape.
+ // Bangladesh roadside bazaar frontage: compact mixed-use shops with shutters, glass, balconies and roof utilities.
  for(const side of [-1,1]){
-  for(let j=0;j<2;j++){
-   const z=centerZ+(j===0?-27:25),x=side*(12.4+(index+j)%3*1.1);
-   const width=5.2+(index+j)%3,depth=12,height=7+((index*3+j*5)%5);
-   const facade=streamShopMats[Math.abs(index+j*2)%streamShopMats.length];
-   box(width,height,depth,facade,x,height/2,z,group);
-   box(width*1.04,.32,depth*1.04,streamRoof,x,height+.16,z,group);
-   box(width*.9,.48,.16,streamShopMats[(index+j+2)%streamShopMats.length],x,1.8,z+depth/2+.1,group);
-   for(let wx=-1;wx<=1;wx++)box(.82,1.05,.08,glass,x+wx*width*.27,3.25,z+depth/2+.08,group);
+  const z=centerZ+(side<0?-18:19),x=side*(13.4+(index%2)*1.2);
+  const width=6.8+(index%3)*.45,depth=10.5,height=6.8+(index%2)*1.3;
+  const facade=streamShopMats[Math.abs(index+(side>0?2:0))%streamShopMats.length];
+  const frame=mat(0x303b40),shutter=mat(0x778083),glassShop=mat(0x294a58,.18);
+  box(width,height,depth,facade,x,height/2,z,group);
+  box(width+.18,.22,depth+.18,streamRoof,x,height+.11,z,group);
+  box(width+.08,.16,.24,streamConcrete,x,height-.12,z+depth/2+.08,group);
+  box(width*.94,2.55,.10,frame,x,1.45,z+depth/2+.10,group);
+  box(width*.39,2.25,.055,shutter,x-width*.25,1.40,z+depth/2+.17,group);
+  box(width*.39,2.25,.055,glassShop,x+width*.25,1.40,z+depth/2+.17,group);
+  box(width*.42,.12,.12,streamLamp,x+width*.25,2.62,z+depth/2+.18,group);
+  box(width*.88,.13,.82,streamConcrete,x,3.10,z+depth/2+.36,group);
+  for(let wx=-1;wx<=1;wx++){
+   box(.98,1.12,.075,frame,x+wx*width*.29,4.25,z+depth/2+.12,group);
+   box(.82,.94,.035,glassShop,x+wx*width*.29,4.25,z+depth/2+.18,group);
+   box(.055,1.0,.07,streamLamp,x+wx*width*.29,4.25,z+depth/2+.22,group);
   }
-  // Street lamps are part of the chunk and disappear when it leaves the loading window.
+  const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=128;
+  const signCtx=signCanvas.getContext('2d');signCtx.fillStyle='#123b5b';signCtx.fillRect(0,0,512,128);
+  signCtx.fillStyle='#f6e6b9';signCtx.font='bold 54px Arial';signCtx.textAlign='center';signCtx.textBaseline='middle';
+  signCtx.fillText(['MUDIR DOKAN','PHARMACY','HOTEL & TEA'][Math.abs(index+(side>0?1:0))%3],256,66);
+  const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(width*.86,.62),new THREE.MeshBasicMaterial({map:signTexture}));
+  sign.position.set(x,2.82,z+depth/2+.19);group.add(sign);
+  box(width*.92,.12,.88,streamRoof,x,2.78,z+depth/2+.50,group);
+  for(const px of [-1,1])box(.10,2.55,.10,streamLamp,x+px*width*.43,1.35,z+depth/2+.52,group);
+  box(width*.90,.10,.18,streamLamp,x,3.65,z+depth/2+.66,group);
+  for(let k=-3;k<=3;k++)box(.055,.58,.07,streamLamp,x+k*width*.12,3.92,z+depth/2+.66,group);
+  const tank=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.95,12),mat(0x778b91));
+  tank.position.set(x-width*.28,height+.70,z);group.add(tank);
+  box(.78,.62,.42,streamConcrete,x+width*.31,4.95,z+depth/2+.35,group);
+  box(.52,.045,.04,streamLamp,x+width*.31,5.12,z+depth/2+.58,group);
+ }
+ // Street lamps are part of the chunk and disappear when it leaves the loading window.
   for(const dz of [-32,32]){
    const z=centerZ+dz;
    box(.16,5.1,.16,streamLamp,side*9.45,2.55,z,group);
