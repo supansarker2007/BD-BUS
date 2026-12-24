@@ -22,6 +22,16 @@
  <div class="bottom"><div class="panel"><div class="speed"><span id="speed">0</span> <small style="font-size:12px">km/h</small></div><div class="sub">GEAR <span id="gear">N</span> · DIST <span id="dist">0.0</span> km</div></div><div class="controls"><div class="cluster"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div><div class="cluster"><button class="ctrl" id="cameraMode">CAM</button></div><div class="cluster"><button class="ctrl primary" id="brake">BRAKE</button><button class="ctrl primary" id="gas">GAS</button></div></div><div class="hint">Touch controls or use ← → and ↑ ↓ keys</div></div>
 </div>
 <div id="start"><div class="card"><h1>BD BUS</h1><p>Dhaka city left-lane traffic test</p><p class="sub">Bangladesh left-hand traffic · physics & traffic test</p><p class="sub">Performance target: 70–120 FPS · Snapdragon 8 Gen 2 class or newer recommended</p><p id="bootError" class="sub" role="status" style="color:#ffbd9c;max-width:320px"></p><button id="go">START ENGINE</button></div></div>
+<script>
+window.addEventListener('error',function(e){
+ const box=document.getElementById('bootError');
+ if(box){box.textContent='Unable to start game: '+(e.message||'graphics module failed to load');const start=document.getElementById('start');if(start)start.style.display='grid';}
+});
+window.addEventListener('unhandledrejection',function(e){
+ const box=document.getElementById('bootError');
+ if(box){box.textContent='Startup failed: '+String(e.reason&&e.reason.message||e.reason||'unknown error');const start=document.getElementById('start');if(start)start.style.display='grid';}
+});
+</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 // Performance profile: prioritize frame time on mobile; 120 FPS requires a 120 Hz display and thermal headroom.
