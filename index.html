@@ -220,7 +220,8 @@ function chooseTraffic(){let n=Math.random()*totalWeight;for(const k of trafficK
 for(let i=0;i<30;i++){
  const spec=chooseTraffic(),v=makeTrafficVehicle(spec,i);
  v.dir=(i%5===0)?-1:1; // a smaller opposing stream
- // Bangladesh left-hand traffic: vehicles travelling toward -Z use the left carriageway (-X); opposing traffic uses +X.\n v.lane=v.dir===1?-3.65:3.65;
+ // Bangladesh left-hand traffic: vehicles travelling toward -Z use the left carriageway (-X); opposing traffic uses +X.
+ v.lane=v.dir===1?-3.65:3.65;
  v.offset=-25-i*7.2;
  v.baseX=v.lane+(Math.random()-.5)*.45;
  v.root.position.set(v.baseX,0,v.offset);
