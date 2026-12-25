@@ -282,22 +282,36 @@ function satelliteTreeDensity(lat,lon){
  const max=Math.max(c.r,c.g,c.b),min=Math.min(c.r,c.g,c.b),saturation=max?((max-min)/max):0;
  return saturation<.2?.22:.42;
 }
+let satelliteRefreshQueue=[],satelliteRefreshRaf=0,satelliteRefreshTreeStates=new Set();
 function refreshSatelliteScenery(){
+ satelliteRefreshQueue=[];
+ satelliteRefreshTreeStates.clear();
  for(const detail of loadedRoadsideTiles.values()){
-  for(const entry of detail.group?.userData?.satelliteLandcoverMeshes||[]){
-   const attr=entry.geometry.getAttribute('color');if(!attr)continue;
-   for(const record of entry.records){const color=satelliteLandcoverTint(record.kind,record.samples,record.baseHex);for(let i=record.start;i<record.start+record.count;i++)attr.setXYZ(i,color.r,color.g,color.b);}
+  for(const entry of detail.group?.userData?.satelliteLandcoverMeshes||[])for(const record of entry.records)satelliteRefreshQueue.push(()=>{
+   const attr=entry.geometry.getAttribute('color');if(!attr)return;
+   const color=satelliteLandcoverTint(record.kind,record.samples,record.baseHex);
+   for(let i=record.start;i<record.start+record.count;i++)attr.setXYZ(i,color.r,color.g,color.b);
    attr.needsUpdate=true;
-  }
+  });
   const state=detail.group?.userData?.satelliteTreeState;if(state){
-   const dummy=new THREE.Object3D();
-   state.positions.forEach((w,i)=>{const geo=worldToGeo(w.x,w.z),density=satelliteTreeDensity(geo.lat,geo.lon),visible=(stableBuildingHash(Math.round(w.x*10)+':'+Math.round(w.z*10))%100)<density*100,scale=visible?1:.001,base=terrainY(geo.lat,geo.lon);
+   satelliteRefreshTreeStates.add(state);
+   for(let i=0;i<state.positions.length;i++)satelliteRefreshQueue.push(()=>{
+    const w=state.positions[i],geo=worldToGeo(w.x,w.z),density=satelliteTreeDensity(geo.lat,geo.lon),visible=(stableBuildingHash(Math.round(w.x*10)+':'+Math.round(w.z*10))%100)<density*100,scale=visible?1:.001,base=terrainY(geo.lat,geo.lon),dummy=new THREE.Object3D();
     dummy.position.set(w.x,base+1.1,w.z);dummy.scale.setScalar(scale);dummy.updateMatrix();state.trunks.setMatrixAt(i,dummy.matrix);
-    dummy.position.y=base+3.6;dummy.scale.setScalar(scale);dummy.updateMatrix();state.crowns.setMatrixAt(i,dummy.matrix);
+    dummy.position.y=base+3.6;dummy.updateMatrix();state.crowns.setMatrixAt(i,dummy.matrix);
    });
-   state.trunks.instanceMatrix.needsUpdate=true;state.crowns.instanceMatrix.needsUpdate=true;
   }
  }
+ if(satelliteRefreshRaf)return;
+ const run=()=>{
+  const started=performance.now();let processed=0;
+  while(satelliteRefreshQueue.length&&processed<80&&performance.now()-started<3){satelliteRefreshQueue.shift()();processed++;}
+  if(satelliteRefreshQueue.length){satelliteRefreshRaf=requestAnimationFrame(run);return;}
+  satelliteRefreshRaf=0;
+  for(const state of satelliteRefreshTreeStates){state.trunks.instanceMatrix.needsUpdate=true;state.crowns.instanceMatrix.needsUpdate=true;}
+  satelliteRefreshTreeStates.clear();
+ };
+ satelliteRefreshRaf=requestAnimationFrame(run);
 }
 function requestSatelliteTiles(){
  const focus=worldToGeo(mapFocusX,mapFocusZ);
@@ -684,7 +698,7 @@ function appendBuildingOpenings(block,item){
  let windowIndex=0;
  for(const wall of walls){
   if(wall.len<3)continue;
-  const count=Math.max(1,Math.floor(wall.len/2.8));
+  const count=Math.max(1,Math.round(wall.len/2.8));
   for(let col=0;col<count;col++){
    const t=(col+.5)/count;
    for(let sill=1.1;sill+1.3<=height;sill+=3.1){
@@ -991,7 +1005,7 @@ async function loadRoadsideDetails(tile){
 }
 
 function disposeRoadTile(group){
- scene.remove(group);if(group.userData?.signTextureCache){for(const tex of group.userData.signTextureCache.values())tex.dispose();group.userData.signTextureCache.clear();}group.traverse(o=>{if(o.geometry&&![npcBodyGeometry,npcCabinGeometry,npcWheelGeometry].includes(o.geometry))o.geometry.dispose();if(o.material&&![npcBodyMaterial,npcCabinMaterial,npcWheelMaterial].includes(o.material)&&!Object.values(roadMaterials).flatMap(v=>Array.isArray(v)?v:v&&typeof v==='object'&&!v.isMaterial?Object.values(v):[v]).includes(o.material)&&Array.isArray(o.material)===false){if(o.material.map)o.material.map.dispose();o.material.dispose?.();}});
+ scene.remove(group);if(group.userData?.signTextureCache){for(const tex of group.userData.signTextureCache.values())tex.dispose();group.userData.signTextureCache.clear();}group.traverse(o=>{if(o.geometry&&![npcBodyGeometry,npcCabinGeometry,npcWheelGeometry].includes(o.geometry))o.geometry.dispose();if(o.material&&![npcBodyMaterial,npcCabinMaterial,npcWheelMaterial,openingMaterial].includes(o.material)&&!Object.values(roadMaterials).flatMap(v=>Array.isArray(v)?v:v&&typeof v==='object'&&!v.isMaterial?Object.values(v):[v]).includes(o.material)&&Array.isArray(o.material)===false){if(o.material.map)o.material.map.dispose();o.material.dispose?.();}});
 }
 const ROAD_SURFACE_PHYSICS={
  asphalt:{name:'asphalt',grip:1,maxSpeed:1,acceleration:1,bumpiness:0},
