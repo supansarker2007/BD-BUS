@@ -378,10 +378,10 @@ function requestSatelliteTiles(){
 const osmRoadLayer=new THREE.Group();scene.add(osmRoadLayer);
 const mapStatus=document.querySelector('#start .sub');
 const roadMaterials={
- asphalt:new THREE.MeshStandardMaterial({color:0x34383b,roughness:.96}),
- concrete:new THREE.MeshStandardMaterial({color:0x777b79,roughness:.95}),
- unpaved:new THREE.MeshStandardMaterial({color:0x806d50,roughness:1}),
- shoulder:new THREE.MeshStandardMaterial({color:0x8c8878,roughness:1}),
+ asphalt:new THREE.MeshStandardMaterial({color:0x252b2e,roughness:1,transparent:true,opacity:.24,depthWrite:false}),
+ concrete:new THREE.MeshStandardMaterial({color:0x777b79,roughness:1,transparent:true,opacity:.2,depthWrite:false}),
+ unpaved:new THREE.MeshStandardMaterial({color:0x806d50,roughness:1,transparent:true,opacity:.16,depthWrite:false}),
+ shoulder:new THREE.MeshStandardMaterial({color:0x8c8878,roughness:1,transparent:true,opacity:.09,depthWrite:false}),
  water:new THREE.MeshStandardMaterial({color:0x287f9b,roughness:.25,metalness:.04}),
  building:[0xc7b79a,0xb5a18a,0xd1c7b4,0x9dada9,0xb9b6a8,0xd1b99b].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.92}))
 };
@@ -485,7 +485,7 @@ async function buildRoadTile(iy,ix,elements){
   }segments+=pts.length-1;
  }
  addBatchMesh(group,batches.shoulder,roadMaterials.shoulder);addBatchMesh(group,batches.asphalt,roadMaterials.asphalt);addBatchMesh(group,batches.concrete,roadMaterials.concrete);addBatchMesh(group,batches.unpaved,roadMaterials.unpaved);
- addLineSegments(group,markings,new THREE.LineBasicMaterial({color:0xe8e4d7}));addLineSegments(group,centerMarkings,new THREE.LineBasicMaterial({color:0xe9c85c}));addLineSegments(group,edgeLines,new THREE.LineBasicMaterial({color:0xd9d5c7}));
+ addLineSegments(group,markings,new THREE.LineBasicMaterial({color:0xe8e4d7,transparent:true,opacity:.16,depthWrite:false}));addLineSegments(group,centerMarkings,new THREE.LineBasicMaterial({color:0xe9c85c,transparent:true,opacity:.24,depthWrite:false}));addLineSegments(group,edgeLines,new THREE.LineBasicMaterial({color:0xd9d5c7,transparent:true,opacity:.13,depthWrite:false}));
  for(const way of waters){const t=way.tags||{},stride=Math.max(1,Math.ceil(way.geometry.length/60)),pts=way.geometry.filter((p,i)=>i===0||i===way.geometry.length-1||i%stride===0).map(p=>geoToWorld(p.lat,p.lon)),w=parseMeters(t.width)||(t.waterway==='river'?55:t.waterway==='canal'?10:3);pushStripData(batches.water,pts,w,-.05);}
  addBatchMesh(group,batches.water,roadMaterials.water);
  // Extrude mapped building footprints into visible 3D blocks, using OSM height/level tags when present.
@@ -540,7 +540,7 @@ function requestVisibleRoadTiles(){
  trimLoadedRoadTiles();
 }
 async function loadRealMap(){
- mapStatus.textContent='Loading satellite imagery and real Bangladesh roads…';
+ mapStatus.textContent='Loading 3D satellite map, real roads and nearby details…';
  mapFocusX=0;mapFocusZ=0;roadSegmentTotal=0;
  // Use real OSM geometry only; do not create the old straight procedural road corridor.
  requestSatelliteTiles();
@@ -549,7 +549,7 @@ async function loadRealMap(){
 }
 document.getElementById('go').addEventListener('click',async()=>{
  if(started)return;const button=document.getElementById('go');button.disabled=true;button.textContent='LOADING MAP…';
- try{const result=await loadRealMap();started=true;document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=String(result.roadSegments);document.getElementById('mapArea').textContent='Satellite imagery loading · real OpenStreetMap road geometry';}
+ try{const result=await loadRealMap();started=true;document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=String(result.roadSegments);document.getElementById('mapArea').textContent='3D satellite map · OSM roads + mapped roadside details';}
  catch(e){mapStatus.textContent='Nearby road map could not load: '+e.message+' · Check internet and retry.';button.disabled=false;button.textContent='RETRY MAP';}
 });
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();const box=document.getElementById('bootError');if(box){box.textContent='Graphics memory ran out. The game paused; reload the page and use a closer map zoom.';box.style.display='block';}});
