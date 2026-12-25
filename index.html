@@ -616,34 +616,58 @@ function tileBounds(iy,ix){
  const west=Math.max(BD_BOUNDS.west,ix*MAP_TILE),east=Math.min(BD_BOUNDS.east,(ix+1)*MAP_TILE);
  return '('+south+','+west+','+north+','+east+')';
 }
+let roadsideManifestPromise=null;
+async function getRoadsideManifest(){
+ if(!roadsideManifestPromise)roadsideManifestPromise=fetch('./map-data/manifest.json',{cache:'force-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({}));
+ return roadsideManifestPromise;
+}
 async function fetchRoadsideTile(iy,ix){
- const base='./map-data/buildings/'+iy+'_'+ix;
- let response=await fetch(base+'.json.gz',{cache:'force-cache'});
- if(response.status===404)return [];
- if(!response.ok)throw new Error('Building tile HTTP '+response.status);
+ const key=iy+'_'+ix,manifest=await getRoadsideManifest(),parts=Math.max(1,Number(manifest.buildingParts?.[key]||1)),all=[];
  if(typeof DecompressionStream!=='function')throw new Error('This browser cannot decompress building tiles');
- const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
- return Array.isArray(data)?data:[];
+ for(let part=0;part<parts;part++){
+  const suffix=parts>1?'_part'+part:'',url='./map-data/buildings/'+key+suffix+'.json.gz';
+  const response=await fetch(url,{cache:'force-cache'});if(response.status===404)continue;
+  if(!response.ok)throw new Error('Building tile HTTP '+response.status);
+  const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
+  if(Array.isArray(data))all.push(...data);
+ }
+ return all;
+}
+function buildingHeight(tags){
+ const tagged=parseMeters(tags?.height),levels=parseMeters(tags?.['building:levels']);
+ if(tagged)return THREE.MathUtils.clamp(tagged,2.5,80);
+ if(levels)return THREE.MathUtils.clamp(levels*3.1,2.5,80);
+ const b=String(tags?.building||'').toLowerCase(),a=String(tags?.amenity||'').toLowerCase();
+ if(['house','detached','semidetached_house','bungalow','shed','hut'].includes(b))return 6;
+ if(['industrial','warehouse','factory'].includes(b))return 8;
+ if(['school','college','university'].includes(a)||['school','college','university'].includes(b))return 12;
+ if(['hospital','clinic'].includes(a)||b==='hospital')return 20;
+ if(a==='place_of_worship'&&tags?.religion==='muslim')return 9;
+ if(['apartments','residential'].includes(b))return 12;
+ if(b==='commercial'||b==='retail'||tags?.shop)return 5;
+ return 7;
 }
 async function buildRoadsideBuildingTile(iy,ix,features){
  await prepareDemForOsmTile(iy,ix);
- const group=new THREE.Group();let buildingCount=0;
- for(const way of features.slice(0,60)){
-  const stride=Math.max(1,Math.ceil(way.geometry.length/32)),pts=way.geometry.filter((p,i)=>i===0||i===way.geometry.length-1||i%stride===0).map(p=>geoToWorld(p.lat,p.lon));
+ const group=new THREE.Group(),buckets=roadMaterials.building.map(()=>({positions:[],indices:[]}));let buildingCount=0;
+ for(const way of features){
+  const flat=way.g||[],tags=way.t||{};if(flat.length<8)continue;
+  const pts=[];for(let i=0;i+1<flat.length;i+=2){const p=geoToWorld(flat[i],flat[i+1]);pts.push(p);}
   if(pts.length<4)continue;
-  const first=pts[0],last=pts[pts.length-1];
-  if(Math.hypot(first.x-last.x,first.z-last.z)>3)pts.push(first.clone());
+  if(Math.hypot(pts[0].x-pts[pts.length-1].x,pts[0].z-pts[pts.length-1].z)>3)pts.push(pts[0].clone());
   const cx=pts.reduce((v,p)=>v+p.x,0)/pts.length,cz=pts.reduce((v,p)=>v+p.z,0)/pts.length;
   const shape=new THREE.Shape();shape.moveTo(pts[0].x-cx,-(pts[0].z-cz));
-  for(let i=1;i<pts.length;i++)shape.lineTo(pts[i].x-cx,-(pts[i].z-cz));
-  shape.closePath();
-  const levels=parseMeters(way.tags?.['building:levels']),taggedHeight=parseMeters(way.tags?.height);
-  const height=THREE.MathUtils.clamp(taggedHeight||((levels||1.5)*3),2.5,24);
-  const geometry=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1});geometry.rotateX(-Math.PI/2);
-  const material=roadMaterials.building[buildingCount%roadMaterials.building.length],centerGeo=worldToGeo(cx,cz);
-  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(cx,terrainY(centerGeo.lat,centerGeo.lon),cz);group.add(mesh);buildingCount++;
+  for(let i=1;i<pts.length;i++)shape.lineTo(pts[i].x-cx,-(pts[i].z-cz));shape.closePath();
+  const height=buildingHeight(tags),centerGeo=worldToGeo(cx,cz),baseY=terrainY(centerGeo.lat,centerGeo.lon);
+  const geo=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);geo.translate(cx,baseY,cz);
+  let hash=0;const seed=String(way.id||flat.slice(0,4).join(','))+String(tags.building||'');for(let i=0;i<seed.length;i++)hash=(hash*31+seed.charCodeAt(i))|0;
+  const bucket=buckets[Math.abs(hash)%buckets.length],pos=geo.getAttribute('position').array,idx=geo.index?geo.index.array:Array.from({length:pos.length/3},(_,i)=>i),offset=bucket.positions.length/3;
+  for(const v of pos)bucket.positions.push(v);for(const v of idx)bucket.indices.push(v+offset);
+  geo.dispose();buildingCount++;
  }
+ for(let i=0;i<buckets.length;i++){const bucket=buckets[i];if(!bucket.positions.length)continue;const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(bucket.positions,3));geo.setIndex(bucket.indices);geo.computeVertexNormals();group.add(new THREE.Mesh(geo,roadMaterials.building[i]));}
  if(buildingCount)scene.add(group);
+ window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),buildingCount:(window.__BD_MAP_DIAGNOSTICS?.buildingCount||0)+buildingCount};
  return {group,buildingCount};
 }
 async function loadRoadsideDetails(tile){
@@ -652,7 +676,7 @@ async function loadRoadsideDetails(tile){
  try{
   const features=await fetchRoadsideTile(tile.iy,tile.ix);
   if(!features.length){emptyRoadsideTiles.add(tile.key);return;}
-  const detail=await buildRoadsideBuildingTile(tile.iy,tile.ix,features.slice(0,60));
+  const detail=await buildRoadsideBuildingTile(tile.iy,tile.ix,features);
   if(detail.buildingCount)loadedRoadsideTiles.set(tile.key,detail);else emptyRoadsideTiles.add(tile.key);
  }catch(err){console.warn('Nearby buildings unavailable',tile.key,err);}
  finally{loadingRoadsideTiles.delete(tile.key);}
