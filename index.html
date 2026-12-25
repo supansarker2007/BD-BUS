@@ -7,7 +7,7 @@
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07111f;color:#fff;font-family:system-ui,Arial}canvas{display:block}
 #hud{position:fixed;inset:0;pointer-events:none;padding:14px;display:flex;flex-direction:column;justify-content:space-between;text-shadow:0 2px 5px #000}
-.top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.panel{background:#07111fbb;border:1px solid #ffffff26;border-radius:12px;padding:9px 12px;backdrop-filter:blur(8px)}.brand{font-weight:900;letter-spacing:2px;color:#7ce7ff}.sub{font-size:11px;color:#c6d7e5}.speed{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}.bottom{display:flex;justify-content:space-between;align-items:end;gap:12px}.controls{pointer-events:auto;display:flex;gap:10px;align-items:end}.cluster{display:flex;gap:8px}.ctrl{width:66px;height:66px;border-radius:50%;border:1px solid #ffffff55;background:#0b243bcc;color:white;font-weight:800;font-size:13px;touch-action:none}.ctrl.primary{background:#087e9bde}.ctrl:active{background:#19a6c5}.hint{font-size:11px;color:#d8e7f0;text-align:right;max-width:150px}#steerReadout{font-size:10px;color:#a9d9e7}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.panel{background:#07111fbb;border:1px solid #ffffff26;border-radius:12px;padding:9px 12px;backdrop-filter:blur(8px)}.brand{font-weight:900;letter-spacing:2px;color:#7ce7ff}.sub{font-size:11px;color:#c6d7e5}.speed{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}.bottom{display:flex;justify-content:space-between;align-items:end;gap:12px}.controls{pointer-events:auto;display:flex;gap:10px;align-items:end}.cluster{display:flex;gap:8px}.ctrl{width:66px;height:66px;border-radius:50%;border:1px solid #ffffff55;background:#0b243bcc;color:white;font-weight:800;font-size:13px;touch-action:none}.ctrl.primary{background:#087e9bde}.ctrl:active{background:#19a6c5}.hint{font-size:11px;color:#d8e7f0;text-align:right;max-width:150px}#steerReadout{font-size:10px;color:#a9d9e7}.controls{position:fixed;left:16px;right:16px;bottom:18px;justify-content:space-between;pointer-events:none;z-index:5}.controls button{pointer-events:auto;width:58px;height:58px;background:#102f39d9;border:1px solid #d7f6ff99;box-shadow:0 3px 12px #0008}.controls .primary{background:#087e9bde}@media(max-height:460px){.controls button{width:50px;height:50px}}
 #start{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#06101dcc,#06101d99);z-index:4}#start .card{padding:24px;text-align:center;background:#0b1b2deF;border:1px solid #ffffff30;border-radius:18px;width:min(88vw,360px)}#start h1{margin:0;color:#7ce7ff;letter-spacing:3px}#start button{margin-top:16px;border:0;border-radius:12px;padding:14px 28px;background:#0ca3c2;color:#00131a;font-weight:900;font-size:16px}
 
 .labChecks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.labCheck{font-size:10px!important;text-align:left;padding:7px 5px!important}.labCheck.done{border-color:#58d6a0!important;background:#124638!important}.labCheckCount{grid-column:1/-1;color:#bfe8f3;font-size:11px;text-align:right}@media(max-width:520px){.labChecks{grid-template-columns:repeat(2,minmax(0,1fr))}#vehicleLab{max-height:48vh;overflow:auto}}
@@ -46,8 +46,8 @@
 </div>
 <div id="mapRotationControls" aria-label="Map camera rotation"><button class="mapYawButton" id="mapYawLeft" type="button" aria-label="Rotate map left">⟲</button><button class="mapYawButton" id="mapYawRight" type="button" aria-label="Rotate map right">⟳</button></div>
 <div id="hud">
- <div class="top"><div class="panel"><div class="brand">BD BUS · MAP STUDIO</div><div class="sub">BANGLADESH WORLD BUILD · VEHICLES DISABLED</div></div><div class="panel"><div class="sub">MAP AREA</div><b>Dhaka · Mirzapur · Cumilla · Feni · Chattogram</b><div class="sub">SATELLITE · © ESRI / OSM CONTRIBUTORS · 3D ELEVATION</div><div class="sub">ROAD SEGMENTS · <span id="mapChunks">0</span><div class="sub" id="mapArea">Satellite imagery · real mapped roads</div></div><div class="sub">DRAG TO PAN · PINCH TO ZOOM</div></div></div>
- <div class="bottom"><div class="panel"><b>SATELLITE MAP MODE</b><div class="sub">OSM roads · Real buildings · Fuel · Shops · Landcover · Trees · Bridges</div></div><div class="hint">Vehicles removed for map and road construction</div></div>
+ <div class="top"><div class="panel"><div class="brand">BD BUS · MAP STUDIO</div><div class="sub">BANGLADESH WORLD BUILD · FREE ROAM</div></div><div class="panel"><div class="sub">MAP AREA</div><b>Dhaka · Mirzapur · Cumilla · Feni · Chattogram</b><div class="sub">SATELLITE · © ESRI / OSM CONTRIBUTORS · 3D ELEVATION</div><div class="sub">ROAD SEGMENTS · <span id="mapChunks">0</span><div class="sub" id="mapArea">Satellite imagery · real mapped roads</div></div><div class="sub">DRAG TO PAN · PINCH TO ZOOM</div></div></div>
+ <div class="bottom"><div class="panel"><b>FREE ROAM</b><div class="sub">Drive across mapped land · avoid water, buildings and barriers</div></div><div class="controls"><div class="cluster"><button class="ctrl" id="steerLeft">◀</button><button class="ctrl" id="steerRight">▶</button></div><div class="cluster"><button class="ctrl primary" id="driveForward">▲</button><button class="ctrl" id="driveReverse">▼</button></div></div></div>
 </div>
 <div id="start"><div class="card"><h1>BD BUS · MAP STUDIO</h1><p>Bangladesh roadside environment</p><p class="sub">Satellite imagery with real Bangladesh road geometry from OpenStreetMap. Pan and zoom to explore mapped roads.</p><p id="bootError" class="sub" role="status" style="color:#ffbd9c;max-width:320px"></p><button id="go">OPEN MAP</button></div></div>
 <script>
@@ -732,8 +732,19 @@ async function addRealRoadsideLayers(group,iy,ix,buildingPolygons=[],buildingGri
  let poiCount=0,fuelCount=0,restaurantCount=0,shopCount=0,tollCount=0,treeCount=0,landcoverCount=0;
  const validPois=(Array.isArray(pois)?pois:[]).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon));
  makePoiBatches(group,roads||[],buildingPolygons,buildingGrid,validPois);
+ const barrierNodes=(roads||[]).filter(f=>{const t=f.tags||{};return (t.barrier&&['gate','bollard','cycle_barrier','block','chain','cattle_grid','height_restrictor','jersey_barrier','yes'].includes(t.barrier))||t.highway==='toll_gate'||t.junction==='checkpoint';});
+ const barrierBatches={bollard:[],arm:[],block:[]},barrierGeometry={bollard:new THREE.CylinderGeometry(.16,.2,1.15,8),arm:new THREE.BoxGeometry(1,.16,.18),block:new THREE.BoxGeometry(1.6,.75,.8)};
+ group.userData.barrierColliders=[];
+ for(const f of barrierNodes){const q=f.geometry?.[0];if(!q)continue;const pos=geoToWorld(q.lat,q.lon),r=nearestRoadAt(pos.x,pos.z,roads||[]);if(!r)continue;
+  const t=f.tags||{},kind=t.barrier|| (t.highway==='toll_gate'?'gate':'block'),category=['bollard','cycle_barrier'].includes(kind)?'bollard':['gate','chain','height_restrictor','yes'].includes(kind)||t.highway==='toll_gate'?'arm':'block';
+  const y=terrainY(q.lat,q.lon),angle=Math.atan2(r.nx,r.nz),scale=category==='arm'?new THREE.Vector3(5.2,1,1):category==='block'?new THREE.Vector3(1,1,1):new THREE.Vector3(1,1,1);
+  barrierBatches[category].push({position:new THREE.Vector3(pos.x,y+(category==='bollard'?.58:category==='block'?.38:.95),pos.z),rotation:angle,scale});
+  group.userData.barrierColliders.push({x:pos.x,z:pos.z,radius:category==='arm'?2.8:category==='block'?1.2:.65,type:kind});
+ }
+ for(const category of Object.keys(barrierBatches)){const items=barrierBatches[category];if(!items.length)continue;const mesh=new THREE.InstancedMesh(barrierGeometry[category],new THREE.MeshStandardMaterial({color:category==='arm'?0xe6c34b:category==='block'?0x858b8c:0xd8d5c7,roughness:.78}),items.length),dummy=new THREE.Object3D();items.forEach((it,i)=>{dummy.position.copy(it.position);dummy.rotation.y=it.rotation;dummy.scale.copy(it.scale);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.instanceMatrix.needsUpdate=true;group.add(mesh);}
+ barrierGeometry.bollard.dispose();barrierGeometry.arm.dispose();barrierGeometry.block.dispose();
  for(const p of validPois){poiCount++;const type=p.t?.type||'';if(type==='amenity=fuel')fuelCount++;if(['amenity=restaurant','amenity=fast_food','amenity=cafe'].includes(type))restaurantCount++;if(type.startsWith('shop='))shopCount++;if(type==='barrier=toll_booth'||type==='highway=toll_gantry')tollCount++;}
- const mats={wood:0x244c32,forest:0x315d36,scrub:0x536b3e,grassland:0x78964b,grass:0x7d9b50,farmland:0x9c9b55,meadow:0x789b5d,orchard:0x65854b,park:0x4f8a4c,water:0x587d8b,sand:0xb8a77a,wetland:0x587d8b};
+ const mats={wood:0x315f38,forest:0x285b35,scrub:0x526f3d,grassland:0x6f9a4d,grass:0x78a653,farmland:0xa1a45a,meadow:0x83a95b,orchard:0x648e48,park:0x4c914c,water:0x287f9b,sand:0xc7a879,wetland:0x405f43};
  const polygons=land?.p||[],landBuckets=new Map();
  for(const feature of polygons){
   const tags=feature.t||{};if(['residential','commercial','retail','industrial'].includes(tags.landuse))continue;
@@ -749,8 +760,9 @@ async function addRealRoadsideLayers(group,iy,ix,buildingPolygons=[],buildingGri
   const arr=pos.array,idx=geo.index?geo.index.array:Array.from({length:pos.count},(_,i)=>i),offset=bucket.p.length/3;
   for(const v of arr)bucket.p.push(v);for(const v of idx)bucket.i.push(v+offset);geo.dispose();landcoverCount++;
  }
- for(const [color,b] of landBuckets){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3));g.setIndex(b.i);g.computeVertexNormals();const material=new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,transparent:true,opacity:.32});group.add(new THREE.Mesh(g,material));}
+ for(const [color,b] of landBuckets){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3));g.setIndex(b.i);g.computeVertexNormals();const material=new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,transparent:true,opacity:.68});group.add(new THREE.Mesh(g,material));}
  const treeRecords=[],trees=land?.t||[],rows=land?.tr||[],waterFeatures=(roads||[]).filter(f=>f.tags?.natural==='water'||f.tags?.water);
+ group.userData.waterPolygons=(land?.p||[]).filter(f=>isMappedWaterArea(f.t||{})).map(f=>{const a=f.g||[],pts=[];for(let i=0;i+1<a.length;i+=2)pts.push(geoToWorld(a[i],a[i+1]));return pts;}).filter(a=>a.length>=3);
  for(const tr of trees)treeRecords.push([tr.lat,tr.lon]);
  for(const row of rows)for(let i=0;i+3<row.length;i+=2){const a=geoToWorld(row[i],row[i+1]),b=geoToWorld(row[i+2],row[i+3]),d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.max(1,Math.ceil(d/7));for(let j=0;j<n;j++){const u=j/n;treeRecords.push([row[i]+(row[i+2]-row[i])*u,row[i+1]+(row[i+3]-row[i+1])*u]);}}
  const treePositions=[];
@@ -768,7 +780,8 @@ async function addRealRoadsideLayers(group,iy,ix,buildingPolygons=[],buildingGri
   treePositions.push(w);if(!group.userData.colliders)group.userData.colliders=[];group.userData.colliders.push({x:w.x,z:w.z,halfW:.4,halfD:.4,tree:true});
  }
  if(treePositions.length){const trunkGeo=new THREE.CylinderGeometry(.12,.2,2.2,5),crownGeo=new THREE.ConeGeometry(1.35,3.5,6),trunkMat=roadsideMaterial(0x725238),leafMat=roadsideMaterial(0x397044),trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,treePositions.length),crowns=new THREE.InstancedMesh(crownGeo,leafMat,treePositions.length),dummy=new THREE.Object3D();
-  treePositions.forEach((w,i)=>{const g=worldToGeo(w.x,w.z),base=terrainY(g.lat,g.lon);dummy.position.set(w.x,base+1.1,w.z);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);dummy.position.y=base+3.6;dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix);});group.add(trunks,crowns);treeCount=treePositions.length;
+  const leafPalette=[0x28613a,0x397b42,0x4c8745,0x668e4b,0x315f4a];
+  treePositions.forEach((w,i)=>{const g=worldToGeo(w.x,w.z),base=terrainY(g.lat,g.lon);dummy.position.set(w.x,base+1.1,w.z);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);dummy.position.y=base+3.6;dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix);crowns.setColorAt(i,new THREE.Color(leafPalette[(i*7+i%3)%leafPalette.length]));});crowns.instanceColor.needsUpdate=true;group.add(trunks,crowns);treeCount=treePositions.length;
  }
  const roadColliders=(group.userData.colliders||[]).filter(c=>c.poi||c.tree);let roadColliderViolations=0;for(const c of roadColliders){const r=nearestRoadAt(c.x,c.z,roads||[]);if(r&&r.distance<r.width*.5+.8)roadColliderViolations++;}
  window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),movedPoiCount:roadsideBuildStats.movedPoiCount,skippedSyntheticPoiCount:roadsideBuildStats.skippedSyntheticPoiCount,movedTreeCount:roadsideBuildStats.movedTreeCount||0,roadColliderViolations};
@@ -1046,7 +1059,7 @@ async function loadRealMap(){
 }
 document.getElementById('go').addEventListener('click',async()=>{
  if(started)return;const button=document.getElementById('go');button.disabled=true;button.textContent='LOADING MAP…';
- try{const result=await loadRealMap();started=true;document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=result.roadSegments.toLocaleString();document.getElementById('mapArea').textContent='Loaded '+result.roadSegments.toLocaleString()+' road segments · '+result.buildingCount+' nearby buildings';}
+ try{const result=await loadRealMap();started=true;carEnabled=true;carX=mapFocusX;carZ=mapFocusZ;playerCar.position.set(carX,terrainY(MAP_CENTER.lat,MAP_CENTER.lon),carZ);document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=result.roadSegments.toLocaleString();document.getElementById('mapArea').textContent='Loaded '+result.roadSegments.toLocaleString()+' road segments · '+result.buildingCount+' nearby buildings';}
  catch(e){mapStatus.textContent='Nearby road map could not load: '+e.message+' · Check internet and retry.';started=false;button.disabled=false;button.textContent='OPEN MAP';document.getElementById('start').style.display='grid';}
 });
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();const box=document.getElementById('bootError');if(box){box.textContent='Graphics memory ran out. The game paused; reload the page and use a closer map zoom.';box.style.display='block';}});
@@ -1076,6 +1089,39 @@ renderer.domElement.addEventListener('pointerup',releaseMapPointer);
 renderer.domElement.addEventListener('pointercancel',releaseMapPointer);
 renderer.domElement.addEventListener('wheel',e=>{mapZoom=THREE.MathUtils.clamp(mapZoom*(e.deltaY>0?.86:1.16),.006,12);requestVisibleRoadTiles();},{passive:true});
 const clock=new THREE.Clock();const forward=new THREE.Vector3();
+const playerCar=new THREE.Group();scene.add(playerCar);
+const carBody=new THREE.Mesh(new THREE.BoxGeometry(2.05,.72,4.1),new THREE.MeshStandardMaterial({color:0xd52c25,roughness:.48}));
+carBody.position.y=.95;playerCar.add(carBody);
+const carCabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.78,1.85),new THREE.MeshStandardMaterial({color:0x9cc9d8,roughness:.3,metalness:.12}));
+carCabin.position.set(0,1.62,-.25);playerCar.add(carCabin);
+const wheelGeo=new THREE.CylinderGeometry(.38,.38,.24,10),wheelMat=new THREE.MeshStandardMaterial({color:0x17191b,roughness:1});
+for(const x of [-.98,.98])for(const z of [-1.35,1.35]){const wheel=new THREE.Mesh(wheelGeo,wheelMat);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.48,z);playerCar.add(wheel);}
+let carX=mapFocusX,carZ=mapFocusZ,carYaw=0,carSpeed=0,steerInput=0,driveInput=0,carEnabled=false;
+const carKeys={};
+function holdControl(id,key){const el=document.getElementById(id);const down=e=>{e.preventDefault();carKeys[key]=true;};const up=e=>{e.preventDefault();carKeys[key]=false;};el.addEventListener('pointerdown',down);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('lostpointercapture',up);}
+holdControl('steerLeft','left');holdControl('steerRight','right');holdControl('driveForward','forward');holdControl('driveReverse','reverse');
+function playerCollision(x,z){
+ const radius=1.05;
+ for(const detail of loadedRoadsideTiles.values()){
+  for(const b of detail.buildingPolygons||[])if(x>=b.minX-radius&&x<=b.maxX+radius&&z>=b.minZ-radius&&z<=b.maxZ+radius&&pointInPolygon2D(x,z,b.points))return 'building';
+  for(const poly of detail.group?.userData?.waterPolygons||[])if(poly.length>=3&&pointInPolygon2D(x,z,poly))return 'water';
+  for(const c of detail.group?.userData?.barrierColliders||[])if(Math.hypot(x-c.x,z-c.z)<c.radius+radius*.35)return 'barrier';
+ }
+ return '';
+}
+function updateFreeRoam(dt){
+ if(!carEnabled)return;
+ const throttle=(carKeys.forward?1:0)-(carKeys.reverse?1:0),steer=(carKeys.right?1:0)-(carKeys.left?1:0);
+ carSpeed=THREE.MathUtils.damp(carSpeed,throttle*13,throttle?2.2:3.4,dt);
+ carYaw+=steer*dt*1.8*Math.sign(carSpeed||1)*Math.min(1,Math.abs(carSpeed)/3);
+ const nx=carX+Math.sin(carYaw)*carSpeed*dt,nz=carZ-Math.cos(carYaw)*carSpeed*dt,hit=playerCollision(nx,nz);
+ if(!hit){carX=nx;carZ=nz;}else carSpeed=hit==='barrier'? -carSpeed*.12:0;
+ const g=worldToGeo(carX,carZ),ground=terrainY(g.lat,g.lon);
+ playerCar.position.set(carX,ground,carZ);playerCar.rotation.y=carYaw;
+ mapFocusX=THREE.MathUtils.damp(mapFocusX,carX,.9,dt);mapFocusZ=THREE.MathUtils.damp(mapFocusZ,carZ,.9,dt);
+ requestVisibleRoadTiles();
+}
+
 let perfFrames=0,perfElapsed=0,renderScale=1,measuredFps=0;
 function animate(){
  requestAnimationFrame(animate);
@@ -1089,6 +1135,7 @@ function animate(){
   const nextDpr=Math.min(devicePixelRatio,perfProfile.maxDpr)*renderScale;
   if(Math.abs(renderer.getPixelRatio()-nextDpr)>.025){renderer.setPixelRatio(nextDpr);renderer.setSize(innerWidth,innerHeight,false);}
  }
+ updateFreeRoam(dt);
  mapYawTarget+=mapYawHold*(Math.PI/2)*dt;
  mapYaw+=(mapYawTarget-mapYaw)*(1-Math.exp(-dt*9));
  const cameraDistance=1100/mapZoom;
