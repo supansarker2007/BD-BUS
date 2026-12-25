@@ -496,8 +496,21 @@ function visibleTileKeys(){
  return keys.sort((a,b)=>a.distance-b.distance);
 }
 async function fetchStaticOsmTile(iy,ix){
- const url='./map-data/'+iy+'_'+ix+'.json';
- const response=await fetch(url,{cache:'force-cache'});
+ const base='./map-data/'+iy+'_'+ix;
+ let response;
+ try{
+  response=await fetch(base+'.json.gz',{cache:'force-cache'});
+  if(response.ok){
+   if(typeof DecompressionStream==='function'){
+    const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
+    const data=await new Response(stream).json();
+    if(!Array.isArray(data))throw new Error('Invalid compressed OSM tile');
+    return data;
+   }
+   // Older browsers can still use the plain JSON compatibility path.
+  }else if(response.status!==404)throw new Error('Compressed OSM tile HTTP '+response.status);
+ }catch(gzipError){console.warn('Compressed tile unavailable; trying JSON fallback',gzipError);}
+ response=await fetch(base+'.json',{cache:'force-cache'});
  if(response.status===404)return [];
  if(!response.ok)throw new Error('Static OSM tile HTTP '+response.status);
  const data=await response.json();
@@ -532,11 +545,11 @@ function disposeRoadTile(group){
 }
 async function buildRoadTile(iy,ix,elements){
  await prepareDemForOsmTile(iy,ix);
- const group=new THREE.Group(),roads=elements.filter(e=>e.tags?.highway&&e.geometry?.length>1).slice(0,450),waters=elements.filter(e=>e.tags?.waterway&&e.geometry?.length>1).slice(0,12),buildings=elements.filter(e=>e.tags?.building&&e.geometry?.length>3).slice(0,45),areas=elements.filter(e=>e.geometry?.length>3&&(e.tags?.landuse||e.tags?.natural||e.tags?.leisure||e.tags?.water)).slice(0,70);
+ const group=new THREE.Group(),roads=elements.filter(e=>e.tags?.highway&&e.geometry?.length>1),waters=[],buildings=[],areas=[];
  const batches={asphalt:{pos:[],idx:[]},concrete:{pos:[],idx:[]},unpaved:{pos:[],idx:[]},shoulder:{pos:[],idx:[]},water:{pos:[],idx:[]}};
  const markings=[],centerMarkings=[],edgeLines=[];let segments=0;
  for(const way of roads){
-  const tags=way.tags||{},stride=Math.max(1,Math.ceil(way.geometry.length/70)),sampled=way.geometry.filter((p,i)=>i===0||i===way.geometry.length-1||i%stride===0),pts=sampled.map(p=>{const v=geoToWorld(p.lat,p.lon);v.y=terrainY(p.lat,p.lon);return v;}),width=roadWidth(tags),roadLift=tags.bridge&&tags.bridge!=='no'?.28:.055,surface=/gravel|ground|dirt|earth|sand|mud/.test(tags.surface||'')?'unpaved':/concrete|paving_stones/.test(tags.surface||'')?'concrete':'asphalt';
+  const tags=way.tags||{},pts=way.geometry.map(p=>{const v=geoToWorld(p.lat,p.lon);v.y=terrainY(p.lat,p.lon);return v;}),width=roadWidth(tags),roadLift=tags.bridge&&tags.bridge!=='no'?.28:.055,surface=/gravel|ground|dirt|earth|sand|mud/.test(tags.surface||'')?'unpaved':/concrete|paving_stones/.test(tags.surface||'')?'concrete':'asphalt';
   pushStripData(batches.shoulder,pts,width+1.8,roadLift-.04);pushStripData(batches[surface],pts,width,roadLift);
   if(['motorway','trunk','primary','secondary'].includes(tags.highway)){
    const lanes=Math.max(1,Math.min(8,parseInt(tags.lanes||'2',10)||2));
