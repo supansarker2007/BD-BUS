@@ -570,7 +570,7 @@ async function addRealRoadsideLayers(group,iy,ix){
  if(positions.length){const trunkGeo=new THREE.CylinderGeometry(.12,.2,2.2,5),crownGeo=new THREE.ConeGeometry(1.35,3.5,6),trunkMat=roadsideMaterial(0x725238),leafMat=roadsideMaterial(0x397044);
   const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,positions.length),crowns=new THREE.InstancedMesh(crownGeo,leafMat,positions.length),dummy=new THREE.Object3D();
   positions.forEach((p,i)=>{const w=geoToWorld(p[0],p[1]),base=terrainY(p[0],p[1]);dummy.position.set(w.x,base+1.1,w.z);dummy.scale.set(1,1,1);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);dummy.position.y=base+3.6;dummy.scale.set(1,1,1);dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix);});
-  group.add(trunks,crowns);treeCount=positions.length;
+  group.add(trunks,crowns);treeCount=trees.length;
  }
  return {poiCount,fuelCount,restaurantCount,shopCount,tollCount,treeCount,landcoverCount};
 }
