@@ -880,8 +880,8 @@ const ROAD_SURFACE_PHYSICS={
 };
 function classifyRoadSurface(tags={}){
  const s=String(tags.surface||'').toLowerCase().trim(),sm=String(tags.smoothness||'').toLowerCase(),track=String(tags.tracktype||'').toLowerCase(),highway=String(tags.highway||'').toLowerCase(),construction=String(tags.construction||'').toLowerCase();
- if(highway==='construction'||construction||s==='potholes')return 'construction';
- if(s==='mud'||s==='clay'||s==='mud/clay'||((s==='dirt'||s==='earth'||s==='ground')&&['grade4','grade5'].includes(track)&&['very_bad','horrible'].includes(sm)))return 'mud';
+ if(highway==='construction'||construction||s==='construction'||s==='potholes')return 'construction';
+ if(s==='mud'||s==='mud/clay'||((s==='dirt'||s==='earth'||s==='ground')&&['grade4','grade5'].includes(track)&&['very_bad','horrible'].includes(sm)))return 'mud';
  if(['broken_asphalt','rough_asphalt','damaged'].includes(s)||(s==='asphalt'&&['bad','very_bad','horrible'].includes(sm)))return 'broken';
  if(['concrete','cement'].includes(s))return 'concrete';
  if(['brick','brickwork','bricks','paving_stones','sett'].includes(s))return 'brick';
