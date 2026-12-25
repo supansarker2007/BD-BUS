@@ -536,7 +536,8 @@ async function buildRoadsideBuildingTile(iy,ix,features){
   if(Math.hypot(pts[0].x-pts.at(-1).x,pts[0].z-pts.at(-1).z)>3)pts.push(pts[0].clone());
   const cx=pts.reduce((v,p)=>v+p.x,0)/pts.length,cz=pts.reduce((v,p)=>v+p.z,0)/pts.length;
   const centerGeo=worldToGeo(cx,cz),baseY=terrainY(centerGeo.lat,centerGeo.lon),height=buildingHeight(tags);
-  root.userData.buildingPolygons.push({points:pts.map(p=>({x:p.x,z:p.z})),cx,cz,baseY,height});
+  const polygon={points:pts.map(p=>({x:p.x,z:p.z})),cx,cz,baseY,height,minX:Math.min(...pts.map(p=>p.x)),maxX:Math.max(...pts.map(p=>p.x)),minZ:Math.min(...pts.map(p=>p.z)),maxZ:Math.max(...pts.map(p=>p.z))};root.userData.buildingPolygons.push(polygon);
+  for(let gx=Math.floor(polygon.minX/250);gx<=Math.floor(polygon.maxX/250);gx++)for(let gz=Math.floor(polygon.minZ/250);gz<=Math.floor(polygon.maxZ/250);gz++){const cellKey=gx+':'+gz;if(!buildingGrid.has(cellKey))buildingGrid.set(cellKey,[]);buildingGrid.get(cellKey).push(polygon);}
   const key=Math.floor(cx/250)+':'+Math.floor(cz/250);
   let block=blocks.get(key);
   if(!block){block={group:new THREE.Group(),items:[],near:roadMaterials.building.map(()=>({p:[],i:[]})),far:{p:[],i:[]},farMaterial:roadsideMaterial(0xaaa69b),cx:Math.floor(cx/250)*250+125,cz:Math.floor(cz/250)*250+125};root.add(block.group);blocks.set(key,block);}
@@ -550,7 +551,7 @@ async function buildRoadsideBuildingTile(iy,ix,features){
  for(const block of blocks.values())roadsideBuildQueue.push({block,index:0});
  scheduleRoadsideBuilds();
  window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),buildingCount:(window.__BD_MAP_DIAGNOSTICS?.buildingCount||0)+buildingCount};
- return {group:root,buildingCount,buildingPolygons:root.userData.buildingPolygons};
+ return {group:root,buildingCount,buildingPolygons:root.userData.buildingPolygons,buildingGrid};
 }
 
 async function fetchGzipJson(url){
@@ -569,14 +570,28 @@ function signTexture(label,group){
 function pointInPolygon2D(x,z,poly){
  let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if(((a.z>z)!==(b.z>z))&&(x<(b.x-a.x)*(z-a.z)/(b.z-a.z+1e-12)+a.x))inside=!inside;}return inside;
 }
-function nearestRoadAt(x,z,roads){
- let best=null,bestD=Infinity;
+const roadSpatialCache=new WeakMap();
+function getRoadSpatialIndex(roads){
+ let index=roadSpatialCache.get(roads);if(index)return index;
+ const cell=64,grid=new Map();
  for(const way of roads){const pts=way.geometry||[],width=roadWidth(way.tags||{});for(let i=1;i<pts.length;i++){
-  const a=geoToWorld(pts[i-1].lat,pts[i-1].lon),b=geoToWorld(pts[i].lat,pts[i].lon),vx=b.x-a.x,vz=b.z-a.z,l2=vx*vx+vz*vz||1;
-  const t=THREE.MathUtils.clamp(((x-a.x)*vx+(z-a.z)*vz)/l2,0,1),qx=a.x+vx*t,qz=a.z+vz*t,d=Math.hypot(x-qx,z-qz);
-  if(d<bestD){bestD=d;best={x:qx,z:qz,nx:-vz/Math.sqrt(l2),nz:vx/Math.sqrt(l2),width,way};}
+  const a=geoToWorld(pts[i-1].lat,pts[i-1].lon),b=geoToWorld(pts[i].lat,pts[i].lon),seg={a,b,width,way},pad=width*.5+24;
+  const gx0=Math.floor((Math.min(a.x,b.x)-pad)/cell),gx1=Math.floor((Math.max(a.x,b.x)+pad)/cell),gz0=Math.floor((Math.min(a.z,b.z)-pad)/cell),gz1=Math.floor((Math.max(a.z,b.z)+pad)/cell);
+  for(let gx=gx0;gx<=gx1;gx++)for(let gz=gz0;gz<=gz1;gz++){const key=gx+':'+gz;if(!grid.has(key))grid.set(key,[]);grid.get(key).push(seg);}
  }}
+ index={cell,grid};roadSpatialCache.set(roads,index);return index;
+}
+function nearestRoadAt(x,z,roads){
+ const index=getRoadSpatialIndex(roads),gx=Math.floor(x/index.cell),gz=Math.floor(z/index.cell);let best=null,bestD=Infinity;
+ for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(const seg of index.grid.get((gx+dx)+':'+(gz+dz))||[]){
+  const {a,b,width,way}=seg,vx=b.x-a.x,vz=b.z-a.z,l2=vx*vx+vz*vz||1,t=THREE.MathUtils.clamp(((x-a.x)*vx+(z-a.z)*vz)/l2,0,1),qx=a.x+vx*t,qz=a.z+vz*t,d=Math.hypot(x-qx,z-qz);
+  if(d<bestD){bestD=d;best={x:qx,z:qz,nx:-vz/Math.sqrt(l2),nz:vx/Math.sqrt(l2),width,way};}
+ }
  return best?{...best,distance:bestD}:null;
+}
+function findBuildingAt(x,z,buildingPolygons,buildingGrid){
+ const items=buildingGrid?.get(Math.floor(x/250)+':'+Math.floor(z/250))||buildingPolygons;
+ return items.find(b=>x>=b.minX&&x<=b.maxX&&z>=b.minZ&&z<=b.maxZ&&pointInPolygon2D(x,z,b.points))||null;
 }
 function roadSideClear(x,z,nx,nz,sign,roads,source){
  const sx=x+nx*sign*5,sz=z+nz*sign*5,near=nearestRoadAt(sx,sz,roads);
@@ -596,7 +611,7 @@ function appendMergedGeometry(bucket,geometry,matrix){
  const g=geometry.clone();g.applyMatrix4(matrix);const pos=g.getAttribute('position').array,idx=g.index?g.index.array:Array.from({length:pos.length/3},(_,i)=>i),offset=bucket.p.length/3;
  for(const v of pos)bucket.p.push(v);for(const v of idx)bucket.i.push(v+offset);g.dispose();
 }
-function makePoiBatches(group,roads,buildingPolygons,pois){
+function makePoiBatches(group,roads,buildingPolygons,buildingGrid,pois){
  const batches=new Map(),signs=new Map(),focus={x:mapFocusX,z:mapFocusZ};
  const mats={base:roadMaterials.concrete,awning:roadMaterials.building[2],metal:roadMaterials.shoulder,accent:roadMaterials.building[0],fuel:roadMaterials.asphalt};
  const add=(cat,geometry,x,y,z,rotation=0)=>{let b=batches.get(cat);if(!b){b={p:[],i:[]};batches.set(cat,b);}const m=new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),rotation),new THREE.Vector3(1,1,1));appendMergedGeometry(b,geometry,m);};
@@ -607,7 +622,7 @@ function makePoiBatches(group,roads,buildingPolygons,pois){
  for(const p of pois){
   const t=p.t||{},type=t.type||'',kind=type.split('=')[1]||'poi',depth=kind==='fuel'?11:kind.includes('toll')?5:5;
   let place=moveOffRoad(p,depth,roads);if(place.skipped)continue;let x=place.x,z=place.z,geo=worldToGeo(x,z),y=terrainY(geo.lat,geo.lon);
-  const poly=buildingPolygons.find(b=>pointInPolygon2D(geoToWorld(p.lat,p.lon).x,geoToWorld(p.lat,p.lon).z,b.points));
+  const original=geoToWorld(p.lat,p.lon),poly=findBuildingAt(original.x,original.z,buildingPolygons,buildingGrid);
   if(poly){roadsideBuildStats.skippedSyntheticPoiCount++;let bestEdge=null,bestRoadDistance=Infinity;for(let i=0;i<poly.points.length;i++){const a=poly.points[i],b=poly.points[(i+1)%poly.points.length],ex=(a.x+b.x)*.5,ez=(a.z+b.z)*.5,r=nearestRoadAt(ex,ez,roads);if(r&&r.distance<bestRoadDistance){bestRoadDistance=r.distance;bestEdge={x:ex,z:ez};}}x=bestEdge?.x??poly.cx;z=bestEdge?.z??poly.cz;y=poly.baseY;}
   else{
    const big=['hospital','clinic','school','college','university','hotel','guest_house','motel','place_of_worship'].includes(kind);
@@ -646,13 +661,13 @@ function makePoiBatches(group,roads,buildingPolygons,pois){
  for(const [cat,b] of batches){if(!b.p.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3));g.setIndex(b.i);g.computeVertexNormals();group.add(new THREE.Mesh(g,mats[cat]||mats.base));}
  boxGeo.dispose();cylGeo.dispose();
 }
-async function addRealRoadsideLayers(group,iy,ix,buildingPolygons=[]){
+async function addRealRoadsideLayers(group,iy,ix,buildingPolygons=[],buildingGrid=null){
  const key=iy+'_'+ix;const [pois,land,roads]=await Promise.all([
   fetchGzipJson('./map-data/poi/'+key+'.json.gz'),fetchGzipJson('./map-data/landcover/'+key+'.json.gz'),fetchRoadTile(iy,ix)
  ]);
  let poiCount=0,fuelCount=0,restaurantCount=0,shopCount=0,tollCount=0,treeCount=0,landcoverCount=0;
  const validPois=(Array.isArray(pois)?pois:[]).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon));
- makePoiBatches(group,roads||[],buildingPolygons,validPois);
+ makePoiBatches(group,roads||[],buildingPolygons,buildingGrid,validPois);
  for(const p of validPois){poiCount++;const type=p.t?.type||'';if(type==='amenity=fuel')fuelCount++;if(['amenity=restaurant','amenity=fast_food','amenity=cafe'].includes(type))restaurantCount++;if(type.startsWith('shop='))shopCount++;if(type==='barrier=toll_booth'||type==='highway=toll_gantry')tollCount++;}
  const mats={wood:0x244c32,forest:0x315d36,scrub:0x536b3e,grassland:0x78964b,grass:0x7d9b50,farmland:0x9c9b55,meadow:0x789b5d,orchard:0x65854b,park:0x4f8a4c,water:0x587d8b,sand:0xb8a77a,wetland:0x587d8b};
  const polygons=land?.p||[],landBuckets=new Map();
@@ -664,22 +679,22 @@ async function addRealRoadsideLayers(group,iy,ix,buildingPolygons=[]){
   const cx=pts.reduce((v,p)=>v+p.x,0)/pts.length,cz=pts.reduce((v,p)=>v+p.z,0)/pts.length,shape=new THREE.Shape();
   shape.moveTo(pts[0].x-cx,-(pts[0].z-cz));for(let i=1;i<pts.length;i++)shape.lineTo(pts[i].x-cx,-(pts[i].z-cz));shape.closePath();
   const geo=new THREE.ShapeGeometry(shape);geo.rotateX(-Math.PI/2);
-  const pos=geo.getAttribute('position');for(let i=0;i<pos.count;i++){const w=new THREE.Vector3(pos.getX(i)+cx,0,-pos.getY(i)+cz),g=worldToGeo(w.x,w.z);pos.setY(i,terrainY(g.lat,g.lon)-.15);}pos.needsUpdate=true;geo.computeVertexNormals();
+  const pos=geo.getAttribute('position');for(let i=0;i<pos.count;i++){const w=new THREE.Vector3(pos.getX(i)+cx,0,pos.getZ(i)+cz),g=worldToGeo(w.x,w.z);pos.setY(i,terrainY(g.lat,g.lon)-.15);}pos.needsUpdate=true;geo.computeVertexNormals();
   const colorKey=tags.natural||tags.landuse||tags.leisure||tags.water||'grass';if(!['wood','forest','scrub','grassland','grass','farmland','meadow','orchard','park','water','sand','wetland'].includes(colorKey)){geo.dispose();continue;}const color=mats[colorKey]||0x71865c;
   let bucket=landBuckets.get(color);if(!bucket)landBuckets.set(color,bucket={p:[],i:[]});
   const arr=pos.array,idx=geo.index?geo.index.array:Array.from({length:pos.count},(_,i)=>i),offset=bucket.p.length/3;
   for(const v of arr)bucket.p.push(v);for(const v of idx)bucket.i.push(v+offset);geo.dispose();landcoverCount++;
  }
  for(const [color,b] of landBuckets){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3));g.setIndex(b.i);g.computeVertexNormals();const material=new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,transparent:true,opacity:.32});group.add(new THREE.Mesh(g,material));}
- const treeRecords=[],trees=land?.t||[],rows=land?.tr||[];
+ const treeRecords=[],trees=land?.t||[],rows=land?.tr||[],waterFeatures=(roads||[]).filter(f=>f.tags?.natural==='water'||f.tags?.water);
  for(const tr of trees)treeRecords.push([tr.lat,tr.lon]);
  for(const row of rows)for(let i=0;i+3<row.length;i+=2){const a=geoToWorld(row[i],row[i+1]),b=geoToWorld(row[i+2],row[i+3]),d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.max(1,Math.ceil(d/7));for(let j=0;j<n;j++){const u=j/n;treeRecords.push([row[i]+(row[i+2]-row[i])*u,row[i+1]+(row[i+3]-row[i+1])*u]);}}
  const treePositions=[];
  for(const [lat,lon] of treeRecords){
-  let w=geoToWorld(lat,lon),road=nearestRoadAt(w.x,w.z,roads||[]);const insideBuilding=buildingPolygons.some(b=>pointInPolygon2D(w.x,w.z,b.points));
+  let w=geoToWorld(lat,lon),road=nearestRoadAt(w.x,w.z,roads||[]);const insideBuilding=!!findBuildingAt(w.x,w.z,buildingPolygons,buildingGrid);
   const geo=worldToGeo(w.x,w.z);if(insideBuilding)continue;
   // Water polygons are checked against OSM water-area ways in the road tile.
-  let inWater=false;for(const feature of (roads||[])){if(!(feature.tags?.natural==='water'||feature.tags?.water)||feature.geometry?.length<4)continue;const poly=feature.geometry.map(p=>geoToWorld(p.lat,p.lon));if(pointInPolygon2D(w.x,w.z,poly)){inWater=true;break;}}
+  let inWater=false;for(const feature of waterFeatures){if(feature.geometry?.length<4)continue;const poly=feature.geometry.map(p=>geoToWorld(p.lat,p.lon));if(pointInPolygon2D(w.x,w.z,poly)){inWater=true;break;}}
   if(inWater)continue;
   if(road&&road.distance<road.width*.5+.8){
    const plus=roadSideClear(w.x,w.z,road.nx,road.nz,1,roads||[],road.way),minus=roadSideClear(w.x,w.z,road.nx,road.nz,-1,roads||[],road.way);if(!plus&&!minus)continue;const side=plus?1:-1;
@@ -709,7 +724,7 @@ async function loadRoadsideDetails(tile){
    const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();if(Array.isArray(data))features.push(...data);
   }
   const detail=await buildRoadsideBuildingTile(tile.iy,tile.ix,features);
-  const roadsideStart=performance.now();const extra=await addRealRoadsideLayers(detail.group,tile.iy,tile.ix,detail.buildingPolygons);Object.assign(detail,extra);detail.roadsideBuildMs=Math.round(performance.now()-roadsideStart);
+  const roadsideStart=performance.now();const extra=await addRealRoadsideLayers(detail.group,tile.iy,tile.ix,detail.buildingPolygons,detail.buildingGrid);Object.assign(detail,extra);detail.roadsideBuildMs=Math.round(performance.now()-roadsideStart);
   if(detail.buildingCount||detail.poiCount||detail.treeCount||detail.landcoverCount){scene.add(detail.group);loadedRoadsideTiles.set(tile.key,detail);}else emptyRoadsideTiles.add(tile.key);
   const totals=[...loadedRoadsideTiles.values()].reduce((a,v)=>{for(const k of ['buildingCount','poiCount','fuelCount','restaurantCount','shopCount','tollCount','treeCount','landcoverCount'])a[k]=(a[k]||0)+(v[k]||0);return a;},{});
   window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),...totals,movedPoiCount:roadsideBuildStats.movedPoiCount,skippedSyntheticPoiCount:roadsideBuildStats.skippedSyntheticPoiCount,movedTreeCount:roadsideBuildStats.movedTreeCount||0,roadsideBuildMs:detail.roadsideBuildMs};
