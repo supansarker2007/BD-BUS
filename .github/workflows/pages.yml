@@ -29,8 +29,11 @@ jobs:
       - name: Validate tile builder syntax
         run: python -m py_compile tools/build-bd-osm-tiles.py
       - name: Download Geofabrik Bangladesh OSM extract
+        id: osm
+        continue-on-error: true
         run: curl -L --fail --retry 8 --retry-all-errors --retry-connrefused --retry-delay 10 --connect-timeout 30 --max-time 1200 -o bangladesh-latest.osm.pbf https://download.geofabrik.de/asia/bangladesh-latest.osm.pbf
       - name: Compile compact Bangladesh road tiles
+        if: steps.osm.outcome == 'success'
         run: |
           python tools/build-bd-osm-tiles.py bangladesh-latest.osm.pbf map-data
           python - <<'PY'
@@ -47,30 +50,40 @@ jobs:
           print(f"Total compressed map data: {m['mapDataSizeBytes']:,} bytes ({m['mapDataSizeBytes']/1024/1024:.2f} MiB) | build: {m['buildSeconds']} s")
           assert m["mapDataSizeBytes"] < 800*1024*1024, "Compressed map data exceeds 200 MiB"
           PY
-      - name: Optional mobile landscape map tile smoke test
-        continue-on-error: true
+      - name: Find latest successful Pages artifact for map-data fallback
+        id: previous
+        if: steps.osm.outcome != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RUN_ID=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/pages.yml/runs?status=success&per_page=10" --jq '.workflow_runs[] | select(.id != env.GITHUB_RUN_ID) | .id' | head -n 1)
+          test -n "$RUN_ID"
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+      - name: Restore last deployed OSM map-data artifact
+        if: steps.osm.outcome != 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          path: /tmp/previous-pages
+          run-id: ${{ steps.previous.outputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Extract previous map-data without reverting current app code
+        if: steps.osm.outcome != 'success'
+        run: |
+          mkdir -p /tmp/previous-site
+          tar -xf /tmp/previous-pages/artifact.tar -C /tmp/previous-site
+          test -f /tmp/previous-site/map-data/manifest.json
+          cp -a /tmp/previous-site/map-data ./map-data
+          echo "Using previously deployed OSM tiles; Geofabrik download was unavailable."
+      - name: Required mobile landscape map tile smoke test
         timeout-minutes: 12
         run: |
-          set +e
-          timeout 180 npm install --no-save playwright
-          if [ $? -ne 0 ]; then
-            echo "::warning::Playwright installation failed or timed out; continuing to Pages deployment."
-            exit 0
-          fi
-          timeout 300 npx playwright install --with-deps chromium
-          if [ $? -ne 0 ]; then
-            echo "::warning::Chromium installation failed or timed out; continuing to Pages deployment."
-            exit 0
-          fi
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
           python -m http.server 4173 >/tmp/bd-bus-http.log 2>&1 &
           SERVER_PID=$!
           trap 'kill $SERVER_PID || true' EXIT
-          timeout 180 node tools/mobile-map-smoke.mjs
-          TEST_STATUS=$?
-          if [ $TEST_STATUS -ne 0 ]; then
-            echo "::warning::Optional map smoke test failed or timed out (exit $TEST_STATUS); build succeeded, so deployment will continue."
-            exit 0
-          fi
+          timeout 300 node tools/mobile-map-smoke.mjs
       - name: Remove source extract from published site
         run: |
           rm -f bangladesh-latest.osm.pbf osm-road-tiles.sqlite
