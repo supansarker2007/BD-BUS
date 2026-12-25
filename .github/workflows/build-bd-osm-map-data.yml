@@ -1,5 +1,10 @@
 name: Build Bangladesh OSM map data
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/build-bd-osm-tiles.py'
+      - '.github/workflows/build-bd-osm-map-data.yml'
   workflow_dispatch:
   schedule:
     - cron: "30 3 * * 1"
