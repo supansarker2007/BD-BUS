@@ -485,6 +485,10 @@ const BD_BOUNDS={south:20.55,north:26.65,west:88.0,east:92.75};
 const MAP_TILE=.05;
 const loadedRoadTiles=new Map(),loadingRoadTiles=new Set(),roadTileQueue=[];
 let roadTileWorker=false,roadTileTotal=0,roadSegmentTotal=0;
+function updateRoadSegmentCounter(){
+ roadSegmentTotal=[...loadedRoadTiles.values()].reduce((sum,tile)=>sum+(tile.segments||0),0);
+ const counter=document.getElementById('mapChunks');if(counter)counter.textContent=roadSegmentTotal.toLocaleString();
+}
 function worldToGeo(x,z){return {lat:MAP_CENTER.lat-z/111000,lon:MAP_CENTER.lon+x/(102000*Math.cos(MAP_CENTER.lat*Math.PI/180))};}
 function tileKey(iy,ix){return iy+':'+ix;}
 function visibleTileKeys(){
@@ -520,7 +524,7 @@ async function fetchStaticOsmTile(iy,ix){
  return data;
 }
 async function fetchRoadTile(iy,ix){return fetchStaticOsmTile(iy,ix);}
-const loadedRoadsideTiles=new Map(),loadingRoadsideTiles=new Set();
+const loadedRoadsideTiles=new Map(),loadingRoadsideTiles=new Set(),emptyRoadsideTiles=new Set();
 function tileBounds(iy,ix){
  const south=Math.max(BD_BOUNDS.south,iy*MAP_TILE),north=Math.min(BD_BOUNDS.north,(iy+1)*MAP_TILE);
  const west=Math.max(BD_BOUNDS.west,ix*MAP_TILE),east=Math.min(BD_BOUNDS.east,(ix+1)*MAP_TILE);
@@ -557,12 +561,13 @@ async function buildRoadsideBuildingTile(iy,ix,features){
  return {group,buildingCount};
 }
 async function loadRoadsideDetails(tile){
- if(loadedRoadsideTiles.has(tile.key)||loadingRoadsideTiles.has(tile.key))return;
+ if(loadedRoadsideTiles.has(tile.key)||loadingRoadsideTiles.has(tile.key)||emptyRoadsideTiles.has(tile.key))return;
  loadingRoadsideTiles.add(tile.key);
  try{
   const features=await fetchRoadsideTile(tile.iy,tile.ix);
+  if(!features.length){emptyRoadsideTiles.add(tile.key);return;}
   const detail=await buildRoadsideBuildingTile(tile.iy,tile.ix,features.slice(0,60));
-  if(detail.buildingCount)loadedRoadsideTiles.set(tile.key,detail);
+  if(detail.buildingCount)loadedRoadsideTiles.set(tile.key,detail);else emptyRoadsideTiles.add(tile.key);
  }catch(err){console.warn('Nearby buildings unavailable',tile.key,err);}
  finally{loadingRoadsideTiles.delete(tile.key);}
 }
@@ -638,9 +643,8 @@ async function buildRoadTile(iy,ix,elements){
 async function pumpRoadTiles(){
  if(roadTileWorker)return;roadTileWorker=true;
  try{while(roadTileQueue.length){const t=roadTileQueue.shift();if(loadedRoadTiles.has(t.key)||loadingRoadTiles.has(t.key))continue;loadingRoadTiles.add(t.key);
-  try{const elements=await fetchRoadTile(t.iy,t.ix);const built=await buildRoadTile(t.iy,t.ix,elements);loadedRoadTiles.set(t.key,built);roadTileTotal++;roadSegmentTotal+=built.segments;
-   const stat=document.getElementById('mapArea');if(stat)stat.textContent='Bangladesh map · '+roadSegmentTotal.toLocaleString()+' road sections · '+built.buildingCount+' buildings · '+built.areaCount+' land areas';
-   const counter=document.getElementById('mapChunks');if(counter)counter.textContent=roadSegmentTotal.toLocaleString();
+  try{const elements=await fetchRoadTile(t.iy,t.ix);const built=await buildRoadTile(t.iy,t.ix,elements);loadedRoadTiles.set(t.key,built);roadTileTotal++;updateRoadSegmentCounter();
+   const stat=document.getElementById('mapArea');if(stat)stat.textContent='Bangladesh map · '+roadSegmentTotal.toLocaleString()+' drawn road sections';
   }catch(err){console.warn('Road tile failed',t.key,err);const status=document.getElementById('mapArea');if(status)status.textContent='Some map tiles could not load; pan to retry. '+err.message;}
   finally{loadingRoadTiles.delete(t.key);}
   await new Promise(resolve=>setTimeout(resolve,350));
@@ -652,6 +656,7 @@ function trimLoadedRoadTiles(){
  for(const entry of ranked.slice(3)){disposeRoadTile(entry.item.group);loadedRoadTiles.delete(entry.key);}
  const detailRanked=[...loadedRoadsideTiles.entries()].map(([key,item])=>{const [iy,ix]=key.split(':').map(Number);return {key,item,d:(iy-cy)*(iy-cy)+(ix-cx)*(ix-cx)};}).sort((a,b)=>a.d-b.d);
  for(const entry of detailRanked.slice(1)){disposeRoadTile(entry.item.group);loadedRoadsideTiles.delete(entry.key);}
+ updateRoadSegmentCounter();
 }
 function requestVisibleRoadTiles(){
  requestSatelliteTiles();
