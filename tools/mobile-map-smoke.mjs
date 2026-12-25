@@ -33,12 +33,18 @@ try {
   if (tileResponses.buildings !== 200) throw new Error('Dhaka building tile did not return HTTP 200: ' + tileResponses.buildings);
   if (pageErrors.length) throw new Error('Browser page errors: ' + pageErrors.join(' | '));
   const result = await page.locator('#mapArea').textContent();
+  const diagnostics = await page.evaluate(() => window.__BD_MAP_DIAGNOSTICS || null);
+  if (!diagnostics || diagnostics.terrainSamples < 2 || diagnostics.roadSegments < 1) {
+    throw new Error('Terrain-draped road geometry diagnostics missing: ' + JSON.stringify(diagnostics));
+  }
   console.log(JSON.stringify({
     viewport: '869x400 landscape mobile',
     orientationOverlay: await page.locator('#rotate').evaluate(el => getComputedStyle(el).display),
     roadTileStatus: tileResponses.roads,
     buildingTileStatus: tileResponses.buildings,
     mapStatus: result,
+    terrainDraping: { sampledVertices: diagnostics.terrainSamples, roadSegments: diagnostics.roadSegments },
+    bridges: { spans: diagnostics.bridgeCount, supports: diagnostics.bridgeSupportCount },
     pageErrors
   }));
 } finally {
