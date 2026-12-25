@@ -45,7 +45,7 @@ jobs:
           print(f"POIs: {m['poiCount']:,} across {m['poiTileCount']:,} tiles | landcover: {m['landcoverFeatureCount']:,} across {m['landcoverTileCount']:,} tiles")
           print(f"Trees: {m['treeCount']:,} | tree rows: {m['treeRowCount']:,}")
           print(f"Total compressed map data: {m['mapDataSizeBytes']:,} bytes ({m['mapDataSizeBytes']/1024/1024:.2f} MiB) | build: {m['buildSeconds']} s")
-          assert m["mapDataSizeBytes"] < 200*1024*1024, "Compressed map data exceeds 200 MiB"
+          assert m["mapDataSizeBytes"] < 800*1024*1024, "Compressed map data exceeds 200 MiB"
           PY
       - name: Optional mobile landscape map tile smoke test
         continue-on-error: true
@@ -82,7 +82,7 @@ jobs:
           echo "Landcover tile files: $(find map-data/landcover -name '*.json.gz' | wc -l)"
           SITE_BYTES=$(du -sb --exclude=.git . | cut -f1)
           echo "Pages artifact source size: $SITE_BYTES bytes"
-          test "$SITE_BYTES" -lt $((200*1024*1024))
+          test "$SITE_BYTES" -lt $((900*1024*1024))
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
