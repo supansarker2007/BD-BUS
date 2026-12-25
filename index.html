@@ -279,7 +279,7 @@ const roadMaterials={
  unpaved:new THREE.MeshStandardMaterial({color:0x927b5c,roughness:1,metalness:0,transparent:false,opacity:1,depthWrite:true}),
  shoulder:new THREE.MeshStandardMaterial({color:0x62635d,roughness:1,metalness:0,transparent:false,opacity:1,depthWrite:true}),
  water:new THREE.MeshStandardMaterial({color:0x287f9b,roughness:.25,metalness:.04}),
- building:[0x9b4638,0x684238,0x9da3a3,0xc3c8c8,0x59636e,0x263f67,0x648b83,0x47734e,0x9c443d,0xb86a4c,0xe1d1ad,0xc9c8bd,0x79513d,0x633746,0xc49a36,0xf0eee5].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.92,vertexColors:true})),
+ building:[0x9b4638,0x684238,0x9da3a3,0xc3c8c8,0x59636e,0x263f67,0x648b83,0x47734e,0x9c443d,0xb86a4c,0xe1d1ad,0xc9c8bd,0x79513d,0x633746,0xc49a36,0xf0eee5].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.92})),
  buildingBatchMaterial:new THREE.MeshStandardMaterial({color:0xffffff,roughness:.92,vertexColors:true}),
  landcover:{field:new THREE.MeshBasicMaterial({color:0x7d9b55,transparent:true,opacity:.12,depthWrite:false,side:THREE.DoubleSide}),forest:new THREE.MeshBasicMaterial({color:0x315f3b,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide}),built:new THREE.MeshBasicMaterial({color:0xb49b78,transparent:true,opacity:.09,depthWrite:false,side:THREE.DoubleSide}),water:new THREE.MeshBasicMaterial({color:0x287fbd,transparent:true,opacity:.22,depthWrite:false,side:THREE.DoubleSide})}
 };
@@ -843,7 +843,7 @@ async function loadRoadsideDetails(tile){
 }
 
 function disposeRoadTile(group){
- scene.remove(group);if(group.userData?.signTextureCache){for(const tex of group.userData.signTextureCache.values())tex.dispose();group.userData.signTextureCache.clear();}group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==roadMaterials.asphalt&&o.material!==roadMaterials.concrete&&o.material!==roadMaterials.unpaved&&o.material!==roadMaterials.shoulder&&o.material!==roadMaterials.water&&!roadMaterials.building.includes(o.material)&&Array.isArray(o.material)===false){if(o.material.map)o.material.map.dispose();o.material.dispose?.();}});
+ scene.remove(group);if(group.userData?.signTextureCache){for(const tex of group.userData.signTextureCache.values())tex.dispose();group.userData.signTextureCache.clear();}group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==roadMaterials.asphalt&&o.material!==roadMaterials.concrete&&o.material!==roadMaterials.unpaved&&o.material!==roadMaterials.shoulder&&o.material!==roadMaterials.water&&o.material!==roadMaterials.buildingBatchMaterial&&!roadMaterials.building.includes(o.material)&&Array.isArray(o.material)===false){if(o.material.map)o.material.map.dispose();o.material.dispose?.();}});
 }
 async function buildRoadTile(iy,ix,elements){
  await prepareDemForOsmTile(iy,ix);
@@ -1031,8 +1031,10 @@ async function buildRoadTile(iy,ix,elements){
   for(let i=1;i<pts.length;i++)shape.lineTo(pts[i].x-cx,-(pts[i].z-cz));shape.closePath();
   const levels=parseMeters(way.tags['building:levels']),taggedHeight=parseMeters(way.tags.height),height=THREE.MathUtils.clamp(taggedHeight||((levels||2.2)*3.1),3,75);
   const geometry=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1});geometry.rotateX(-Math.PI/2);
-  const material=roadMaterials.building[buildingCount%roadMaterials.building.length],centerGeo=worldToGeo(cx,cz);
-  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(cx,terrainY(centerGeo.lat,centerGeo.lon),cz);group.add(mesh);buildingCount++;
+  const centerGeo=worldToGeo(cx,cz),roofColour=buildingRoofColour(way.tags||{},way.id||String(cx)+':'+String(cz)),positions=geometry.getAttribute('position'),colours=[];
+  for(let vi=0;vi<positions.count;vi++){const t=THREE.MathUtils.clamp(positions.getY(vi)/Math.max(1,height),0,1),shade=t>.985?1:(.70-.12*(1-t));colours.push(roofColour.r*shade,roofColour.g*shade,roofColour.b*shade);}
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
+  const mesh=new THREE.Mesh(geometry,buildingBatchMaterial);mesh.position.set(cx,terrainY(centerGeo.lat,centerGeo.lon),cz);group.add(mesh);buildingCount++;
  }
  group.userData={terrainSamples:terrainSampleCount,bridgeCount,bridgeSupportCount,roadSegments:segments};
  window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),terrainSamples:terrainSampleCount,bridgeCount,footbridgeCount,flyoverCount,bridgeSupportCount,roadSegments:segments};
