@@ -34,7 +34,7 @@
 <script>
 window.addEventListener('error',function(e){
  const box=document.getElementById('bootError');
- if(box){box.textContent='Unable to start game: '+(e.message||'graphics module failed to load');const start=document.getElementById('start');if(start)start.style.display='grid';}
+ if(box){box.textContent='Unable to start game: '+(e.message||'graphics module failed to load')+(e.filename?' · '+e.filename:'')+(e.lineno?' · line '+e.lineno:'');const start=document.getElementById('start');if(start)start.style.display='grid';}
 });
 window.addEventListener('unhandledrejection',function(e){
  const box=document.getElementById('bootError');
@@ -42,7 +42,18 @@ window.addEventListener('unhandledrejection',function(e){
 });
 </script>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+let THREE;
+try {
+ THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+} catch(primaryError) {
+ try {
+  THREE=await import('https://unpkg.com/three@0.160.0/build/three.module.js');
+ } catch(fallbackError) {
+  const box=document.getElementById('bootError');
+  if(box){box.textContent='Graphics library could not load. Check connection and reload.';document.getElementById('start').style.display='grid';}
+  throw fallbackError;
+ }
+}
 // Performance profile: prioritize frame time on mobile; 120 FPS requires a 120 Hz display and thermal headroom.
 const perfProfile=(()=>{
  const gl=document.createElement('canvas').getContext('webgl2')||document.createElement('canvas').getContext('webgl');
