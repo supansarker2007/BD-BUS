@@ -529,7 +529,7 @@ function finishBuildingBlock(block){
 }
 async function buildRoadsideBuildingTile(iy,ix,features){
  roadsideBuildStartedAt=performance.now();await prepareDemForOsmTile(iy,ix);
- const root=new THREE.Group(),blocks=new Map();let buildingCount=0;
+ const root=new THREE.Group(),blocks=new Map(),buildingGrid=new Map();let buildingCount=0;
  root.userData.buildingPolygons=[];
  for(const way of features){
   const flat=way.g||[],tags=way.t||{};if(flat.length<8)continue;
@@ -659,7 +659,7 @@ function makePoiBatches(group,roads,buildingPolygons,buildingGrid,pois){
    {const r=nearestRoadAt(x,z,roads),rot=r?Math.atan2(r.nx,r.nz):0,front=r?{x:x+r.nx*1.4,z:z+r.nz*1.4}:{x,z:z+1.4};pushBox('awning',Math.min(8,Math.max(3,depth)),.18,1.4,front.x,y+Math.max(2,poly.height||4),front.z,rot);}
   }
   if(!group.userData.colliders)group.userData.colliders=[];
-  if(!poly)group.userData.colliders.push({x,z,halfW:depth*.7,halfD:depth*.55,poi:true});
+  if(!poly){const clearPoiRoad=nearestRoadAt(x,z,roads);if(!clearPoiRoad||clearPoiRoad.distance>=clearPoiRoad.width*.5+.8)group.userData.colliders.push({x,z,halfW:depth*.7,halfD:depth*.55,poi:true});}
  }
  for(const [cat,b] of batches){if(!b.p.length)continue;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3));g.setIndex(b.i);g.computeVertexNormals();group.add(new THREE.Mesh(g,mats[cat]||mats.base));}
  boxGeo.dispose();cylGeo.dispose();
@@ -703,6 +703,7 @@ async function addRealRoadsideLayers(group,iy,ix,buildingPolygons=[],buildingGri
    const plus=roadSideClear(w.x,w.z,road.nx,road.nz,1,roads||[],road.way),minus=roadSideClear(w.x,w.z,road.nx,road.nz,-1,roads||[],road.way);if(!plus&&!minus)continue;const side=plus?1:-1;
    const offset=road.width*.5+2.3;w={x:road.x+road.nx*side*offset,z:road.z+road.nz*side*offset};roadsideBuildStats.movedTreeCount=(roadsideBuildStats.movedTreeCount||0)+1;
   }
+  const clearTreeRoad=nearestRoadAt(w.x,w.z,roads||[]);if(clearTreeRoad&&clearTreeRoad.distance<clearTreeRoad.width*.5+.8)continue;
   treePositions.push(w);if(!group.userData.colliders)group.userData.colliders=[];group.userData.colliders.push({x:w.x,z:w.z,halfW:.4,halfD:.4,tree:true});
  }
  if(treePositions.length){const trunkGeo=new THREE.CylinderGeometry(.12,.2,2.2,5),crownGeo=new THREE.ConeGeometry(1.35,3.5,6),trunkMat=roadsideMaterial(0x725238),leafMat=roadsideMaterial(0x397044),trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,treePositions.length),crowns=new THREE.InstancedMesh(crownGeo,leafMat,treePositions.length),dummy=new THREE.Object3D();
