@@ -745,7 +745,7 @@ async function buildRoadTile(iy,ix,elements){
   const total=cumulative[cumulative.length-1];
   if(isFoot){
    footbridgeCount++;
-   const ramp=Math.min(42,Math.max(24,total*.42)),deckHeight=5.25;
+   const ramp=Math.min(42,Math.max(24,total*.42)),deckHeight=4.55;
    const pts=basePts.map((p,i)=>{const from=Math.min(1,cumulative[i]/Math.max(1,ramp)),to=Math.min(1,(total-cumulative[i])/Math.max(1,ramp)),lift=deckHeight*Math.min(smooth01(from),smooth01(to));return new THREE.Vector3(p.x,p.y+ROAD_CLEARANCE+lift,p.z);});
    pushStripData(batches.footDeck,pts,width,.08);
    pushVerticalSide(batches.footRails,pts,width*.5+.06,.09,1.0);
@@ -757,7 +757,7 @@ async function buildRoadTile(iy,ix,elements){
    bridgeCount++;
    const isFlyover=tags.bridge==='viaduct'||tags.bridge==='flyover'||Number(tags.layer||0)>=1||total>80;
    if(isFlyover)flyoverCount++;
-   const deckHeight=isFlyover?5.8:2.5;
+   const deckHeight=isFlyover?5.2:1.9;
    const ramp=isFlyover?Math.min(100,Math.max(60,total*.42)):Math.min(24,Math.max(15,total*.42));
    pts=basePts.map((p,i)=>{
     const from=smooth01(cumulative[i]/Math.max(1,ramp)),to=smooth01((total-cumulative[i])/Math.max(1,ramp));
