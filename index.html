@@ -907,7 +907,7 @@ function addNpcCarsToRoadTile(group,roads){
   const car=new THREE.Group(),body=new THREE.Mesh(npcBodyGeometry,npcBodyMaterial),cabin=new THREE.Mesh(npcCabinGeometry,npcCabinMaterial);
   body.position.y=.72;cabin.position.set(0,1.38,-.2);car.add(body,cabin);
   for(const x of [-.88,.88])for(const z of [-1.22,1.22]){const wheel=new THREE.Mesh(npcWheelGeometry,npcWheelMaterial);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.35,z);car.add(wheel);}
-  car.userData.wheelOffsets=[{x:-.88,z:-1.22},{x:.88,z:-1.22},{x:-.88,z:1.22},{x:.88,z:1.22}];group.add(car);const record={mesh:car,points,distance:(item.h%1000)/1000*length,length,baseSpeed:7+(item.h%35)/10,speed:0,maxSpeed:11,way:item.w,group};
+  car.userData.wheelOffsets=[{x:-.88,z:-1.22},{x:.88,z:-1.22},{x:-.88,z:1.22},{x:.88,z:1.22}];group.add(car);const record={mesh:car,points,distance:(item.h%1000)/1000*length,length,baseSpeed:7+(item.h%35)/10,speed:0,maxSpeed:11,direction:1,way:item.w,group};
   group.userData.npcCars.push(record);npcCars.push(record);
  }
 }
@@ -915,10 +915,10 @@ function updateNpcTraffic(dt){
  for(let i=npcCars.length-1;i>=0;i--){
   const npc=npcCars[i];if(!npc.group.parent){npcCars.splice(i,1);continue;}
   const state=getVehicleSurfaceState(npc.mesh.position.x,npc.mesh.position.z,npc.mesh,npc.mesh.rotation.y),physics=state.physics;let blocked=false;for(const detail of loadedRoadsideTiles.values())for(const barrier of detail.group?.userData?.barrierColliders||[])if(Math.hypot(npc.mesh.position.x-barrier.x,npc.mesh.position.z-barrier.z)<barrier.radius+3.5)blocked=true;const target=blocked?0:npc.baseSpeed*physics.maxSpeed;
-  npc.speed=THREE.MathUtils.damp(npc.speed,target,2*physics.acceleration,dt);npc.distance=(npc.distance+npc.speed*dt)%npc.length;
+  npc.speed=THREE.MathUtils.damp(npc.speed,target,2*physics.acceleration,dt);npc.distance+=npc.speed*dt*npc.direction;if(npc.distance>=npc.length){npc.distance=npc.length;npc.direction=-1;}else if(npc.distance<=0){npc.distance=0;npc.direction=1;}
   let d=npc.distance,seg=0;while(seg<npc.points.length-2){const a=npc.points[seg],b=npc.points[seg+1],len=Math.hypot(b.x-a.x,b.z-a.z);if(d<=len)break;d-=len;seg++;}
-  const a=npc.points[seg],b=npc.points[Math.min(seg+1,npc.points.length-1)],len=Math.hypot(b.x-a.x,b.z-a.z)||1,t=THREE.MathUtils.clamp(d/len,0,1),nx=-(b.z-a.z)/len,nz=(b.x-a.x)/len,lane=roadWidth(npc.way.tags||{})>6?1.1:.45,x=THREE.MathUtils.lerp(a.x,b.x,t)+nx*lane,z=THREE.MathUtils.lerp(a.z,b.z,t)+nz*lane,geo=worldToGeo(x,z);
-  npc.mesh.position.set(x,terrainY(geo.lat,geo.lon)+Math.sin(performance.now()*.02)*physics.bumpiness*.015,z);npc.mesh.rotation.y=Math.atan2(b.x-a.x,-(b.z-a.z));
+  const a=npc.points[seg],b=npc.points[Math.min(seg+1,npc.points.length-1)],len=Math.hypot(b.x-a.x,b.z-a.z)||1,t=THREE.MathUtils.clamp(d/len,0,1),nx=-(b.z-a.z)/len*npc.direction,nz=(b.x-a.x)/len*npc.direction,lane=roadWidth(npc.way.tags||{})>6?1.1:.45,x=THREE.MathUtils.lerp(a.x,b.x,t)+nx*lane,z=THREE.MathUtils.lerp(a.z,b.z,t)+nz*lane,geo=worldToGeo(x,z);
+  npc.mesh.position.set(x,terrainY(geo.lat,geo.lon)+Math.sin(performance.now()*.02)*physics.bumpiness*.015,z);npc.mesh.rotation.y=Math.atan2((b.x-a.x)*npc.direction,-(b.z-a.z)*npc.direction);
  }
 }
 window.BD_NPC_TRAFFIC=npcCars;
