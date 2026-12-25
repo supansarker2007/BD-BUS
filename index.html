@@ -417,7 +417,9 @@ async function pumpRoadTiles(){
  }}finally{roadTileWorker=false;}
 }
 function requestVisibleRoadTiles(){
- const wanted=visibleTileKeys();for(const t of wanted)if(!loadedRoadTiles.has(t.key)&&!loadingRoadTiles.has(t.key)&&!roadTileQueue.some(q=>q.key===t.key))roadTileQueue.push(t);
+ const wanted=visibleTileKeys(),wantedKeys=new Set(wanted.map(t=>t.key));
+ for(let i=roadTileQueue.length-1;i>=0;i--)if(!wantedKeys.has(roadTileQueue[i].key))roadTileQueue.splice(i,1);
+ for(const t of wanted)if(!loadedRoadTiles.has(t.key)&&!loadingRoadTiles.has(t.key)&&!roadTileQueue.some(q=>q.key===t.key))roadTileQueue.push(t);
  roadTileQueue.sort((a,b)=>a.distance-b.distance);pumpRoadTiles();
  for(const [key,item] of loadedRoadTiles){const [iy,ix]=key.split(':').map(Number),p=worldToGeo(mapFocusX,mapFocusZ),cy=Math.floor(p.lat/MAP_TILE),cx=Math.floor(p.lon/MAP_TILE);if(Math.abs(iy-cy)>4||Math.abs(ix-cx)>4){disposeRoadTile(item.group);loadedRoadTiles.delete(key);}}
 }
