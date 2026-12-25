@@ -370,7 +370,7 @@ function tileYToLat(y,z){return THREE.MathUtils.radToDeg(Math.atan(Math.sinh(Mat
     const px=THREE.MathUtils.clamp(Math.floor((lonToTileX(lon,DEM_ZOOM)-dx)*dem.width),0,dem.width-1);
     const py=THREE.MathUtils.clamp(Math.floor((latToTileY(lat,DEM_ZOOM)-dy)*dem.height),0,dem.height-1);
     const k=(py*dem.width+px)*4,elevation=(dem.pixels[k]*256+dem.pixels[k+1]+dem.pixels[k+2]/256)-32768;
-    pos.setZ(i,0);pos.setY(i,(elevation-dem.base)*.28-.45);
+    pos.setZ(i,(elevation-dem.base)*.28-.45);
    }
    pos.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingSphere();
    const old=mesh.geometry;mesh.geometry=geometry;old.dispose();
