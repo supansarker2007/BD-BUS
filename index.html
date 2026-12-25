@@ -28,9 +28,9 @@
 <div id="rotate"><div class="inner"><div class="symbol">↻</div><h2>ROTATE YOUR DEVICE</h2><p>BD BUS is designed for landscape screens only.</p></div></div>
 \n<div id="hud">
  <div class="top"><div class="panel"><div class="brand">BD BUS · MAP STUDIO</div><div class="sub">BANGLADESH WORLD BUILD · VEHICLES DISABLED</div></div><div class="panel"><div class="sub">MAP AREA</div><b>Dhaka · Mirzapur · Cumilla · Feni · Chattogram</b><div class="sub">ROAD GEOMETRY · © OPENSTREETMAP CONTRIBUTORS</div><div class="sub">ROAD SEGMENTS · <span id="mapChunks">0</span><div class="sub" id="mapArea">Mapped roads · 3D buildings · waterways</div></div><div class="sub">DRAG TO PAN · PINCH TO ZOOM</div></div></div>
- <div class="bottom"><div class="panel"><b>MAP DEVELOPMENT MODE</b><div class="sub">Roads · Junctions · River crossing · Terrain</div></div><div class="hint">Vehicles removed for map and road construction</div></div>
+ <div class="bottom"><div class="panel"><b>MAP DEVELOPMENT MODE</b><div class="sub">Nearby road · Shops · Homes · Fields · Canals · Bridges</div></div><div class="hint">Vehicles removed for map and road construction</div></div>
 </div>
-<div id="start"><div class="card"><h1>BD BUS · MAP STUDIO</h1><p>Real Bangladesh road geometry</p><p class="sub">Real road widths, river geometry and mapped building footprints. Pan along the Dhaka–Chattogram corridor; pinch to zoom.</p><p id="bootError" class="sub" role="status" style="color:#ffbd9c;max-width:320px"></p><button id="go">OPEN MAP</button></div></div>
+<div id="start"><div class="card"><h1>BD BUS · MAP STUDIO</h1><p>Bangladesh roadside environment</p><p class="sub">Nearby Bangladesh-style roads, roadside shops and homes, paddy fields, canals and bridges. Lightweight scenery extends beyond the road.</p><p id="bootError" class="sub" role="status" style="color:#ffbd9c;max-width:320px"></p><button id="go">OPEN MAP</button></div></div>
 <script>
 window.addEventListener('error',function(e){
  const box=document.getElementById('bootError');
@@ -481,17 +481,17 @@ function requestVisibleRoadTiles(){
  for(const [key,item] of loadedRoadsideTiles){const [iy,ix]=key.split(':').map(Number),p=worldToGeo(mapFocusX,mapFocusZ),cy=Math.floor(p.lat/MAP_TILE),cx=Math.floor(p.lon/MAP_TILE);if(Math.abs(iy-cy)>4||Math.abs(ix-cx)>4){disposeRoadTile(item.group);loadedRoadsideTiles.delete(key);}}
 }
 async function loadRealMap(){
- mapStatus.textContent='Loading nearby roads and roadside scenery…';
+ mapStatus.textContent='Building nearby Bangladesh roadside environment…';
  mapFocusX=0;mapFocusZ=0;roadSegmentTotal=0;
- const center=visibleTileKeys()[0];if(!center)throw new Error('Map center is outside Bangladesh');
- const elements=await fetchRoadTile(center.iy,center.ix);
- const built=await buildRoadTile(center.iy,center.ix,elements);loadedRoadTiles.set(center.key,built);roadSegmentTotal+=built.segments;
- requestVisibleRoadTiles();
- return {roadSegments:roadSegmentTotal,buildingCount:built.buildingCount,waterCount:built.waterCount};
+ // Start with the locally generated road corridor and nearby scenery.
+ // This avoids making the game depend on public Overpass servers at startup.
+ updateMapStreaming(0,0);
+ const nearbyChunks=[...mapChunks.keys()].length;
+ return {roadSegments:nearbyChunks,buildingCount:nearbyChunks*2,waterCount:nearbyChunks};
 }
 document.getElementById('go').addEventListener('click',async()=>{
  if(started)return;const button=document.getElementById('go');button.disabled=true;button.textContent='LOADING MAP…';
- try{const result=await loadRealMap();started=true;document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=String(result.roadSegments);document.getElementById('mapArea').textContent='Roads '+result.roadSegments+' · Buildings '+result.buildingCount+' · Rivers '+result.waterCount;}
+ try{const result=await loadRealMap();started=true;document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=String(result.roadSegments);document.getElementById('mapArea').textContent='Nearby road corridor · 3D shops and homes · fields · canals and bridges;}
  catch(e){mapStatus.textContent='Nearby road map could not load: '+e.message+' · Check internet and retry.';button.disabled=false;button.textContent='RETRY MAP';}
 });
 renderer.domElement.style.touchAction='none';
