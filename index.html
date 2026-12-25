@@ -666,7 +666,7 @@ async function buildRoadTile(iy,ix,elements){
  const group=new THREE.Group();
  const footwayEligible=e=>['footway','pedestrian','steps'].includes(e.tags?.highway)&&((e.tags?.bridge&&e.tags.bridge!=='no')||Number(e.tags?.layer||0)>=1);
  const roadClassSet=new Set(['motorway','trunk','primary','secondary','tertiary','motorway_link','trunk_link','primary_link','secondary_link','tertiary_link','unclassified','residential','living_street','service','road','track']);
- const roads=elements.filter(e=>e.tags?.highway&&e.geometry?.length>1&&(roadClassSet.has(e.tags.highway)||footwayEligible(e))),waters=[],buildings=[],areas=[];
+ const roads=elements.filter(e=>e.tags?.highway&&e.geometry?.length>1&&(roadClassSet.has(e.tags.highway)||footwayEligible(e))),waterFeatures=elements.filter(e=>e.geometry?.length>1&&(e.tags?.waterway||e.tags?.natural==='water'||e.tags?.water)),waters=waterFeatures.filter(e=>e.tags?.waterway),buildings=[],areas=[];
  const batches={asphalt:{pos:[],idx:[]},concrete:{pos:[],idx:[]},unpaved:{pos:[],idx:[]},shoulder:{pos:[],idx:[]},water:{pos:[],idx:[]},bridgeDeck:{pos:[],idx:[]},bridgeSides:{pos:[],idx:[]},bridgeBarriers:{pos:[],idx:[]},bridgePiers:{pos:[],idx:[]},footDeck:{pos:[],idx:[]},footRails:{pos:[],idx:[]}};
  const markings=[],centerMarkings=[],edgeLeft={pos:[],idx:[]},edgeRight={pos:[],idx:[]};
  let segments=0,bridgeCount=0,footbridgeCount=0,flyoverCount=0,bridgeSupportCount=0,terrainSampleCount=0;
@@ -691,6 +691,29 @@ async function buildRoadTile(iy,ix,elements){
     const vx=seg.b.x-seg.a.x,vz=seg.b.z-seg.a.z,l2=vx*vx+vz*vz||1;
     const t=THREE.MathUtils.clamp(((x-seg.a.x)*vx+(z-seg.a.z)*vz)/l2,0,1);
     if(Math.hypot(x-(seg.a.x+vx*t),z-(seg.a.z+vz*t))<5)return true;
+   }
+  }
+  return false;
+ };
+ const nearWater=(x,z)=>{
+  const geo=worldToGeo(x,z);
+  for(const feature of waterFeatures){
+   const tags=feature.tags||{},coords=feature.geometry||[];
+   if(coords.length<2)continue;
+   if((tags.natural==='water'||tags.water)&&coords.length>=4){
+    let inside=false;
+    for(let i=0,j=coords.length-1;i<coords.length;j=i++){
+     const xi=coords[i].lon,yi=coords[i].lat,xj=coords[j].lon,yj=coords[j].lat;
+     if(((yi>geo.lat)!==(yj>geo.lat))&&(geo.lon<(xj-xi)*(geo.lat-yi)/(yj-yi+1e-12)+xi))inside=!inside;
+    }
+    if(inside)return true;
+   }
+   const limit=(parseMeters(tags.width)||(tags.waterway==='river'?55:tags.waterway==='canal'?10:4))*.5+3;
+   const pts=coords.map(p=>geoToWorld(p.lat,p.lon));
+   for(let i=1;i<pts.length;i++){
+    const a=pts[i-1],b=pts[i],vx=b.x-a.x,vz=b.z-a.z,l2=vx*vx+vz*vz||1;
+    const t=THREE.MathUtils.clamp(((x-a.x)*vx+(z-a.z)*vz)/l2,0,1);
+    if(Math.hypot(x-(a.x+vx*t),z-(a.z+vz*t))<limit)return true;
    }
   }
   return false;
@@ -757,7 +780,7 @@ async function buildRoadTile(iy,ix,elements){
      const segLen=cumulative[i]-cumulative[i-1],t=segLen>0?(nextPier-cumulative[i-1])/segLen:0;
      const x=THREE.MathUtils.lerp(pts[i-1].x,pts[i].x,t),z=THREE.MathUtils.lerp(pts[i-1].z,pts[i].z,t);
      const lift=THREE.MathUtils.lerp(pts[i-1].y-basePts[i-1].y,pts[i].y-basePts[i].y,t);
-     if(lift>deckHeight*.78&&!nearCrossing(x,z,way)){
+     if(lift>deckHeight*.78&&!nearCrossing(x,z,way)&&!nearWater(x,z)){
       const geo=worldToGeo(x,z),ground=terrainY(geo.lat,geo.lon);
       pushPier(x,z,ground,THREE.MathUtils.lerp(pts[i-1].y,pts[i].y,t)-.65);bridgeSupportCount++;
      }
