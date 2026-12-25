@@ -307,37 +307,111 @@ function updateMapStreaming(busZ,busSpeed=0){
 
 // All roadside scenery is now generated inside moving map chunks.
 const junctionSpacing=200;
-let mapFocusX=0,mapFocusZ=0,mapZoom=1,mapDrag=null,started=false;
-const mapGround=new THREE.Mesh(new THREE.PlaneGeometry(1100,1100),grass);mapGround.rotation.x=-Math.PI/2;mapGround.position.y=-.18;scene.add(mapGround);
+let mapFocusX=0,mapFocusZ=0,mapZoom=.85,mapDrag=null,started=false;
+const MAP_CENTER={lat:23.95,lon:90.35};
+const mapGround=new THREE.Mesh(new THREE.PlaneGeometry(600000,600000),grass);mapGround.rotation.x=-Math.PI/2;mapGround.position.y=-1;scene.add(mapGround);
 const osmRoadLayer=new THREE.Group();scene.add(osmRoadLayer);
 const mapStatus=document.querySelector('#start .sub');
-const osmRoadMats={major:new THREE.MeshStandardMaterial({color:0x34383c,roughness:.96}),minor:new THREE.MeshStandardMaterial({color:0x45494c,roughness:.98})};
-const MAP_CENTER={lat:23.0,lon:91.15};
-function geoToWorld(lat,lon){const x=(lon-MAP_CENTER.lon)*102000*Math.cos(MAP_CENTER.lat*Math.PI/180)*2.2;const z=-(lat-MAP_CENTER.lat)*111000*2.2;return new THREE.Vector3(x,0,z);}
-async function loadRealOSMRoads(){
- const query='[out:json][timeout:90];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|motorway_link|trunk_link|primary_link|secondary_link)$"](22.0,90.2,23.9,92.1););out geom;';
- const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];let data=null,lastError='';
- for(const endpoint of endpoints){try{const response=await fetch(endpoint+'?data='+encodeURIComponent(query),{signal:AbortSignal.timeout(95000)});if(!response.ok)throw new Error('OSM server '+response.status);data=await response.json();if(data.elements?.length)break;}catch(e){lastError=e.message;data=null;}}
- if(!data?.elements?.length)throw new Error(lastError||'No road geometry returned');
- const buckets={major:[],minor:[]};let roadCount=0;
- for(const way of data.elements){const pts=way.geometry;if(!pts||pts.length<2)continue;const kind=way.tags?.highway||'secondary';const major=['motorway','trunk','primary','motorway_link','trunk_link','primary_link'].includes(kind);const width=kind==='motorway'?13:kind==='trunk'?11:kind==='primary'?9:kind==='secondary'?7:kind==='tertiary'?5.5:8;const arr=buckets[major?'major':'minor'];
-  for(let i=1;i<pts.length;i++){const a=geoToWorld(pts[i-1].lat,pts[i-1].lon),b=geoToWorld(pts[i].lat,pts[i].lon);const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.25||len>120)continue;const px=-dz/len*width/2,pz=dx/len*width/2;arr.push(a.x+px,.035,a.z+pz,a.x-px,.035,a.z-pz,b.x+px,.035,b.z+pz,b.x-px,.035,b.z-pz);roadCount++;}
+const roadMaterials={
+ asphalt:new THREE.MeshStandardMaterial({color:0x34383b,roughness:.96}),
+ concrete:new THREE.MeshStandardMaterial({color:0x777b79,roughness:.95}),
+ unpaved:new THREE.MeshStandardMaterial({color:0x806d50,roughness:1}),
+ shoulder:new THREE.MeshStandardMaterial({color:0x8c8878,roughness:1}),
+ water:new THREE.MeshStandardMaterial({color:0x287f9b,roughness:.25,metalness:.04}),
+ building:[0xc7b79a,0xb5a18a,0xd1c7b4,0x9dada9,0xb9b6a8,0xd1b99b].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.92}))
+};
+function geoToWorld(lat,lon){const x=(lon-MAP_CENTER.lon)*102000*Math.cos(MAP_CENTER.lat*Math.PI/180);const z=-(lat-MAP_CENTER.lat)*111000;return new THREE.Vector3(x,0,z);}
+function parseMeters(value){if(!value)return NaN;const m=String(value).match(/[0-9]+(?:\.[0-9]+)?/);return m?Number(m[0]):NaN;}
+function roadWidth(tags){
+ const explicit=parseMeters(tags.width||tags.est_width);
+ if(Number.isFinite(explicit)&&explicit>=2.2&&explicit<=45)return explicit;
+ const lanes=Math.max(1,Math.min(8,parseInt(tags.lanes||'0',10)||0));
+ const type=tags.highway||'unclassified';
+ if(lanes)return lanes*3.65;
+ const defaults={motorway:14.6,trunk:7.3,primary:7.3,secondary:6.2,tertiary:5.5,unclassified:5.5,residential:4.5,service:3.2};
+ return defaults[type]||4.2;
+}
+function addStrip(target,points,width,material,y){
+ const pos=[],idx=[];
+ for(let i=1;i<points.length;i++){
+  const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.5)continue;
+  const nx=-dz/len*width*.5,nz=dx/len*width*.5,base=pos.length/3;
+  pos.push(a.x+nx,y,a.z+nz,a.x-nx,y,a.z-nz,b.x+nx,y,b.z+nz,b.x-nx,y,b.z-nz);
+  idx.push(base,base+2,base+1,base+1,base+2,base+3);
  }
- for(const key of ['minor','major']){const vertices=buckets[key];if(!vertices.length)continue;const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.computeVertexNormals();osmRoadLayer.add(new THREE.Mesh(geometry,osmRoadMats[key]));}
- document.getElementById('mapChunks').textContent=String(roadCount);
- // Remove the synthetic grid and placeholder chunk scenery: only mapped road alignments remain.
+ if(!pos.length)return;
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();target.add(new THREE.Mesh(g,material));
+}
+function addLineSegments(target,vertices,material){
+ if(!vertices.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));target.add(new THREE.LineSegments(g,material));
+}
+async function fetchOSM(){
+ const query='[out:json][timeout:90];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|motorway_link|trunk_link|primary_link|secondary_link)$"](21.8,90.0,24.4,92.2);way["waterway"~"^(river|canal|stream)$"](21.8,90.0,24.4,92.2);way["building"](23.65,90.25,23.92,90.58);way["building"](24.00,90.02,24.22,90.30);way["building"](23.28,91.08,23.58,91.34);way["building"](22.88,91.25,23.12,91.55);way["building"](22.20,91.72,22.52,92.00););out geom;';
+ const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];let lastError='No OSM data returned';
+ for(const endpoint of endpoints){try{const response=await fetch(endpoint+'?data='+encodeURIComponent(query),{signal:AbortSignal.timeout(95000)});if(!response.ok)throw new Error('OSM server '+response.status);const data=await response.json();if(data.elements&&data.elements.length)return data.elements;throw new Error('Empty OSM response');}catch(e){lastError=e.message;}}
+ throw new Error(lastError);
+}
+function addOSMBuildings(ways){
+ let count=0;
+ for(const way of ways){
+  if(!way.tags.building||!way.geometry||way.geometry.length<4||count>=7000)continue;
+  const coords=way.geometry,center=coords.reduce((v,p)=>{v.x+=p.lon;v.z+=p.lat;return v;},{x:0,z:0});center.x/=coords.length;center.z/=coords.length;
+  const origin=geoToWorld(center.z,center.x),shape=new THREE.Shape();
+  coords.forEach((p,i)=>{const v=geoToWorld(p.lat,p.lon);const x=v.x-origin.x,z=v.z-origin.z;if(i===0)shape.moveTo(x,-z);else shape.lineTo(x,-z);});
+  shape.closePath();
+  const levels=parseMeters(way.tags['building:levels']),tagHeight=parseMeters(way.tags.height);
+  const height=Math.max(3,Math.min(48,tagHeight||(levels||(way.tags.building==='commercial'?3:2))*3.1));
+  const geometry=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1});geometry.rotateX(-Math.PI/2);
+  const material=roadMaterials.building[(count*7+coords.length)%roadMaterials.building.length];
+  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(origin.x,0,origin.z);osmRoadLayer.add(mesh);count++;
+ }
+ return count;
+}
+async function loadRealMap(){
+ mapStatus.textContent='Downloading real road, river and building geometry…';
+ const elements=await fetchOSM();
+ const roads=elements.filter(e=>e.tags&&e.tags.highway&&e.geometry&&e.geometry.length>1);
+ const waters=elements.filter(e=>e.tags&&e.tags.waterway&&e.geometry&&e.geometry.length>1);
+ const buildings=elements.filter(e=>e.tags&&e.tags.building&&e.geometry&&e.geometry.length>3);
+ const roadBatches={asphalt:[],concrete:[],unpaved:[],shoulder:[]},markings=[],edgeLines=[];let roadSegments=0;
+ for(const way of roads){
+  const tags=way.tags||{},pts=way.geometry.map(p=>geoToWorld(p.lat,p.lon)),width=roadWidth(tags);
+  const type=tags.surface||'asphalt';
+  const surface=/gravel|ground|dirt|earth|sand|mud/.test(type)?'unpaved':/concrete|paving_stones/.test(type)?'concrete':'asphalt';
+  const shoulderGroup=new THREE.Group();addStrip(shoulderGroup,pts,width+1.8,roadMaterials.shoulder,.015);roadBatches.shoulder.push(...shoulderGroup.children);
+  const roadGroup=new THREE.Group(),bridge=!!(tags.bridge&&tags.bridge!=='no');addStrip(roadGroup,pts,width,roadMaterials[surface],bridge?.28:.055);roadBatches[surface].push(...roadGroup.children);
+  const major=['motorway','trunk','primary','secondary'].includes(tags.highway);
+  if(major){
+   for(let i=1;i<pts.length;i++){
+    const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<8)continue;
+    const nx=-dz/len,nz=dx/len;
+    for(let d=7;d<len;d+=24){const t=d/len,ex=a.x+dx*t,ez=a.z+dz*t,half=2.8;markings.push(ex-nx*half,.09,ez-nz*half,ex+nx*half,.09,ez+nz*half);}
+    edgeLines.push(a.x+nx*width*.48,.085,a.z+nz*width*.48,b.x+nx*width*.48,.085,b.z+nz*width*.48,a.x-nx*width*.48,.085,a.z-nz*width*.48,b.x-nx*width*.48,.085,b.z-nz*width*.48);
+   }
+  }
+  roadSegments+=Math.max(0,pts.length-1);
+ }
+ for(const key of Object.keys(roadBatches))for(const mesh of roadBatches[key])osmRoadLayer.add(mesh);
+ addLineSegments(osmRoadLayer,markings,new THREE.LineBasicMaterial({color:0xf1e9ce}));
+ addLineSegments(osmRoadLayer,edgeLines,new THREE.LineBasicMaterial({color:0xd9d5c7}));
+ for(const way of waters){const tags=way.tags||{},pts=way.geometry.map(p=>geoToWorld(p.lat,p.lon)),w=parseMeters(tags.width)||(tags.waterway==='river'?70:tags.waterway==='canal'?12:3.5);addStrip(osmRoadLayer,pts,w,roadMaterials.water,-.05);}
+ const buildingCount=addOSMBuildings(buildings);
+ document.getElementById('mapChunks').textContent=String(roadSegments);
  for(const group of mapChunks.values()){scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();});}mapChunks.clear();
  mapFocusX=0;mapFocusZ=0;
- return roadCount;
+ return {roadSegments,buildingCount,waterCount:waters.length};
 }
-document.getElementById('go').addEventListener('click',async()=>{started=true;document.getElementById('start').style.display='grid';document.getElementById('go').disabled=true;document.getElementById('go').textContent='LOADING REAL ROADS…';try{const count=await loadRealOSMRoads();document.getElementById('start').style.display='none';document.querySelector('#mapChunks').textContent=String(count);}catch(e){mapStatus.textContent='OSM road data could not load: '+e.message+' · Please retry with internet.';document.getElementById('go').disabled=false;document.getElementById('go').textContent='RETRY MAP';started=false;}});
-document.getElementById('go').addEventListener('click',()=>{started=true;document.getElementById('start').style.display='none';});
+document.getElementById('go').addEventListener('click',async()=>{
+ if(started)return;const button=document.getElementById('go');button.disabled=true;button.textContent='LOADING MAP…';
+ try{const result=await loadRealMap();started=true;document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=String(result.roadSegments);document.getElementById('mapArea').textContent='Roads '+result.roadSegments+' · Buildings '+result.buildingCount+' · Rivers '+result.waterCount;}
+ catch(e){mapStatus.textContent='Real map could not load: '+e.message+' · Check internet and retry.';button.disabled=false;button.textContent='RETRY MAP';}
+});
 renderer.domElement.style.touchAction='none';
 renderer.domElement.addEventListener('pointerdown',e=>{mapDrag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);});
-renderer.domElement.addEventListener('pointermove',e=>{if(!mapDrag)return;const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;mapDrag={x:e.clientX,y:e.clientY};mapFocusX=THREE.MathUtils.clamp(mapFocusX-dx*.42*mapZoom,-260,260);mapFocusZ+=dy*.42*mapZoom;});
+renderer.domElement.addEventListener('pointermove',e=>{if(!mapDrag)return;const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;mapDrag={x:e.clientX,y:e.clientY};const h=1800/mapZoom;mapFocusX-=dx*h*1.6/innerHeight;mapFocusZ+=dy*h*1.6/innerHeight;});
 renderer.domElement.addEventListener('pointerup',()=>mapDrag=null);
 renderer.domElement.addEventListener('pointercancel',()=>mapDrag=null);
-renderer.domElement.addEventListener('wheel',e=>{mapZoom=THREE.MathUtils.clamp(mapZoom+(e.deltaY>0?.08:-.08),.65,2.2);},{passive:true});
+renderer.domElement.addEventListener('wheel',e=>{mapZoom=THREE.MathUtils.clamp(mapZoom*(e.deltaY>0?.86:1.16),.006,12);},{passive:true});
 const clock=new THREE.Clock();const forward=new THREE.Vector3();
 let perfFrames=0,perfElapsed=0,renderScale=1,measuredFps=0;
 function animate(){
@@ -352,10 +426,10 @@ function animate(){
   const nextDpr=Math.min(devicePixelRatio,perfProfile.maxDpr)*renderScale;
   if(Math.abs(renderer.getPixelRatio()-nextDpr)>.025){renderer.setPixelRatio(nextDpr);renderer.setSize(innerWidth,innerHeight,false);}
  }
- camera.position.set(mapFocusX,370*mapZoom,mapFocusZ+230*mapZoom);
+ camera.position.set(mapFocusX,1800/mapZoom,mapFocusZ+1100/mapZoom);
  camera.lookAt(mapFocusX,0,mapFocusZ);
  renderer.render(scene,camera)}
-updateMapStreaming(mapFocusZ,0);animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 addEventListener('error',e=>{const box=document.getElementById('bootError');if(box){box.textContent='Game error: '+(e.message||'Unable to load graphics module');document.getElementById('start').style.display='grid';}});
 addEventListener('unhandledrejection',e=>{const box=document.getElementById('bootError');if(box){box.textContent='Startup error: '+String(e.reason?.message||e.reason||'unknown');document.getElementById('start').style.display='grid';}});
 </script>
