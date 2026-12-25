@@ -40,6 +40,12 @@ jobs:
           print(f"Tiles: {m['tileCount']:,} | unique road ways: {m['roadWayCount']:,} | fragments: {m['roadFragmentCount']:,} | build: {m['buildSeconds']} s")
           assert m["compressedTileBytes"] < 700*1024*1024, "Map data exceeds 700 MiB"
           PY
+      - name: Remove source extract from published site
+        run: |
+          rm -f bangladesh-latest.osm.pbf osm-road-tiles.sqlite
+          echo "Published map-data size:"
+          du -sh map-data
+          echo "Compressed road tile files: $(find map-data -name '*.json.gz' | wc -l)"
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
