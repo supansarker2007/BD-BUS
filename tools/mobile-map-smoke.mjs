@@ -66,6 +66,17 @@ try {
     const d = window.__BD_MAP_DIAGNOSTICS;
     return d && ['buildingCount','poiCount','fuelCount','restaurantCount','shopCount','treeCount','tollCount','landcoverCount'].every(k => Number.isFinite(d[k]));
   }, { timeout: 25000 });
+  await page.waitForFunction(() => {
+    const d = window.__BD_MAP_DIAGNOSTICS;
+    return d && Number.isFinite(d.buildingBuildMs) && Number.isFinite(d.roadColliderViolations);
+  }, { timeout: 45000 });
+  const buildDiagnostics = await page.evaluate(() => window.__BD_MAP_DIAGNOSTICS || null);
+  if (buildDiagnostics.buildingBuildMs > 5000) {
+    throw new Error('Dhaka roadside buildings exceeded 5s build budget: ' + buildDiagnostics.buildingBuildMs + 'ms');
+  }
+  if (buildDiagnostics.roadColliderViolations !== 0) {
+    throw new Error('POI/tree collider centres overlap road clearance: ' + buildDiagnostics.roadColliderViolations);
+  }
   const result = await page.locator('#mapArea').textContent();
   const diagnostics = await page.evaluate(() => window.__BD_MAP_DIAGNOSTICS || null);
   if (!diagnostics || diagnostics.terrainSamples < 2 || diagnostics.roadSegments < 1) {
@@ -79,6 +90,11 @@ try {
     terrainDraping: { sampledVertices: diagnostics.terrainSamples, roadSegments: diagnostics.roadSegments },
     bridges: { spans: diagnostics.bridgeCount, supports: diagnostics.bridgeSupportCount },
     roadsideDiagnostics: diagnostics,
+    roadsideBuildMs: buildDiagnostics.buildingBuildMs,
+    roadColliderViolations: buildDiagnostics.roadColliderViolations,
+    movedPoiCount: buildDiagnostics.movedPoiCount,
+    skippedSyntheticPoiCount: buildDiagnostics.skippedSyntheticPoiCount,
+    movedTreeCount: buildDiagnostics.movedTreeCount,
     dhakaOsmTile: tileResults,
     pageErrors
   }));
