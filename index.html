@@ -519,7 +519,7 @@ function pushJunctionDisc(batch,point,radius,y){
 function snapRoadEndpoints(roads,maxDistance=8){
  const records=[],cellSize=maxDistance,grid=new Map();
  for(const way of roads){
-  if(way.tags?.bridge&&way.tags.bridge!=='no')continue;
+  if((way.tags?.bridge&&way.tags.bridge!=='no')||(['footway','pedestrian','steps'].includes(way.tags?.highway)&&(way.tags?.bridge&&way.tags.bridge!=='no'||Number(way.tags?.layer||0)>=1)))continue;
   for(const index of [0,way.geometry.length-1]){
    const p=way.geometry[index],v=geoToWorld(p.lat,p.lon),n=way.geometry[index===0?1:way.geometry.length-2],nv=geoToWorld(n.lat,n.lon);
    const dx=nv.x-v.x,dz=nv.z-v.z,len=Math.hypot(dx,dz)||1;
@@ -661,45 +661,114 @@ function disposeRoadTile(group){
  scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==roadMaterials.asphalt&&o.material!==roadMaterials.concrete&&o.material!==roadMaterials.unpaved&&o.material!==roadMaterials.shoulder&&o.material!==roadMaterials.water&&!roadMaterials.building.includes(o.material)&&Array.isArray(o.material)===false)o.material.dispose?.();});
 }
 async function buildRoadTile(iy,ix,elements){
+async function buildRoadTile(iy,ix,elements){
  await prepareDemForOsmTile(iy,ix);
- const group=new THREE.Group(),roads=elements.filter(e=>e.tags?.highway&&e.geometry?.length>1),waters=[],buildings=[],areas=[];
- const batches={asphalt:{pos:[],idx:[]},concrete:{pos:[],idx:[]},unpaved:{pos:[],idx:[]},shoulder:{pos:[],idx:[]},water:{pos:[],idx:[]},bridgeDeck:{pos:[],idx:[]}};
- const markings=[],centerMarkings=[],edgeLeft={pos:[],idx:[]},edgeRight={pos:[],idx:[]};let segments=0,bridgeCount=0,bridgeSupportCount=0,terrainSampleCount=0;
- const ROAD_CLEARANCE=.72,BRIDGE_CLEARANCE=2.8,BRIDGE_RAMP_MAX=18;
+ const group=new THREE.Group();
+ const footwayEligible=e=>['footway','pedestrian','steps'].includes(e.tags?.highway)&&((e.tags?.bridge&&e.tags.bridge!=='no')||Number(e.tags?.layer||0)>=1);
+ const roadClassSet=new Set(['motorway','trunk','primary','secondary','tertiary','motorway_link','trunk_link','primary_link','secondary_link','tertiary_link','unclassified','residential','living_street','service','road','track']);
+ const roads=elements.filter(e=>e.tags?.highway&&e.geometry?.length>1&&(roadClassSet.has(e.tags.highway)||footwayEligible(e))),waters=[],buildings=[],areas=[];
+ const batches={asphalt:{pos:[],idx:[]},concrete:{pos:[],idx:[]},unpaved:{pos:[],idx:[]},shoulder:{pos:[],idx:[]},water:{pos:[],idx:[]},bridgeDeck:{pos:[],idx:[]},bridgeSides:{pos:[],idx:[]},bridgeBarriers:{pos:[],idx:[]},bridgePiers:{pos:[],idx:[]},footDeck:{pos:[],idx:[]},footRails:{pos:[],idx:[]}};
+ const markings=[],centerMarkings=[],edgeLeft={pos:[],idx:[]},edgeRight={pos:[],idx:[]};
+ let segments=0,bridgeCount=0,footbridgeCount=0,flyoverCount=0,bridgeSupportCount=0,terrainSampleCount=0;
+ const ROAD_CLEARANCE=.72;
  const junctions=snapRoadEndpoints(roads,8);
+ const crossingGrid=new Map(),crossCell=24;
  for(const way of roads){
-  const tags=way.tags||{},width=roadWidth(tags),isBridge=!!(tags.bridge&&tags.bridge!=='no');
-  const pts=smoothRoadPolyline(way.geometry.map(p=>{const v=geoToWorld(p.lat,p.lon);v.y=terrainY(p.lat,p.lon);terrainSampleCount++;return v;}),width);
-  const surface=/gravel|ground|dirt|earth|sand|mud/.test(tags.surface||'')?'unpaved':/concrete|paving_stones/.test(tags.surface||'')?'concrete':'asphalt';
-  if(isBridge&&pts.length>=2){
-   bridgeCount++;
-   const cumulative=[0];for(let i=1;i<pts.length;i++)cumulative.push(cumulative[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].z-pts[i-1].z));
-   const total=cumulative[cumulative.length-1],startY=pts[0].y+ROAD_CLEARANCE,endY=pts[pts.length-1].y+ROAD_CLEARANCE;
-   const deckY=Math.max(startY,endY)+BRIDGE_CLEARANCE,ramp=Math.min(BRIDGE_RAMP_MAX,total*.28);
-   for(let i=0;i<pts.length;i++){
-    const fromStart=cumulative[i],fromEnd=total-cumulative[i];
-    if(fromStart<ramp&&ramp>0)pts[i].y=THREE.MathUtils.lerp(startY,deckY,fromStart/ramp);
-    else if(fromEnd<ramp&&ramp>0)pts[i].y=THREE.MathUtils.lerp(endY,deckY,fromEnd/ramp);
-    else pts[i].y=deckY;
+  if(way.tags?.bridge&&way.tags.bridge!=='no'||footwayEligible(way))continue;
+  const pts=way.geometry.map(p=>geoToWorld(p.lat,p.lon));
+  for(let i=1;i<pts.length;i++){
+   const a=pts[i-1],b=pts[i],mx=(a.x+b.x)*.5,mz=(a.z+b.z)*.5,key=Math.floor(mx/crossCell)+':'+Math.floor(mz/crossCell);
+   if(!crossingGrid.has(key))crossingGrid.set(key,[]);
+   crossingGrid.get(key).push({a,b,way});
+  }
+ }
+ const nearCrossing=(x,z,sourceWay)=>{
+  const gx=Math.floor(x/crossCell),gz=Math.floor(z/crossCell);
+  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
+   const arr=crossingGrid.get((gx+dx)+':'+(gz+dz))||[];
+   for(const seg of arr){
+    if(seg.way===sourceWay)continue;
+    const vx=seg.b.x-seg.a.x,vz=seg.b.z-seg.a.z,l2=vx*vx+vz*vz||1;
+    const t=THREE.MathUtils.clamp(((x-seg.a.x)*vx+(z-seg.a.z)*vz)/l2,0,1);
+    if(Math.hypot(x-(seg.a.x+vx*t),z-(seg.a.z+vz*t))<5)return true;
    }
-   pushStripData(batches.bridgeDeck,pts,Math.max(width+2.8,8),-.38);
-   // Concrete piers under the elevated deck; each support reaches the sampled ground below it.
-   let sincePier=0;
+  }
+  return false;
+ };
+ const smooth01=t=>{t=THREE.MathUtils.clamp(t,0,1);return t*t*(3-2*t);};
+ const pushPier=(x,z,ground,top)=>{
+  const w=.9,d=.9,y0=ground,y1=Math.max(ground+.35,top);
+  const base=batches.bridgePiers.pos.length/3;
+  batches.bridgePiers.pos.push(x-w/2,y0,z-d/2,x+w/2,y0,z-d/2,x+w/2,y1,z-d/2,x-w/2,y1,z-d/2,
+   x-w/2,y0,z+d/2,x+w/2,y0,z+d/2,x+w/2,y1,z+d/2,x-w/2,y1,z+d/2);
+  const idx=batches.bridgePiers.idx;
+  for(const face of [[0,1,2,3],[5,4,7,6],[4,0,3,7],[1,5,6,2],[3,2,6,7],[4,5,1,0]]){const o=face.map(v=>base+v);idx.push(o[0],o[1],o[2],o[0],o[2],o[3]);}
+ };
+ const pushVerticalSide=(batch,pts,offset,depth,topOffset,fromFactor=0)=>{
+  for(let i=1;i<pts.length;i++){
+   const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.5)continue;
+   const nx=-dz/len,nz=dx/len,base=batch.pos.length/3;
+   const ax=a.x+nx*offset,az=a.z+nz*offset,bx=b.x+nx*offset,bz=b.z+nz*offset;
+   const ay=(a.y||0),by=(b.y||0);
+   batch.pos.push(ax,ay-depth,az,ax,ay+topOffset,az,bx,by+topOffset,bz,bx,by-depth,bz);
+   batch.idx.push(base,base+1,base+2,base,base+2,base+3);
+  }
+ };
+ for(const way of roads){
+  const tags=way.tags||{},isFoot=footwayEligible(way),isBridge=!!(tags.bridge&&tags.bridge!=='no'),width=isFoot?3.0:roadWidth(tags);
+  const basePts=smoothRoadPolyline(way.geometry.map(p=>{const v=geoToWorld(p.lat,p.lon);v.y=terrainY(p.lat,p.lon);terrainSampleCount++;return v;}),width);
+  if(basePts.length<2)continue;
+  const surface=/gravel|ground|dirt|earth|sand|mud/.test(tags.surface||'')?'unpaved':/concrete|paving_stones/.test(tags.surface||'')?'concrete':'asphalt';
+  const cumulative=[0];for(let i=1;i<basePts.length;i++)cumulative.push(cumulative[i-1]+Math.hypot(basePts[i].x-basePts[i-1].x,basePts[i].z-basePts[i-1].z));
+  const total=cumulative[cumulative.length-1];
+  if(isFoot){
+   footbridgeCount++;
+   const ramp=Math.min(42,Math.max(24,total*.42)),deckHeight=5.25;
+   const pts=basePts.map((p,i)=>{const from=Math.min(1,cumulative[i]/Math.max(1,ramp)),to=Math.min(1,(total-cumulative[i])/Math.max(1,ramp)),lift=deckHeight*Math.min(smooth01(from),smooth01(to));return new THREE.Vector3(p.x,p.y+lift,p.z);});
+   pushStripData(batches.footDeck,pts,width,.08);
+   pushVerticalSide(batches.footRails,pts,width*.5+.06,.09,1.0);
+   pushVerticalSide(batches.footRails,pts,-width*.5-.06,.09,1.0);
+   continue;
+  }
+  let pts=basePts;
+  if(isBridge){
+   bridgeCount++;
+   const isFlyover=tags.bridge==='viaduct'||tags.bridge==='flyover'||Number(tags.layer||0)>=1||total>80;
+   if(isFlyover)flyoverCount++;
+   const deckHeight=isFlyover?5.8:2.5;
+   const ramp=isFlyover?Math.min(90,Math.max(60,total*.42)):Math.min(24,Math.max(15,total*.42));
+   pts=basePts.map((p,i)=>{
+    const from=smooth01(cumulative[i]/Math.max(1,ramp)),to=smooth01((total-cumulative[i])/Math.max(1,ramp));
+    return new THREE.Vector3(p.x,p.y+deckHeight*Math.min(from,to),p.z);
+   });
+   pushStripData(batches.bridgeDeck,pts,width+2.4,-.32);
+   // Deep slab fascia on both sides; concrete parapets only on the raised section.
+   pushVerticalSide(batches.bridgeSides,pts,width*.5+1.0,.82,.08);
+   pushVerticalSide(batches.bridgeSides,pts,-width*.5-1.0,.82,.08);
+   const elevated=pts.filter((p,i)=>Math.min(smooth01(cumulative[i]/Math.max(1,ramp)),smooth01((total-cumulative[i])/Math.max(1,ramp)))>.82);
+   if(elevated.length>1){
+    pushVerticalSide(batches.bridgeBarriers,elevated,width*.5+.25,.16,.88);
+    pushVerticalSide(batches.bridgeBarriers,elevated,-width*.5-.25,.16,.88);
+   }
+   // Supports are spaced along the high deck only and omitted close to crossing roads.
+   let nextPier=26;
    for(let i=1;i<pts.length;i++){
-    const a=pts[i-1],b=pts[i],len=Math.hypot(b.x-a.x,b.z-a.z);sincePier+=len;
-    if(sincePier>=18||i===pts.length-1){
-     const t=.5,x=THREE.MathUtils.lerp(a.x,b.x,t),z=THREE.MathUtils.lerp(a.z,b.z,t),geo=worldToGeo(x,z),ground=terrainY(geo.lat,geo.lon);
-     const top=Math.min(a.y,b.y)-.42,h=Math.max(.5,top-ground);
-     const pier=new THREE.Mesh(new THREE.CylinderGeometry(.42,.58,h,8),roadMaterials.concrete);
-     pier.position.set(x,ground+h*.5,z);group.add(pier);bridgeSupportCount++;sincePier=0;
+    while(nextPier<cumulative[i]){
+     const segLen=cumulative[i]-cumulative[i-1],t=segLen>0?(nextPier-cumulative[i-1])/segLen:0;
+     const x=THREE.MathUtils.lerp(pts[i-1].x,pts[i].x,t),z=THREE.MathUtils.lerp(pts[i-1].z,pts[i].z,t);
+     const lift=THREE.MathUtils.lerp(pts[i-1].y-basePts[i-1].y,pts[i].y-basePts[i].y,t);
+     if(lift>deckHeight*.78&&!nearCrossing(x,z,way)){
+      const geo=worldToGeo(x,z),ground=terrainY(geo.lat,geo.lon);
+      pushPier(x,z,ground,THREE.MathUtils.lerp(pts[i-1].y,pts[i].y,t)-.65);bridgeSupportCount++;
+     }
+     nextPier+=26;
     }
    }
   }else{
-   for(const p of pts)p.y+=ROAD_CLEARANCE;
+   pts=basePts.map(p=>new THREE.Vector3(p.x,p.y+ROAD_CLEARANCE,p.z));
   }
   const lift=isBridge?.055:.035;
-  if(isBridge)pushStripData(batches.shoulder,pts,width+1.8,.015);
-  else pushStripData(batches.shoulder,pts,width+1.8,-.025);
+  pushStripData(batches.shoulder,pts,width+1.8,isBridge?.015:-.025);
   segments+=pushStripData(batches[surface],pts,width,lift);
   if(['motorway','trunk','primary','secondary','tertiary'].includes(tags.highway)){
    const lanes=Math.max(1,Math.min(8,parseInt(tags.lanes||'2',10)||2));
@@ -710,7 +779,7 @@ async function buildRoadTile(iy,ix,elements){
      const off=-width*.5+width*k/lanes,target=lanes===2?centerMarkings:markings;
      for(let d=5;d<len;d+=18){
       const d2=Math.min(d+5,len),t1=d/len,t2=d2/len,y1=THREE.MathUtils.lerp(a.y,b.y,t1)+lift+.045,y2=THREE.MathUtils.lerp(a.y,b.y,t2)+lift+.045;
-      target.push(a.x+dx*t1+nx*off,y1,a.z+dz*t1+nz*off,a.x+dx*t2+nx*off,y2,a.z+dz*t2+nz*off);
+      target.push(a.x+dx*t1+nx*off,y1,a.z+dz*t1+nz*off,a.x+dx*t2+nx*off,y2,b.z+(dz*t2)+nz*off);
      }
     }
    }
@@ -725,7 +794,7 @@ async function buildRoadTile(iy,ix,elements){
   pushStripData(edgeLeft,leftEdge,.16,0);pushStripData(edgeRight,rightEdge,.16,0);
  }
  for(const node of junctions){const geo=worldToGeo(node.x,node.z),p=new THREE.Vector3(node.x,terrainY(geo.lat,geo.lon)+ROAD_CLEARANCE,node.z);pushJunctionDisc(batches.asphalt,p,node.width*.54,.035);}
- addBatchMesh(group,batches.bridgeDeck,roadMaterials.concrete);
+ addBatchMesh(group,batches.bridgeDeck,roadMaterials.concrete);addBatchMesh(group,batches.bridgeSides,roadMaterials.concrete);addBatchMesh(group,batches.bridgeBarriers,roadMaterials.concrete);addBatchMesh(group,batches.bridgePiers,roadMaterials.concrete);addBatchMesh(group,batches.footDeck,new THREE.MeshStandardMaterial({color:0x718b9b,roughness:.72,metalness:.35,side:THREE.DoubleSide}));addBatchMesh(group,batches.footRails,new THREE.MeshStandardMaterial({color:0xb9cbd3,roughness:.5,metalness:.55,side:THREE.DoubleSide}));
  addBatchMesh(group,batches.shoulder,roadMaterials.shoulder);addBatchMesh(group,batches.asphalt,roadMaterials.asphalt);addBatchMesh(group,batches.concrete,roadMaterials.concrete);addBatchMesh(group,batches.unpaved,roadMaterials.unpaved);
  addLineSegments(group,markings,new THREE.LineBasicMaterial({color:0xffffff,transparent:false,opacity:1,depthWrite:true}));
  addLineSegments(group,centerMarkings,new THREE.LineBasicMaterial({color:0xffd84a,transparent:false,opacity:1,depthWrite:true}));
@@ -759,9 +828,9 @@ async function buildRoadTile(iy,ix,elements){
   const mesh=new THREE.Mesh(geometry,material);mesh.position.set(cx,terrainY(centerGeo.lat,centerGeo.lon),cz);group.add(mesh);buildingCount++;
  }
  group.userData={terrainSamples:terrainSampleCount,bridgeCount,bridgeSupportCount,roadSegments:segments};
- window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),terrainSamples:terrainSampleCount,bridgeCount,bridgeSupportCount,roadSegments:segments};
+ window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),terrainSamples:terrainSampleCount,bridgeCount,footbridgeCount,flyoverCount,bridgeSupportCount,roadSegments:segments};
  scene.add(group);
- return {group,segments:segments,roadCount:roads.length,buildingCount,waterCount:waters.length,areaCount,bridgeCount,bridgeSupportCount};
+ return {group,segments:segments,roadCount:roads.length,buildingCount,waterCount:waters.length,areaCount,bridgeCount,footbridgeCount,flyoverCount,bridgeSupportCount};
 }
 async function pumpRoadTiles(){
  if(roadTileWorker)return;roadTileWorker=true;
