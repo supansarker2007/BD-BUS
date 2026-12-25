@@ -319,7 +319,7 @@ function roadWidth(tags){
  const lanes=Math.max(1,Math.min(8,parseInt(tags.lanes||'0',10)||0));
  const type=tags.highway||'unclassified';
  if(lanes)return lanes*3.65;
- const defaults={motorway:14.6,trunk:7.3,primary:7.3,secondary:6.2,tertiary:5.5,unclassified:5.5,residential:4.5,service:3.2};
+ const defaults={motorway:14.6,trunk:7.3,primary:7.3,secondary:6.2,tertiary:5.5,unclassified:5.5,residential:4.5,living_street:4.2,service:3.2,road:4.2,track:3.2};
  return defaults[type]||4.2;
 }
 function pushStripData(batch,points,width,y){
@@ -378,7 +378,7 @@ async function fetchRoadTile(iy,ix){
  const south=Math.max(BD_BOUNDS.south,iy*MAP_TILE),north=Math.min(BD_BOUNDS.north,(iy+1)*MAP_TILE);
  const west=Math.max(BD_BOUNDS.west,ix*MAP_TILE),east=Math.min(BD_BOUNDS.east,(ix+1)*MAP_TILE);
  const box='('+south+','+west+','+north+','+east+')';
- const query='[out:json][timeout:25];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|track)$"]'+box+';way["waterway"~"^(river|canal|stream)$"]'+box+';);out geom;';
+ const query='[out:json][timeout:25];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|track)$"]'+box+';way["waterway"~"^(river|canal|stream)$"]'+box+';);out geom;';
  return await fetchOSMQuery(query);
 }
 function disposeRoadTile(group){
