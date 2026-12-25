@@ -23,3 +23,8 @@ jobs:
           Path("/tmp/game-check.mjs").write_text(match.group(1))
           PY
           node --check /tmp/game-check.mjs
+
+      - name: Validate map data builder and GeoJSON compiler
+        run: |
+          python3 -m py_compile tools/build-bd-osm-tiles.py
+          node --check tools/compile-road-geojson.mjs
