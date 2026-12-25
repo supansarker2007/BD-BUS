@@ -43,7 +43,7 @@
 </div>
 <div id="hud">
  <div class="top"><div class="panel"><div class="brand">BD BUS · MAP STUDIO</div><div class="sub">BANGLADESH WORLD BUILD · VEHICLES DISABLED</div></div><div class="panel"><div class="sub">MAP AREA</div><b>Dhaka · Mirzapur · Cumilla · Feni · Chattogram</b><div class="sub">SATELLITE · © ESRI / OSM CONTRIBUTORS · 3D ELEVATION</div><div class="sub">ROAD SEGMENTS · <span id="mapChunks">0</span><div class="sub" id="mapArea">Satellite imagery · real mapped roads</div></div><div class="sub">DRAG TO PAN · PINCH TO ZOOM</div></div></div>
- <div class="bottom"><div class="panel"><b>SATELLITE MAP MODE</b><div class="sub">Nearby road · Shops · Homes · Fields · Canals · Bridges</div></div><div class="hint">Vehicles removed for map and road construction</div></div>
+ <div class="bottom"><div class="panel"><b>SATELLITE MAP MODE</b><div class="sub">OSM roads · Real buildings · Fuel · Shops · Landcover · Trees · Bridges</div></div><div class="hint">Vehicles removed for map and road construction</div></div>
 </div>
 <div id="start"><div class="card"><h1>BD BUS · MAP STUDIO</h1><p>Bangladesh roadside environment</p><p class="sub">Satellite imagery with real Bangladesh road geometry from OpenStreetMap. Pan and zoom to explore mapped roads.</p><p id="bootError" class="sub" role="status" style="color:#ffbd9c;max-width:320px"></p><button id="go">OPEN MAP</button></div></div>
 <script>
@@ -114,8 +114,7 @@ function makeDistantTexture(kind){
  }
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
 }
-const farTreeMat=new THREE.SpriteMaterial({map:makeDistantTexture('tree-line'),transparent:true,depthWrite:false});
-const farVillageMat=new THREE.SpriteMaterial({map:makeDistantTexture('village'),transparent:true,depthWrite:false});
+const farTreeMat=null,farVillageMat=null;
 // Persistent horizon ring: inexpensive 2D scenery remains visible beyond streamed near/mid chunks.
 // Dynamic map streaming proof-of-concept.
 // Each 100 m chunk owns its terrain, road, markings and lightweight distant scenery.
@@ -126,177 +125,10 @@ let mapLoadCount=0;
 const mapLampGlow=mat(0xffe5a3,.35);
 const streamedConcrete=mat(0x969993),streamCurb=mat(0xc9c5b9),streamShopMats=[mat(0xc58b55),mat(0x8b9f9b),mat(0xd1b36e),mat(0x9a7771),mat(0x8d9cbd)],streamRoof=mat(0x625b50),streamLamp=mat(0x444b50),streamSign=mat(0xe8d69a),signalHousing=mat(0x303b40);
 function buildMapChunk(index){
- const group=new THREE.Group();
- group.userData.colliders=[];
- const addMapCollider=(x,z,halfW,halfD)=>group.userData.colliders.push({x,z,halfW,halfD});
- const centerZ=-(index*MAP_CHUNK_LENGTH+MAP_CHUNK_LENGTH/2);
- const terrain=new THREE.Mesh(new THREE.PlaneGeometry(700,MAP_CHUNK_LENGTH),grass);
- terrain.rotation.x=-Math.PI/2;terrain.position.set(0,-.08,centerZ);group.add(terrain);
- const roadPart=new THREE.Mesh(new THREE.PlaneGeometry(13,MAP_CHUNK_LENGTH),road);
- roadPart.rotation.x=-Math.PI/2;roadPart.position.set(0,0,centerZ);group.add(roadPart);
- if(index%2===0){
-  const crossRoad=new THREE.Mesh(new THREE.PlaneGeometry(700,13),road);crossRoad.rotation.x=-Math.PI/2;crossRoad.position.set(0,.012,centerZ);group.add(crossRoad);
-  for(let x=-340;x<340;x+=12){const mark=new THREE.Mesh(new THREE.PlaneGeometry(5,.18),line);mark.rotation.x=-Math.PI/2;mark.position.set(x,.028,centerZ);group.add(mark);}
- }
- if(index%6===3){
-  const water=new THREE.Mesh(new THREE.PlaneGeometry(700,28),new THREE.MeshStandardMaterial({color:0x287f9b,roughness:.22,metalness:.08}));water.rotation.x=-Math.PI/2;water.position.set(0,-.16,centerZ);group.add(water);
-  const deck=new THREE.Mesh(new THREE.BoxGeometry(13,.72,42),streamedConcrete);deck.position.set(0,.62,centerZ);group.add(deck);
-  const deckRoad=new THREE.Mesh(new THREE.PlaneGeometry(12.5,42),road);deckRoad.rotation.x=-Math.PI/2;deckRoad.position.set(0,1.0,centerZ);group.add(deckRoad);
-  for(const side of [-1,1]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.22,.72,42),streamCurb);rail.position.set(side*6.25,1.34,centerZ);group.add(rail);}
- }
- // Moving footpaths and kerbs: every road segment owns its own roadside geometry.
- for(const side of [-1,1]){
-  const path=new THREE.Mesh(new THREE.PlaneGeometry(3.2,MAP_CHUNK_LENGTH),streamedConcrete);
-  path.rotation.x=-Math.PI/2;path.position.set(side*8.1,.035,centerZ);group.add(path);
-  const kerb=new THREE.Mesh(new THREE.BoxGeometry(.22,.22,MAP_CHUNK_LENGTH),streamCurb);
-  kerb.position.set(side*6.62,.11,centerZ);group.add(kerb);
-  addMapCollider(side*6.62,centerZ,.11,MAP_CHUNK_LENGTH*.5);
- }
- for(let z=centerZ-MAP_CHUNK_LENGTH/2+6;z<centerZ+MAP_CHUNK_LENGTH/2;z+=12){
-  const dash=new THREE.Mesh(new THREE.PlaneGeometry(.18,5),line);
-  dash.rotation.x=-Math.PI/2;dash.position.set(0,.015,z);group.add(dash);
- }
- // Bangladesh roadside bazaar frontage: compact mixed-use shops with shutters, glass, balconies and roof utilities.
- for(const side of [-1,1]){
-  const z=centerZ+(side<0?-18:19),x=side*(13.4+(index%2)*1.2);
-  const width=6.8+(index%3)*.45,depth=10.5,height=6.8+(index%2)*1.3;
-  addMapCollider(x,z,width*.5+.18,depth*.5+.22);
-  const facade=streamShopMats[Math.abs(index+(side>0?2:0))%streamShopMats.length];
-  const frame=mat(0x303b40),shutter=mat(0x778083),glassShop=mat(0x294a58,.18);
-  box(width,height,depth,facade,x,height/2,z,group);
-  box(width+.18,.22,depth+.18,streamRoof,x,height+.11,z,group);
-  box(width+.08,.16,.24,streamedConcrete,x,height-.12,z+depth/2+.08,group);
-  box(width*.94,2.55,.10,frame,x,1.45,z+depth/2+.10,group);
-  box(width*.39,2.25,.055,shutter,x-width*.25,1.40,z+depth/2+.17,group);
-  box(width*.39,2.25,.055,glassShop,x+width*.25,1.40,z+depth/2+.17,group);
-  box(width*.42,.12,.12,streamLamp,x+width*.25,2.62,z+depth/2+.18,group);
-  box(width*.88,.13,.82,streamedConcrete,x,3.10,z+depth/2+.36,group);
-  for(let wx=-1;wx<=1;wx++){
-   box(.98,1.12,.075,frame,x+wx*width*.29,4.25,z+depth/2+.12,group);
-   box(.82,.94,.035,glassShop,x+wx*width*.29,4.25,z+depth/2+.18,group);
-   box(.055,1.0,.07,streamLamp,x+wx*width*.29,4.25,z+depth/2+.22,group);
-  }
-  const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=128;
-  const signCtx=signCanvas.getContext('2d');signCtx.fillStyle='#123b5b';signCtx.fillRect(0,0,512,128);
-  signCtx.fillStyle='#f6e6b9';signCtx.font='bold 54px Arial';signCtx.textAlign='center';signCtx.textBaseline='middle';
-  signCtx.fillText(['MUDIR DOKAN','PHARMACY','HOTEL & TEA'][Math.abs(index+(side>0?1:0))%3],256,66);
-  const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;
-  const sign=new THREE.Mesh(new THREE.PlaneGeometry(width*.86,.62),new THREE.MeshBasicMaterial({map:signTexture}));
-  sign.position.set(x,2.82,z+depth/2+.19);group.add(sign);
-  box(width*.92,.12,.88,streamRoof,x,2.78,z+depth/2+.50,group);
-  for(const px of [-1,1])box(.10,2.55,.10,streamLamp,x+px*width*.43,1.35,z+depth/2+.52,group);
-  box(width*.90,.10,.18,streamLamp,x,3.65,z+depth/2+.66,group);
-  for(let k=-3;k<=3;k++)box(.055,.58,.07,streamLamp,x+k*width*.12,3.92,z+depth/2+.66,group);
-  const tank=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.95,12),mat(0x778b91));
-  tank.position.set(x-width*.28,height+.70,z);group.add(tank);
-  box(.78,.62,.42,streamedConcrete,x+width*.31,4.95,z+depth/2+.35,group);
-  box(.52,.045,.04,streamLamp,x+width*.31,5.12,z+depth/2+.58,group);
- }
- // Street lamps are part of the chunk and disappear when it leaves the loading window.
-  for(const side of [-1,1]){
-   for(const dz of [-32,32]){
-   const z=centerZ+dz;
-   box(.16,5.1,.16,streamLamp,side*9.45,2.55,z,group);
-   box(1.25,.12,.16,streamLamp,side*8.85,5.1,z,group);
-   box(.42,.16,.28,mapLampGlow,side*8.25,5.04,z,group);
-   addMapCollider(side*9.45,z,.18,.18);
-  }
- }
- // Periodic zebra crossing and signals, generated from the chunk index (not fixed world coordinates).
- if(index%2===0){
-  for(let x=-5.2;x<=5.2;x+=1.05){
-   const stripe=new THREE.Mesh(new THREE.PlaneGeometry(.68,3.1),line);
-   stripe.rotation.x=-Math.PI/2;stripe.position.set(x,.025,centerZ+39);group.add(stripe);
-  }
-  for(const side of [-1,1]){
-   const sx=side*7.15,sz=centerZ+30;
-   addMapCollider(sx,sz,.24,.24);
-   box(.16,4.2,.16,streamLamp,sx,2.1,sz,group);
-   box(.52,1.5,.38,signalHousing,sx,4.25,sz,group);
-   for(let k=0;k<3;k++){
-    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),mat(k===0?0xe5483f:k===1?0xe9b83d:0x48b96a));
-    lamp.position.set(sx,4.72-k*.45,sz+.22);group.add(lamp);
-   }
-  }
- }
- // A small bus shelter appears periodically along the streamed route.
- if(index%3===1){
-  const side=index%2===0?-1:1,x=side*8.45,z=centerZ+4;
-  addMapCollider(x,z,1.75,1.15);
-  box(3.35,.15,2.1,blue,x,3.05,z,group);
-  for(const dx of [-1.45,1.45])for(const dz of [-.8,.8])box(.12,2.9,.12,streamLamp,x+dx,1.5,z+dz,group);
-  box(2.35,.2,.52,streamRoof,x,1.0,z+.2,group);
-  box(.12,2.25,.12,streamLamp,side*6.9,1.12,z-5,group);
-  box(.68,.52,.12,streamSign,side*6.9,2.12,z-5,group);
- }
- // Distant countryside remains lightweight; nearby roadside trees are 3D.
- for(let sideIndex=0;sideIndex<2;sideIndex++){
-  const side=sideIndex===0?-1:1;
-  const sprite=new THREE.Sprite(index%3===0?farVillageMat:farTreeMat);
-  sprite.position.set(side*(38+(index%3)*4),7,centerZ);sprite.scale.set(42,14,1);group.add(sprite);
-  const tree=new THREE.Group();tree.position.set(side*(13+(index%2)*2),0,centerZ+(sideIndex?22:-22));
-  addMapCollider(tree.position.x,tree.position.z,1.45,1.45);
-  const trunk=new THREE.Mesh(new THREE.BoxGeometry(.28,2.1,.28),mat(0x60452e));trunk.position.y=1;tree.add(trunk);
-  const crown=new THREE.Mesh(new THREE.ConeGeometry(1.35,3.3,7),mat(index%2?0x397c43:0x27613b));crown.position.y=3.45;tree.add(crown);
-  group.add(tree);
- }
-
- // Bangladesh floodplain: paddy plots, homestead ponds and winding canals.
- const fieldMats=[mat(0x7fa34f),mat(0x91ad5c),mat(0x668b45),mat(0xb0a45c)];
- for(let side of [-1,1]){
-  for(let j=0;j<3;j++){
-   const fx=side*(48+j*34+(index%3)*3),fz=centerZ+(j-1)*27;
-   const field=new THREE.Mesh(new THREE.PlaneGeometry(27,21),fieldMats[(index+j+(side>0?1:0))%fieldMats.length]);
-   field.rotation.x=-Math.PI/2;field.position.set(fx,-.035,fz);group.add(field);
-   for(let k=0;k<3;k++){
-    const ridge=new THREE.Mesh(new THREE.BoxGeometry(27,.045,.16),streamedConcrete);
-    ridge.position.set(fx,-.005,fz-8+k*8);group.add(ridge);
-   }
-  }
- }
- // A meandering canal/river belt changes bank position by chunk; bridge crossings align with road.
- const riverX=Math.sin(index*.31)*112+Math.cos(index*.13)*38;
- const river=new THREE.Mesh(new THREE.PlaneGeometry(34,MAP_CHUNK_LENGTH+8),new THREE.MeshStandardMaterial({color:0x287f9b,roughness:.24,metalness:.04}));
- river.rotation.x=-Math.PI/2;river.position.set(riverX,-.12,centerZ);group.add(river);
- for(const bankSide of [-1,1]){
-  const bank=new THREE.Mesh(new THREE.BoxGeometry(1.8,.28,MAP_CHUNK_LENGTH),streamedConcrete);
-  bank.position.set(riverX+bankSide*18,.02,centerZ);group.add(bank);
- }
- if(Math.abs(riverX)<95){
-  const bridge=new THREE.Mesh(new THREE.BoxGeometry(15,.65,24),streamedConcrete);
-  bridge.position.set(0,.42,centerZ);group.add(bridge);
-  const bridgeSurface=new THREE.Mesh(new THREE.PlaneGeometry(13.5,24),road);
-  bridgeSurface.rotation.x=-Math.PI/2;bridgeSurface.position.set(0,.76,centerZ);group.add(bridgeSurface);
-  for(const side of [-1,1]){
-   const parapet=new THREE.Mesh(new THREE.BoxGeometry(.24,.8,24),streamCurb);
-   parapet.position.set(side*7.1,1.12,centerZ);group.add(parapet);
-  }
- }
- // Rural homesteads: raised plinth, tin roof, shaded veranda and pond.
- for(let side of [-1,1]){
-  const hx=side*(78+(index%4)*8),hz=centerZ+(side>0?29:-31);
-  const plinth=new THREE.Mesh(new THREE.BoxGeometry(13,.42,11),streamedConcrete);
-  plinth.position.set(hx,.12,hz);group.add(plinth);
-  const houseMat=streamShopMats[(index+(side>0?2:0))%streamShopMats.length];
-  box(10,3.1,7.5,houseMat,hx,1.85,hz,group);
-  const roof=new THREE.Mesh(new THREE.BoxGeometry(11,.32,8.5),streamRoof);
-  roof.position.set(hx,3.58,hz);roof.rotation.z=(index%2?-.035:.035);group.add(roof);
-  box(3.2,1.65,.12,streamLamp,hx,1.15,hz+3.82,group);
-  for(let w=-1;w<=1;w++)box(.95,1.05,.08,mat(0x294a58,.18),hx+w*2.8,2.05,hz+3.84,group);
-  const pond=new THREE.Mesh(new THREE.PlaneGeometry(12,7),new THREE.MeshStandardMaterial({color:0x347f91,roughness:.3}));
-  pond.rotation.x=-Math.PI/2;pond.position.set(hx+side*12,-.025,hz-8);group.add(pond);
-  // Coconut/palm-like trees around homesteads.
-  for(let p=0;p<3;p++){
-   const tx=hx+side*(7+p*2),tz=hz-5+p*5;
-   const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.24,5.2,7),mat(0x765438));
-   trunk.position.set(tx,2.6,tz);group.add(trunk);
-   const crown=new THREE.Mesh(new THREE.SphereGeometry(1.35,7,5),mat(0x397347));
-   crown.scale.set(1.2,.45,1.2);crown.position.set(tx,5.35,tz);group.add(crown);
-  }
- }
- group.userData.chunkIndex=index;
- scene.add(group);mapLoadCount++;
- return group;
+ // Do not fabricate roads, buildings, waterways, shops or village scenery.
+ // Real geographic detail is streamed from the Geofabrik-derived OSM tile layers.
+ const group=new THREE.Group();group.userData.colliders=[];group.userData.chunkIndex=index;
+ scene.add(group);mapLoadCount++;return group;
 }
 function updateMapStreaming(busZ,busSpeed=0){
  const current=Math.floor(-busZ/MAP_CHUNK_LENGTH);
