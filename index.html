@@ -490,7 +490,8 @@ async function buildRoadsideBuildingTile(iy,ix,features){
   const cx=pts.reduce((v,p)=>v+p.x,0)/pts.length,cz=pts.reduce((v,p)=>v+p.z,0)/pts.length;
   const shape=new THREE.Shape();shape.moveTo(pts[0].x-cx,-(pts[0].z-cz));
   for(let i=1;i<pts.length;i++)shape.lineTo(pts[i].x-cx,-(pts[i].z-cz));shape.closePath();
-  const height=buildingHeight(tags),centerGeo=worldToGeo(cx,cz),baseY=terrainY(centerGeo.lat,centerGeo.lon);\n  if(!group.userData.colliders)group.userData.colliders=[];const xs=pts.map(p=>p.x),zs=pts.map(p=>p.z);group.userData.colliders.push({x:cx,z:cz,halfW:(Math.max(...xs)-Math.min(...xs))/2,halfD:(Math.max(...zs)-Math.min(...zs))/2});
+  const height=buildingHeight(tags),centerGeo=worldToGeo(cx,cz),baseY=terrainY(centerGeo.lat,centerGeo.lon);
+  if(!group.userData.colliders)group.userData.colliders=[];const xs=pts.map(p=>p.x),zs=pts.map(p=>p.z);group.userData.colliders.push({x:cx,z:cz,halfW:(Math.max(...xs)-Math.min(...xs))/2,halfD:(Math.max(...zs)-Math.min(...zs))/2});
   const geo=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);geo.translate(cx,baseY,cz);
   let hash=0;const seed=String(way.id||flat.slice(0,4).join(','))+String(tags.building||'');for(let i=0;i<seed.length;i++)hash=(hash*31+seed.charCodeAt(i))|0;
   const bucket=buckets[Math.abs(hash)%buckets.length],pos=geo.getAttribute('position').array,idx=geo.index?geo.index.array:Array.from({length:pos.length/3},(_,i)=>i),offset=bucket.positions.length/3;
@@ -515,7 +516,8 @@ function signTexture(label){
  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;return tex;
 }
 function addRoadsidePoi(group,p){
- const t=p.t||{},type=t.type||'',kind=type.split('=')[1]||'poi',pos=geoToWorld(p.lat,p.lon),y=terrainY(p.lat,p.lon);\n if(!group.userData.colliders)group.userData.colliders=[];group.userData.colliders.push({x:pos.x,z:pos.z,halfW:kind==='fuel'||kind==='toll_booth'?7:3,halfD:kind==='fuel'||kind==='toll_booth'?5:3});
+ const t=p.t||{},type=t.type||'',kind=type.split('=')[1]||'poi',pos=geoToWorld(p.lat,p.lon),y=terrainY(p.lat,p.lon);
+ if(!group.userData.colliders)group.userData.colliders=[];group.userData.colliders.push({x:pos.x,z:pos.z,halfW:kind==='fuel'||kind==='toll_booth'?7:3,halfD:kind==='fuel'||kind==='toll_booth'?5:3});
  const box=(w,h,d,mat,x=0,z=0,yy=0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(pos.x+x,y+yy+h/2,pos.z+z);group.add(m);return m;};
  const sign=(text,w=7)=>{const tex=signTexture(text),m=new THREE.Mesh(new THREE.PlaneGeometry(w,1.6),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));m.position.set(pos.x,y+4,pos.z);group.add(m);};
  const concrete=roadMaterials.concrete,metal=roadMaterials.shoulder;
