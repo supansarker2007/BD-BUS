@@ -581,7 +581,7 @@ function getRoadSpatialIndex(roads){
  }}
  index={cell,grid};roadSpatialCache.set(roads,index);return index;
 }
-function nearestRoadAt(x,z,roads){
+function nearestRoadAt(x,z,roads,excludeWay=null){
  const index=getRoadSpatialIndex(roads),gx=Math.floor(x/index.cell),gz=Math.floor(z/index.cell);let best=null,bestD=Infinity;
  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(const seg of index.grid.get((gx+dx)+':'+(gz+dz))||[]){
   const {a,b,width,way}=seg,vx=b.x-a.x,vz=b.z-a.z,l2=vx*vx+vz*vz||1,t=THREE.MathUtils.clamp(((x-a.x)*vx+(z-a.z)*vz)/l2,0,1),qx=a.x+vx*t,qz=a.z+vz*t,d=Math.hypot(x-qx,z-qz);
@@ -594,12 +594,13 @@ function findBuildingAt(x,z,buildingPolygons,buildingGrid){
  return items.find(b=>x>=b.minX&&x<=b.maxX&&z>=b.minZ&&z<=b.maxZ&&pointInPolygon2D(x,z,b.points))||null;
 }
 function roadSideClear(x,z,nx,nz,sign,roads,source){
- const sx=x+nx*sign*5,sz=z+nz*sign*5,near=nearestRoadAt(sx,sz,roads);
- return !near||near.way===source||near.distance>near.width*.5+1.5;
+ const sx=x+nx*sign*5,sz=z+nz*sign*5,near=nearestRoadAt(sx,sz,roads,source);
+ return !near||near.distance>near.width*.5+1.5;
 }
 function moveOffRoad(point,depth,roads){
  const pos=geoToWorld(point.lat,point.lon),road=nearestRoadAt(pos.x,pos.z,roads);
- if(!road||road.distance>road.width*.5+1.5)return {x:pos.x,z:pos.z,road:null,moved:false};
+ if(!road)return {x:pos.x,z:pos.z,road:null,moved:false};
+ if(road.distance>road.width*.5+1.5)return {x:pos.x,z:pos.z,road,moved:false};
  let sign=roadSideClear(pos.x,pos.z,road.nx,road.nz,1,roads,road.way)?1:-1;
  if(!roadSideClear(pos.x,pos.z,road.nx,road.nz,sign,roads,road.way)&&roadSideClear(pos.x,pos.z,road.nx,road.nz,-sign,roads,road.way))sign=-sign;
  if(!roadSideClear(pos.x,pos.z,road.nx,road.nz,sign,roads,road.way)&&!roadSideClear(pos.x,pos.z,road.nx,road.nz,-sign,roads,road.way))return {x:pos.x,z:pos.z,road,moved:false,skipped:true};
