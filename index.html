@@ -584,7 +584,7 @@ function getRoadSpatialIndex(roads){
 function nearestRoadAt(x,z,roads,excludeWay=null){
  const index=getRoadSpatialIndex(roads),gx=Math.floor(x/index.cell),gz=Math.floor(z/index.cell);let best=null,bestD=Infinity;
  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(const seg of index.grid.get((gx+dx)+':'+(gz+dz))||[]){
-  const {a,b,width,way}=seg,vx=b.x-a.x,vz=b.z-a.z,l2=vx*vx+vz*vz||1,t=THREE.MathUtils.clamp(((x-a.x)*vx+(z-a.z)*vz)/l2,0,1),qx=a.x+vx*t,qz=a.z+vz*t,d=Math.hypot(x-qx,z-qz);
+  const {a,b,width,way}=seg;if(excludeWay&&way===excludeWay)continue;const vx=b.x-a.x,vz=b.z-a.z,l2=vx*vx+vz*vz||1,t=THREE.MathUtils.clamp(((x-a.x)*vx+(z-a.z)*vz)/l2,0,1),qx=a.x+vx*t,qz=a.z+vz*t,d=Math.hypot(x-qx,z-qz);
   if(d<bestD){bestD=d;best={x:qx,z:qz,nx:-vz/Math.sqrt(l2),nz:vx/Math.sqrt(l2),width,way};}
  }
  return best?{...best,distance:bestD}:null;
