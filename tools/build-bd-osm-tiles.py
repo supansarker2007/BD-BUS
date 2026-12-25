@@ -244,7 +244,7 @@ class Handler(osmium.SimpleHandler):
         ptype=poi_type(node.tags)
         if ptype:
             t={"type":ptype};t.update({k:node.tags[k] for k in POI_TAGS if node.tags.get(k)})
-            db.execute("INSERT INTO pois VALUES (?,?)",(tile_id(lat,lon),json.dumps({"lat":round(lat,6),"lon":round(lon,6),"t":t},separators=(",",":"),ensure_ascii=False)));poi_count+=1
+            db.execute("INSERT INTO pois VALUES (?,?)",(tile_id(lat,lon),json.dumps({"lat":round(lat,6),"lon":round(lon,6),"t":t,"node":True},separators=(",",":"),ensure_ascii=False)));poi_count+=1
         if node.tags.get("natural")=="tree":
             t={k:node.tags[k] for k in ("leaf_type","height") if node.tags.get(k)}
             db.execute("INSERT INTO trees VALUES (?,?)",(tile_id(lat,lon),json.dumps({"lat":round(lat,6),"lon":round(lon,6),"t":t},separators=(",",":"))));tree_count+=1
@@ -276,7 +276,7 @@ class Handler(osmium.SimpleHandler):
         if ptype:
             global poi_count
             lat,lon=center_of(coords);t={"type":ptype};t.update({k:way.tags[k] for k in POI_TAGS if way.tags.get(k)})
-            db.execute("INSERT INTO pois VALUES (?,?)",(tile_id(lat,lon),json.dumps({"lat":round(lat,6),"lon":round(lon,6),"t":t},separators=(",",":"),ensure_ascii=False)));poi_count+=1
+            db.execute("INSERT INTO pois VALUES (?,?)",(tile_id(lat,lon),json.dumps({"lat":round(lat,6),"lon":round(lon,6),"t":t,"way":True},separators=(",",":"),ensure_ascii=False)));poi_count+=1
         if is_land:
             global landcover_feature_count
             lat,lon=center_of(coords);poly=simplify_dp(coords,3.0);t={k:way.tags[k] for k in LAND_TAGS if way.tags.get(k)}
@@ -355,10 +355,37 @@ def write_layer(table,folder):
         raw=("["+",".join(rows)+"]").encode();packed=gzip.compress(raw,compresslevel=8,mtime=0)
         (OUT/folder/f"{tile}.json.gz").write_bytes(packed);count+=len(rows);total+=len(packed)
     return len(tiles),count,total
-poi_tile_count,poi_count,poi_bytes=write_layer("pois","poi")
-landcover_tile_count,landcover_feature_count,landcover_bytes=write_layer("landcover","landcover")
-tree_tile_count,tree_count,tree_bytes=write_layer("trees","trees")
-tree_row_tile_count,tree_row_count,tree_row_bytes=write_layer("tree_rows","tree-rows")
+poi_tile_count=poi_bytes=0
+poi_tiles=db.execute("SELECT DISTINCT tile FROM pois ORDER BY tile").fetchall()
+for (tile,) in poi_tiles:
+    records=[json.loads(r[0]) for r in db.execute("SELECT payload FROM pois WHERE tile=?",(tile,))]
+    ways=[p for p in records if p.get("way")]; kept=[]
+    for p in records:
+        if p.get("node"):
+            pt=p["t"]; duplicate=False
+            for w in ways:
+                wt=w["t"]
+                if pt.get("type")==wt.get("type") and pt.get("name","")==wt.get("name",""):
+                    dx=(p["lon"]-w["lon"])*111320*math.cos(math.radians(p["lat"]));dy=(p["lat"]-w["lat"])*110574
+                    if dx*dx+dy*dy<64:duplicate=True;break
+            if duplicate:continue
+        p.pop("node",None);p.pop("way",None);kept.append(p)
+    raw=json.dumps(kept,separators=(",",":"),ensure_ascii=False).encode();packed=gzip.compress(raw,compresslevel=8,mtime=0)
+    (OUT/"poi"/f"{tile}.json.gz").write_bytes(packed);poi_count+=len(kept);poi_bytes+=len(packed)
+    poi_tile_count+=1
+landcover_tiles=set(r[0] for r in db.execute("SELECT DISTINCT tile FROM landcover"))
+landcover_tiles.update(r[0] for r in db.execute("SELECT DISTINCT tile FROM trees"))
+landcover_tiles.update(r[0] for r in db.execute("SELECT DISTINCT tile FROM tree_rows"))
+landcover_feature_count=tree_count=tree_row_count=landcover_bytes=0
+for tile in sorted(landcover_tiles):
+    polys=[json.loads(r[0]) for r in db.execute("SELECT payload FROM landcover WHERE tile=?",(tile,))]
+    trees_here=[json.loads(r[0]) for r in db.execute("SELECT payload FROM trees WHERE tile=?",(tile,))]
+    rows_here=[json.loads(r[0]) for r in db.execute("SELECT payload FROM tree_rows WHERE tile=?",(tile,))]
+    raw=json.dumps({"p":polys,"tr":rows_here,"t":trees_here},separators=(",",":"),ensure_ascii=False).encode()
+    packed=gzip.compress(raw,compresslevel=8,mtime=0);(OUT/"landcover"/f"{tile}.json.gz").write_bytes(packed)
+    landcover_feature_count+=len(polys);tree_count+=len(trees_here);tree_row_count+=len(rows_here);landcover_bytes+=len(packed)
+landcover_tile_count=len(landcover_tiles)
+
 
 city_centers = {
     "Dhaka": (23.8103, 90.4125),
