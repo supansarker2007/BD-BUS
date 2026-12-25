@@ -2,22 +2,44 @@ import { chromium } from 'playwright';
 import { gunzipSync } from 'node:zlib';
 
 const base = 'http://127.0.0.1:4173';
-const tileChecks = [
-  { name: 'roads', path: '/map-data/476_1808.json.gz' },
-  { name: 'buildings', path: '/map-data/buildings/476_1808.json.gz' }
-];
-
-// Verify the built Dhaka tile files directly; this does not depend on a full map render.
-const tileResults = {};
-for (const tile of tileChecks) {
-  const response = await fetch(base + tile.path, { signal: AbortSignal.timeout(20000) });
-  if (!response.ok) throw new Error(`Dhaka ${tile.name} tile HTTP ${response.status}`);
-  const compressed = Buffer.from(await response.arrayBuffer());
-  const parsed = JSON.parse(gunzipSync(compressed).toString('utf8'));
-  if (!Array.isArray(parsed) || parsed.length === 0) {
-    throw new Error(`Dhaka ${tile.name} tile is empty or invalid JSON`);
-  }
-  tileResults[tile.name] = { status: response.status, features: parsed.length, compressedBytes: compressed.length };
+const manifestResponse = await fetch(base + '/map-data/manifest.json');
+if (!manifestResponse.ok) throw new Error('Map manifest HTTP ' + manifestResponse.status);
+const manifest = await manifestResponse.json();
+const dhaka = '476_1808';
+async function readGzip(path) {
+  const response = await fetch(base + path, { signal: AbortSignal.timeout(20000) });
+  if (!response.ok) throw new Error(path + ' HTTP ' + response.status);
+  return JSON.parse(gunzipSync(Buffer.from(await response.arrayBuffer())).toString('utf8'));
+}
+const roadTile = await readGzip('/map-data/' + dhaka + '.json.gz');
+const buildingParts = Number(manifest.buildingParts?.[dhaka] || 1);
+const buildings = [];
+for (let i = 0; i < buildingParts; i++) {
+  const suffix = buildingParts > 1 ? '_part' + i : '';
+  const part = await readGzip('/map-data/buildings/' + dhaka + suffix + '.json.gz');
+  if (!Array.isArray(part)) throw new Error('Invalid compact building part');
+  buildings.push(...part);
+}
+const pois = await readGzip('/map-data/poi/' + dhaka + '.json.gz');
+const landcover = await readGzip('/map-data/landcover/' + dhaka + '.json.gz');
+if (!roadTile.length || !buildings.length || !Array.isArray(pois) || !landcover || !Array.isArray(landcover.p)) {
+  throw new Error('Dhaka real OSM roadside layers are missing or malformed');
+}
+const poiCounts = {};
+for (const p of pois) { const type = p.t?.type || 'unknown'; poiCounts[type] = (poiCounts[type] || 0) + 1; }
+const tileResults = {
+  roads: roadTile.length,
+  buildings: buildings.length,
+  buildingParts,
+  pois: pois.length,
+  poiTypes: poiCounts,
+  landcoverPolygons: landcover.p.length,
+  trees: (landcover.t || []).length,
+  treeRows: (landcover.tr || []).length,
+  maxBuildingGeometryPairs: Math.max(0, ...buildings.map(b => (b.g || []).length / 2))
+};
+if (buildings.some(b => !Array.isArray(b.g) || !b.t?.building) || pois.some(p => !Number.isFinite(p.lat) || !Number.isFinite(p.lon))) {
+  throw new Error('Dhaka OSM feature schema validation failed');
 }
 
 const browser = await chromium.launch({
@@ -52,6 +74,8 @@ try {
     mapStatus: result,
     terrainDraping: { sampledVertices: diagnostics.terrainSamples, roadSegments: diagnostics.roadSegments },
     bridges: { spans: diagnostics.bridgeCount, supports: diagnostics.bridgeSupportCount },
+    roadsideDiagnostics: diagnostics,
+    dhakaOsmTile: tileResults,
     pageErrors
   }));
 } finally {
