@@ -25,8 +25,11 @@
 #ocrStatus{font-size:11px;color:#b9dce8}
 
 
+#mapRotationControls{position:fixed;right:14px;top:50%;transform:translateY(-50%);z-index:6;display:flex;flex-direction:column;gap:10px;pointer-events:auto}
+.mapYawButton{width:44px;height:44px;border-radius:50%;border:1px solid #ffffff55;background:rgba(4,16,28,.76);color:#f2fbff;font-size:25px;line-height:1;font-weight:700;box-shadow:0 3px 12px #0008;backdrop-filter:blur(5px);touch-action:none;user-select:none;-webkit-user-select:none}
+.mapYawButton:active{background:rgba(15,91,112,.92);border-color:#8beaff}
 #rotate{display:none;position:fixed;inset:0;z-index:10;background:#06101d;color:#fff;place-items:center;text-align:center;padding:24px}#rotate .inner{max-width:300px}#rotate .symbol{font-size:52px;color:#7ce7ff}#traffic{font-size:11px;color:#ffd27d}
-@media(orientation:portrait){#rotate{display:grid}#hud,#start,canvas{visibility:hidden}}
+@media(orientation:portrait){#rotate{display:grid}#hud,#start,canvas,#mapRotationControls{visibility:hidden}}
 </style>
 
 </head>
@@ -41,6 +44,7 @@
  <div id="ocrResult">Recognized text will appear here.</div>
  <button id="ocrCopy" type="button">COPY TEXT</button>
 </div>
+<div id="mapRotationControls" aria-label="Map camera rotation"><button class="mapYawButton" id="mapYawLeft" type="button" aria-label="Rotate map left">⟲</button><button class="mapYawButton" id="mapYawRight" type="button" aria-label="Rotate map right">⟳</button></div>
 <div id="hud">
  <div class="top"><div class="panel"><div class="brand">BD BUS · MAP STUDIO</div><div class="sub">BANGLADESH WORLD BUILD · VEHICLES DISABLED</div></div><div class="panel"><div class="sub">MAP AREA</div><b>Dhaka · Mirzapur · Cumilla · Feni · Chattogram</b><div class="sub">SATELLITE · © ESRI / OSM CONTRIBUTORS · 3D ELEVATION</div><div class="sub">ROAD SEGMENTS · <span id="mapChunks">0</span><div class="sub" id="mapArea">Satellite imagery · real mapped roads</div></div><div class="sub">DRAG TO PAN · PINCH TO ZOOM</div></div></div>
  <div class="bottom"><div class="panel"><b>SATELLITE MAP MODE</b><div class="sub">OSM roads · Real buildings · Fuel · Shops · Landcover · Trees · Bridges</div></div><div class="hint">Vehicles removed for map and road construction</div></div>
@@ -163,7 +167,7 @@ function updateMapStreaming(busZ,busSpeed=0){
 
 // All roadside scenery is now generated inside moving map chunks.
 const junctionSpacing=200;
-let mapFocusX=0,mapFocusZ=0,mapZoom=.85,mapDrag=null,started=false;
+let mapFocusX=0,mapFocusZ=0,mapZoom=.85,mapYaw=0,mapYawTarget=0,mapYawHold=0,mapYawHoldStarted=0,mapDrag=null,started=false;
 const MAP_CENTER={lat:23.8103,lon:90.4125};
 const mapGround=new THREE.Mesh(new THREE.PlaneGeometry(1,1),grass);mapGround.visible=false;
 const satelliteTileLayer=new THREE.Group();scene.add(satelliteTileLayer);
@@ -1047,6 +1051,14 @@ document.getElementById('go').addEventListener('click',async()=>{
 });
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();const box=document.getElementById('bootError');if(box){box.textContent='Graphics memory ran out. The game paused; reload the page and use a closer map zoom.';box.style.display='block';}});
 renderer.domElement.addEventListener('webglcontextrestored',()=>{const box=document.getElementById('bootError');if(box){box.textContent='Graphics restored. Reload the game to continue safely.';box.style.display='block';}});
+function bindMapYawButton(id,direction){
+ const button=document.getElementById(id);
+ button.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();button.setPointerCapture(e.pointerId);mapYawHold=direction;mapYawHoldStarted=performance.now();});
+ const release=e=>{e.preventDefault();e.stopPropagation();if(mapYawHold===direction){const elapsed=(performance.now()-mapYawHoldStarted)/1000;if(elapsed<.18)mapYawTarget+=direction*Math.max(0,Math.PI/12-(Math.PI/2)*elapsed);mapYawHold=0;}};
+ button.addEventListener('pointerup',release);button.addEventListener('pointercancel',release);button.addEventListener('lostpointercapture',()=>{if(mapYawHold===direction)mapYawHold=0;});
+ button.addEventListener('click',e=>{if(e.detail===0)mapYawTarget+=direction*Math.PI/12;});
+}
+bindMapYawButton('mapYawLeft',-1);bindMapYawButton('mapYawRight',1);
 renderer.domElement.style.touchAction='none';
 const activePointers=new Map();let pinchStartDistance=0,pinchStartZoom=mapZoom;
 renderer.domElement.addEventListener('pointerdown',e=>{
@@ -1057,7 +1069,7 @@ renderer.domElement.addEventListener('pointerdown',e=>{
 renderer.domElement.addEventListener('pointermove',e=>{
  if(!activePointers.has(e.pointerId))return;activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(activePointers.size>=2){const p=[...activePointers.values()],dist=Math.hypot(p[1].x-p[0].x,p[1].y-p[0].y);if(pinchStartDistance>0)mapZoom=THREE.MathUtils.clamp(pinchStartZoom*dist/pinchStartDistance,.006,12);requestVisibleRoadTiles();return;}
- if(!mapDrag)return;const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;mapDrag={x:e.clientX,y:e.clientY};const h=900/mapZoom;mapFocusX-=dx*h*1.6/innerHeight;mapFocusZ+=dy*h*1.6/innerHeight;requestVisibleRoadTiles();
+ if(!mapDrag)return;const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;mapDrag={x:e.clientX,y:e.clientY};const h=900/mapZoom,scale=h*1.6/innerHeight,dxWorld=dx*Math.cos(mapYaw)-dy*Math.sin(mapYaw),dzWorld=dx*Math.sin(mapYaw)+dy*Math.cos(mapYaw);mapFocusX-=dxWorld*scale;mapFocusZ+=dzWorld*scale;requestVisibleRoadTiles();
 });
 function releaseMapPointer(e){activePointers.delete(e.pointerId);if(activePointers.size===1){const p=[...activePointers.values()][0];mapDrag={x:p.x,y:p.y};}else mapDrag=null;pinchStartDistance=0;}
 renderer.domElement.addEventListener('pointerup',releaseMapPointer);
@@ -1077,7 +1089,10 @@ function animate(){
   const nextDpr=Math.min(devicePixelRatio,perfProfile.maxDpr)*renderScale;
   if(Math.abs(renderer.getPixelRatio()-nextDpr)>.025){renderer.setPixelRatio(nextDpr);renderer.setSize(innerWidth,innerHeight,false);}
  }
- camera.position.set(mapFocusX,900/mapZoom,mapFocusZ+1100/mapZoom);
+ mapYawTarget+=mapYawHold*(Math.PI/2)*dt;
+ mapYaw+=(mapYawTarget-mapYaw)*(1-Math.exp(-dt*9));
+ const cameraDistance=1100/mapZoom;
+ camera.position.set(mapFocusX+Math.sin(mapYaw)*cameraDistance,900/mapZoom,mapFocusZ+Math.cos(mapYaw)*cameraDistance);
  camera.lookAt(mapFocusX,0,mapFocusZ);
  renderer.render(scene,camera)}
 animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
