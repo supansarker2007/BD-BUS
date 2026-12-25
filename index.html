@@ -279,7 +279,7 @@ const roadMaterials={
  unpaved:new THREE.MeshStandardMaterial({color:0x927b5c,roughness:1,metalness:0,transparent:false,opacity:1,depthWrite:true}),
  shoulder:new THREE.MeshStandardMaterial({color:0x62635d,roughness:1,metalness:0,transparent:false,opacity:1,depthWrite:true}),
  water:new THREE.MeshStandardMaterial({color:0x287f9b,roughness:.25,metalness:.04}),
- building:[0xc7b79a,0xb5a18a,0xd1c7b4,0x9dada9,0xb9b6a8,0xd1b99b].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.92})),
+ building:[0xc7b79a,0xb5a18a,0xd1c7b4,0x9dada9,0xb9b6a8,0xd1b99b].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.92,vertexColors:true})),
  landcover:{field:new THREE.MeshBasicMaterial({color:0x7d9b55,transparent:true,opacity:.12,depthWrite:false,side:THREE.DoubleSide}),forest:new THREE.MeshBasicMaterial({color:0x315f3b,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide}),built:new THREE.MeshBasicMaterial({color:0xb49b78,transparent:true,opacity:.09,depthWrite:false,side:THREE.DoubleSide}),water:new THREE.MeshBasicMaterial({color:0x287fbd,transparent:true,opacity:.22,depthWrite:false,side:THREE.DoubleSide})}
 };
 function geoToWorld(lat,lon){const x=(lon-MAP_CENTER.lon)*102000*Math.cos(MAP_CENTER.lat*Math.PI/180);const z=-(lat-MAP_CENTER.lat)*111000;return new THREE.Vector3(x,0,z);}
@@ -555,9 +555,12 @@ function appendBuildingToBatch(block,item){
   const pos=geo.getAttribute('position').array,idx=geo.index?geo.index.array:Array.from({length:pos.length/3},(_,i)=>i),off=bucket.p.length/3;
   for(const v of pos)bucket.p.push(v);for(const v of idx)bucket.i.push(v+off);geo.dispose();
  }
+ const added=bucket.p.length/3-offset,baseColor=new THREE.Color(0xffffff);
+ if(!bucket.c)bucket.c=[];
+ for(let i=0;i<added;i++){const y=bucket.p[(offset+i)*3+1],t=THREE.MathUtils.clamp((y-baseY)/Math.max(1,height),0,1),shade=t>.985?1.12:.66+.32*t;bucket.c.push(shade,shade,shade);}
 }
 function finishBuildingBlock(block){
- const add=(bucket,material)=>{if(!bucket.p.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(bucket.p,3));g.setIndex(bucket.i);g.computeVertexNormals();block.group.add(new THREE.Mesh(g,material));};
+ const add=(bucket,material)=>{if(!bucket.p.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(bucket.p,3));if(bucket.c?.length===bucket.p.length)g.setAttribute('color',new THREE.Float32BufferAttribute(bucket.c,3));g.setIndex(bucket.i);g.computeVertexNormals();block.group.add(new THREE.Mesh(g,material));};
  add(block.far,block.farMaterial);for(let i=0;i<block.near.length;i++)add(block.near[i],roadMaterials.building[i]);
  block.farMaterial.dispose();
 }
@@ -763,6 +766,7 @@ async function addRealRoadsideLayers(group,iy,ix,buildingPolygons=[],buildingGri
  for(const [color,b] of landBuckets){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3));g.setIndex(b.i);g.computeVertexNormals();const material=new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,transparent:true,opacity:.68});group.add(new THREE.Mesh(g,material));}
  const treeRecords=[],trees=land?.t||[],rows=land?.tr||[],waterFeatures=(roads||[]).filter(f=>f.tags?.natural==='water'||f.tags?.water);
  group.userData.waterPolygons=(land?.p||[]).filter(f=>isMappedWaterArea(f.t||{})).map(f=>{const a=f.g||[],pts=[];for(let i=0;i+1<a.length;i+=2)pts.push(geoToWorld(a[i],a[i+1]));return pts;}).filter(a=>a.length>=3);
+ for(const f of roads||[])if(isMappedWaterArea(f.tags||{})&&f.geometry?.length>=4)group.userData.waterPolygons.push(f.geometry.map(q=>geoToWorld(q.lat,q.lon)));
  for(const tr of trees)treeRecords.push([tr.lat,tr.lon]);
  for(const row of rows)for(let i=0;i+3<row.length;i+=2){const a=geoToWorld(row[i],row[i+1]),b=geoToWorld(row[i+2],row[i+3]),d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.max(1,Math.ceil(d/7));for(let j=0;j<n;j++){const u=j/n;treeRecords.push([row[i]+(row[i+2]-row[i])*u,row[i+1]+(row[i+3]-row[i+1])*u]);}}
  const treePositions=[];
@@ -1082,7 +1086,7 @@ renderer.domElement.addEventListener('pointerdown',e=>{
 renderer.domElement.addEventListener('pointermove',e=>{
  if(!activePointers.has(e.pointerId))return;activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(activePointers.size>=2){const p=[...activePointers.values()],dist=Math.hypot(p[1].x-p[0].x,p[1].y-p[0].y);if(pinchStartDistance>0)mapZoom=THREE.MathUtils.clamp(pinchStartZoom*dist/pinchStartDistance,.006,12);requestVisibleRoadTiles();return;}
- if(!mapDrag)return;const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;mapDrag={x:e.clientX,y:e.clientY};const h=900/mapZoom,scale=h*1.6/innerHeight,dxWorld=dx*Math.cos(mapYaw)-dy*Math.sin(mapYaw),dzWorld=dx*Math.sin(mapYaw)+dy*Math.cos(mapYaw);mapFocusX-=dxWorld*scale;mapFocusZ+=dzWorld*scale;requestVisibleRoadTiles();
+ if(!mapDrag)return;const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;mapDrag={x:e.clientX,y:e.clientY};const h=900/mapZoom,scale=h*1.6/innerHeight,dxWorld=dx*Math.cos(mapYaw)-dy*Math.sin(mapYaw),dzWorld=dx*Math.sin(mapYaw)+dy*Math.cos(mapYaw);if(carEnabled){cameraPanX-=dxWorld*scale;cameraPanZ+=dzWorld*scale;}else{mapFocusX-=dxWorld*scale;mapFocusZ+=dzWorld*scale;}requestVisibleRoadTiles();
 });
 function releaseMapPointer(e){activePointers.delete(e.pointerId);if(activePointers.size===1){const p=[...activePointers.values()][0];mapDrag={x:p.x,y:p.y};}else mapDrag=null;pinchStartDistance=0;}
 renderer.domElement.addEventListener('pointerup',releaseMapPointer);
@@ -1096,7 +1100,7 @@ const carCabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.78,1.85),new THREE.Mes
 carCabin.position.set(0,1.62,-.25);playerCar.add(carCabin);
 const wheelGeo=new THREE.CylinderGeometry(.38,.38,.24,10),wheelMat=new THREE.MeshStandardMaterial({color:0x17191b,roughness:1});
 for(const x of [-.98,.98])for(const z of [-1.35,1.35]){const wheel=new THREE.Mesh(wheelGeo,wheelMat);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.48,z);playerCar.add(wheel);}
-let carX=mapFocusX,carZ=mapFocusZ,carYaw=0,carSpeed=0,steerInput=0,driveInput=0,carEnabled=false;
+let carX=mapFocusX,carZ=mapFocusZ,carYaw=0,carSpeed=0,steerInput=0,driveInput=0,carEnabled=false,cameraPanX=0,cameraPanZ=0;
 const carKeys={};
 function holdControl(id,key){const el=document.getElementById(id);const down=e=>{e.preventDefault();carKeys[key]=true;};const up=e=>{e.preventDefault();carKeys[key]=false;};el.addEventListener('pointerdown',down);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('lostpointercapture',up);}
 holdControl('steerLeft','left');holdControl('steerRight','right');holdControl('driveForward','forward');holdControl('driveReverse','reverse');
@@ -1118,7 +1122,7 @@ function updateFreeRoam(dt){
  if(!hit){carX=nx;carZ=nz;}else carSpeed=hit==='barrier'? -carSpeed*.12:0;
  const g=worldToGeo(carX,carZ),ground=terrainY(g.lat,g.lon);
  playerCar.position.set(carX,ground,carZ);playerCar.rotation.y=carYaw;
- mapFocusX=THREE.MathUtils.damp(mapFocusX,carX,.9,dt);mapFocusZ=THREE.MathUtils.damp(mapFocusZ,carZ,.9,dt);
+ mapFocusX=THREE.MathUtils.damp(mapFocusX,carX+cameraPanX,.9,dt);mapFocusZ=THREE.MathUtils.damp(mapFocusZ,carZ+cameraPanZ,.9,dt);
  requestVisibleRoadTiles();
 }
 
