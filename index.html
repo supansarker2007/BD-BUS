@@ -18,6 +18,12 @@
 #vehicleLab button{background:#12344a;color:#fff;border:1px solid #7adcf066;border-radius:8px;padding:8px 10px;font-weight:700}
 .labAngles{justify-content:flex-start}
 @media(min-width:800px){.ctrl{width:76px;height:76px}}
+#ocrOpen{position:fixed;right:12px;top:12px;z-index:8;border:1px solid #78dff5;background:#09283aee;color:#dffaff;border-radius:10px;padding:10px 12px;font-weight:800;pointer-events:auto}
+#ocrPanel{display:none;position:fixed;z-index:9;left:12px;right:12px;top:58px;max-height:72vh;overflow:auto;flex-direction:column;gap:9px;padding:13px;background:#071522f2;border:1px solid #8ceaff88;border-radius:14px;backdrop-filter:blur(10px);pointer-events:auto}
+#ocrPanel b{color:#7ce7ff}#ocrPanel button,#ocrPanel label{background:#12344a;color:#fff;border:1px solid #7adcf066;border-radius:8px;padding:9px 11px;font-weight:700}
+#ocrResult{white-space:pre-wrap;overflow-wrap:anywhere;min-height:44px;padding:9px;background:#020b13;border-radius:8px;color:#eafaff;font-size:13px}
+#ocrStatus{font-size:11px;color:#b9dce8}
+
 
 #rotate{display:none;position:fixed;inset:0;z-index:10;background:#06101d;color:#fff;place-items:center;text-align:center;padding:24px}#rotate .inner{max-width:300px}#rotate .symbol{font-size:52px;color:#7ce7ff}#traffic{font-size:11px;color:#ffd27d}
 @media(orientation:portrait){#rotate{display:grid}#hud,#start,canvas{visibility:hidden}}
@@ -26,7 +32,16 @@
 </head>
 <body>
 <div id="rotate"><div class="inner"><div class="symbol">↻</div><h2>ROTATE YOUR DEVICE</h2><p>BD BUS is designed for landscape screens only.</p></div></div>
-\n<div id="hud">
+\n<button id="ocrOpen" type="button">SCAN SIGN / BUS</button>
+<div id="ocrPanel" aria-label="OCR scanner">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>বাংলা + English OCR</b><button id="ocrClose" type="button">CLOSE</button></div>
+ <div style="font-size:11px;color:#c3d6e1">রাস্তার সাইনবোর্ড, বাসের নাম ও নম্বরের ছবি তুলুন বা আপলোড করুন। OCR লেখা শনাক্ত করবে।</div>
+ <input id="ocrFile" type="file" accept="image/*" capture="environment" style="max-width:100%;color:#fff">
+ <div id="ocrStatus">Ready · Free browser OCR · No paid API</div>
+ <div id="ocrResult">Recognized text will appear here.</div>
+ <button id="ocrCopy" type="button">COPY TEXT</button>
+</div>
+<div id="hud">
  <div class="top"><div class="panel"><div class="brand">BD BUS · MAP STUDIO</div><div class="sub">BANGLADESH WORLD BUILD · VEHICLES DISABLED</div></div><div class="panel"><div class="sub">MAP AREA</div><b>Dhaka · Mirzapur · Cumilla · Feni · Chattogram</b><div class="sub">ROAD GEOMETRY · © OPENSTREETMAP CONTRIBUTORS</div><div class="sub">ROAD SEGMENTS · <span id="mapChunks">0</span><div class="sub" id="mapArea">Mapped roads · 3D buildings · waterways</div></div><div class="sub">DRAG TO PAN · PINCH TO ZOOM</div></div></div>
  <div class="bottom"><div class="panel"><b>MAP DEVELOPMENT MODE</b><div class="sub">Nearby road · Shops · Homes · Fields · Canals · Bridges</div></div><div class="hint">Vehicles removed for map and road construction</div></div>
 </div>
@@ -541,5 +556,52 @@ function animate(){
 animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 addEventListener('error',e=>{const box=document.getElementById('bootError');if(box){box.textContent='Game error: '+(e.message||'Unable to load graphics module');document.getElementById('start').style.display='grid';}});
 addEventListener('unhandledrejection',e=>{const box=document.getElementById('bootError');if(box){box.textContent='Startup error: '+String(e.reason?.message||e.reason||'unknown');document.getElementById('start').style.display='grid';}});
+</script>
+<script>
+(function(){
+ const open=document.getElementById('ocrOpen'),panel=document.getElementById('ocrPanel');
+ const close=document.getElementById('ocrClose'),file=document.getElementById('ocrFile');
+ const status=document.getElementById('ocrStatus'),result=document.getElementById('ocrResult');
+ const copy=document.getElementById('ocrCopy');
+ let workerPromise=null;
+ open.addEventListener('click',()=>{panel.style.display='flex';});
+ close.addEventListener('click',()=>{panel.style.display='none';});
+ copy.addEventListener('click',async()=>{
+  const value=result.textContent||'';
+  try{await navigator.clipboard.writeText(value);status.textContent='Copied';}
+  catch(e){status.textContent='Copy unavailable on this browser';}
+ });
+ async function getWorker(){
+  if(workerPromise)return workerPromise;
+  workerPromise=new Promise((resolve,reject)=>{
+   if(window.Tesseract){resolve(window.Tesseract);return;}
+   const script=document.createElement('script');
+   script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+   script.onload=()=>window.Tesseract?resolve(window.Tesseract):reject(new Error('OCR library did not initialize'));
+   script.onerror=()=>reject(new Error('Could not load OCR library. Check internet and retry.'));
+   document.head.appendChild(script);
+  }).then(async T=>{
+   const w=await T.createWorker('ben+eng',1,{logger:m=>{
+    if(m.status==='recognizing text')status.textContent='Reading image · '+Math.round((m.progress||0)*100)+'%';
+    else if(m.status)status.textContent=m.status;
+   }});
+   return w;
+  }).catch(e=>{workerPromise=null;throw e;});
+  return workerPromise;
+ }
+ file.addEventListener('change',async()=>{
+  const image=file.files&&file.files[0];if(!image)return;
+  if(!image.type.startsWith('image/')){status.textContent='Please choose an image file.';return;}
+  result.textContent='';status.textContent='Loading free OCR engine…';
+  try{
+   const worker=await getWorker();
+   status.textContent='Scanning Bengali and English text…';
+   const out=await worker.recognize(image);
+   const text=(out.data&&out.data.text||'').trim();
+   result.textContent=text||'No readable text found. Try a clearer, closer image.';
+   status.textContent='Scan complete';
+  }catch(e){status.textContent='OCR error: '+(e.message||String(e));}
+ });
+})();
 </script>
 </body></html>
