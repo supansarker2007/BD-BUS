@@ -1,75 +1,244 @@
 #!/usr/bin/env python3
-"""Build small static OSM tiles for BD BUS from a Geofabrik Bangladesh PBF.
-Requires: pip install osmium. Output is generated at build time, not committed.
-"""
-import json, math, os, sqlite3, sys
+"""Build compact, clipped, simplified Bangladesh road tiles from Geofabrik OSM."""
+import gzip
+import json
+import math
+import os
+import sqlite3
+import sys
+import time
 from pathlib import Path
+
 import osmium
 
 PBF = sys.argv[1] if len(sys.argv) > 1 else "bangladesh-latest.osm.pbf"
 OUT = Path(sys.argv[2] if len(sys.argv) > 2 else "map-data")
 TILE = 0.05
-ROAD_CLASSES = {"motorway","trunk","primary","secondary","tertiary","unclassified","residential","living_street","service","road","motorway_link","trunk_link","primary_link","secondary_link","tertiary_link","track"}
-DB = "osm-tiles.sqlite"
-if os.path.exists(DB): os.remove(DB)
-db = sqlite3.connect(DB)
-db.execute("CREATE TABLE features (tile TEXT, payload TEXT)")
-db.execute("CREATE INDEX tile_idx ON features(tile)")
-count = 0
+SOUTH, NORTH, WEST, EAST = 20.45, 26.80, 87.90, 92.90
+DP_TOLERANCE_M = 4.0
+MAX_SAMPLE_M = 28.0
+ROAD_CLASSES = {
+    "motorway", "trunk", "primary", "secondary", "tertiary",
+    "motorway_link", "trunk_link", "primary_link", "secondary_link",
+    "tertiary_link", "unclassified", "residential", "living_street",
+    "service", "road", "track",
+}
+KEEP_TAGS = (
+    "highway", "ref", "name", "name:en", "lanes", "width",
+    "oneway", "bridge", "tunnel", "surface",
+)
+DB = "osm-road-tiles.sqlite"
+started = time.monotonic()
 
-def tile_id(lat, lon): return f"{math.floor(lat/TILE)}_{math.floor(lon/TILE)}"
-def touched_tiles(coords):
-    seen = set()
-    for a,b in zip(coords, coords[1:]):
-        dist = math.hypot((b[0]-a[0])*111000, (b[1]-a[1])*100000)
-        steps = max(1, math.ceil(dist/1200))
-        for j in range(steps+1):
-            t=j/steps
-            seen.add(tile_id(a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t))
-    if len(coords)==1: seen.add(tile_id(*coords[0]))
-    return seen
+if OUT.exists():
+    for p in OUT.glob("*"):
+        if p.is_file():
+            p.unlink()
+        elif p.is_dir():
+            import shutil
+            shutil.rmtree(p)
+OUT.mkdir(parents=True, exist_ok=True)
+if os.path.exists(DB):
+    os.remove(DB)
+db = sqlite3.connect(DB)
+db.execute("CREATE TABLE features(tile TEXT NOT NULL, payload TEXT NOT NULL)")
+db.execute("CREATE INDEX tile_idx ON features(tile)")
+unique_ways = set()
+fragment_count = 0
+processed = 0
+
+def tile_id(lat, lon):
+    return f"{math.floor(lat / TILE)}_{math.floor(lon / TILE)}"
+
+def simplify_dp(points, tolerance_m):
+    if len(points) <= 2:
+        return points
+    lat0 = sum(p[0] for p in points) / len(points)
+    sx = 111320.0 * math.cos(math.radians(lat0))
+    sy = 110574.0
+    xy = [(p[1] * sx, p[0] * sy) for p in points]
+    tol2 = tolerance_m * tolerance_m
+    keep = {0, len(points) - 1}
+    stack = [(0, len(points) - 1)]
+    while stack:
+        first, last = stack.pop()
+        ax, ay = xy[first]
+        bx, by = xy[last]
+        dx, dy = bx - ax, by - ay
+        denom = dx * dx + dy * dy
+        best_i, best_d2 = None, tol2
+        for i in range(first + 1, last):
+            px, py = xy[i]
+            if denom:
+                t = max(0.0, min(1.0, ((px-ax)*dx + (py-ay)*dy) / denom))
+                qx, qy = ax + t*dx, ay + t*dy
+            else:
+                qx, qy = ax, ay
+            d2 = (px-qx)**2 + (py-qy)**2
+            if d2 > best_d2:
+                best_i, best_d2 = i, d2
+        if best_i is not None:
+            keep.add(best_i)
+            stack.append((first, best_i))
+            stack.append((best_i, last))
+    return [points[i] for i in sorted(keep)]
+
+def resample(points, max_m):
+    if len(points) < 2:
+        return points
+    out = [points[0]]
+    for a, b in zip(points, points[1:]):
+        latm = (a[0] + b[0]) * 0.5
+        dx = (b[1] - a[1]) * 111320.0 * math.cos(math.radians(latm))
+        dy = (b[0] - a[0]) * 110574.0
+        dist = math.hypot(dx, dy)
+        steps = max(1, math.ceil(dist / max_m))
+        for i in range(1, steps + 1):
+            t = i / steps
+            out.append((a[0] + (b[0]-a[0])*t, a[1] + (b[1]-a[1])*t))
+    return out
+
+def split_way_into_tiles(coords):
+    """Clip every source segment at 0.05-degree grid/bounds; return tile fragments."""
+    fragments = {}
+    current_tile = None
+    current = []
+
+    def flush():
+        nonlocal current_tile, current
+        if current_tile is not None and len(current) >= 2:
+            bucket = fragments.setdefault(current_tile, [])
+            bucket.append(current)
+        current_tile, current = None, []
+
+    for a, b in zip(coords, coords[1:]):
+        lat1, lon1 = a
+        lat2, lon2 = b
+        ts = [0.0, 1.0]
+        if lat2 != lat1:
+            lo, hi = sorted((lat1, lat2))
+            k0 = math.floor(lo / TILE) + 1
+            k1 = math.floor(hi / TILE)
+            for k in range(k0, k1 + 1):
+                t = (k*TILE - lat1) / (lat2-lat1)
+                if 0 < t < 1: ts.append(t)
+            for bound in (SOUTH, NORTH):
+                t = (bound-lat1)/(lat2-lat1)
+                if 0 < t < 1: ts.append(t)
+        if lon2 != lon1:
+            lo, hi = sorted((lon1, lon2))
+            k0 = math.floor(lo / TILE) + 1
+            k1 = math.floor(hi / TILE)
+            for k in range(k0, k1 + 1):
+                t = (k*TILE - lon1) / (lon2-lon1)
+                if 0 < t < 1: ts.append(t)
+            for bound in (WEST, EAST):
+                t = (bound-lon1)/(lon2-lon1)
+                if 0 < t < 1: ts.append(t)
+        ts = sorted(set(ts))
+        for t0, t1 in zip(ts, ts[1:]):
+            mid = (t0+t1)*0.5
+            mlat = lat1 + (lat2-lat1)*mid
+            mlon = lon1 + (lon2-lon1)*mid
+            if not (SOUTH <= mlat <= NORTH and WEST <= mlon <= EAST):
+                flush()
+                continue
+            key = tile_id(mlat, mlon)
+            p0 = (lat1+(lat2-lat1)*t0, lon1+(lon2-lon1)*t0)
+            p1 = (lat1+(lat2-lat1)*t1, lon1+(lon2-lon1)*t1)
+            if current_tile != key:
+                flush()
+                current_tile, current = key, [p0, p1]
+            else:
+                if abs(current[-1][0]-p0[0]) > 1e-9 or abs(current[-1][1]-p0[1]) > 1e-9:
+                    flush()
+                    current_tile, current = key, [p0, p1]
+                else:
+                    current.append(p1)
+    flush()
+    return fragments
+
+def store_fragment(tile, way_id, part, tags, points):
+    points = simplify_dp(points, DP_TOLERANCE_M)
+    points = resample(points, MAX_SAMPLE_M)
+    if len(points) < 2:
+        return 0
+    geom = [[round(lat, 6), round(lon, 6)] for lat, lon in points]
+    feature = {
+        "id": f"{way_id}:{part}",
+        "tags": tags,
+        "geometry": [{"lat": p[0], "lon": p[1]} for p in geom],
+    }
+    payload = json.dumps(feature, separators=(",", ":"), ensure_ascii=False)
+    db.execute("INSERT INTO features(tile,payload) VALUES (?,?)", (tile, payload))
+    return 1
 
 class Handler(osmium.SimpleHandler):
-    def way(self, w):
-        global count
-        tags = dict(w.tags)
-        highway = tags.get("highway")
-        waterway = tags.get("waterway")
-        building = tags.get("building")
-        if not ((highway in ROAD_CLASSES) or (waterway in {"river","canal","stream"}) or building):
+    def way(self, way):
+        global processed, fragment_count
+        highway = way.tags.get("highway")
+        if highway not in ROAD_CLASSES:
             return
         try:
-            coords = [(n.location.lat, n.location.lon) for n in w.nodes if n.location.valid()]
+            coords = [(n.location.lat, n.location.lon) for n in way.nodes if n.location.valid()]
         except Exception:
             return
-        if len(coords) < 2: return
-        # Keep only the supported Bangladesh bounding box.
-        if not any(20.45 <= lat <= 26.8 and 87.9 <= lon <= 92.9 for lat,lon in coords): return
-        if building:
-            mid = coords[len(coords)//2]
-            tiles = {tile_id(*mid)}
-        else:
-            tiles = touched_tiles(coords)
-        feature = {"type":"way","id":w.id,"tags":tags,"geometry":[{"lat":lat,"lon":lon} for lat,lon in coords]}
-        payload = json.dumps(feature, separators=(",",":"))
-        db.executemany("INSERT INTO features(tile,payload) VALUES (?,?)", [(t,payload) for t in tiles])
-        count += 1
-        if count % 50000 == 0:
+        if len(coords) < 2:
+            return
+        if not any(SOUTH <= lat <= NORTH and WEST <= lon <= EAST for lat, lon in coords):
+            return
+        tags = {k: way.tags[k] for k in KEEP_TAGS if way.tags.get(k)}
+        parts = split_way_into_tiles(coords)
+        if not parts:
+            return
+        unique_ways.add(way.id)
+        part_no = 0
+        for tile, pieces in parts.items():
+            for piece in pieces:
+                fragment_count += store_fragment(tile, way.id, part_no, tags, piece)
+                part_no += 1
+        processed += 1
+        if processed % 25000 == 0:
             db.commit()
-            print(f"Processed {count} OSM ways", flush=True)
+            print(f"Scanned {processed:,} road ways · retained {len(unique_ways):,} · fragments {fragment_count:,}", flush=True)
 
-print("Reading Geofabrik Bangladesh extract…", flush=True)
+print("Reading Geofabrik Bangladesh PBF; roads only…", flush=True)
 Handler().apply_file(PBF, locations=True)
 db.commit()
-OUT.mkdir(parents=True, exist_ok=True)
-tiles = [r[0] for r in db.execute("SELECT DISTINCT tile FROM features")]
-print(f"Writing {len(tiles)} static map tiles from {count} ways…", flush=True)
+tiles = [r[0] for r in db.execute("SELECT DISTINCT tile FROM features ORDER BY tile")]
+print(f"Writing {len(tiles):,} clipped road tiles…", flush=True)
+compressed_total = 0
+plain_total = 0
 for idx, tile in enumerate(tiles, 1):
-    rows = [r[0] for r in db.execute("SELECT payload FROM features WHERE tile=?", (tile,))]
-    (OUT / f"{tile}.json").write_text("[" + ",".join(rows) + "]", encoding="utf-8")
-    if idx % 250 == 0: print(f"Wrote {idx}/{len(tiles)} tiles", flush=True)
-manifest = {"source":"© OpenStreetMap contributors","license":"ODbL 1.0","tileDegrees":TILE,"tileCount":len(tiles),"wayCount":count,"generatedBy":"BD BUS OSM tile builder"}
-(OUT / "manifest.json").write_text(json.dumps(manifest, indent=2)+"\n", encoding="utf-8")
+    rows = [r[0] for r in db.execute("SELECT payload FROM features WHERE tile=? ORDER BY rowid", (tile,))]
+    raw = ("[" + ",".join(rows) + "]").encode("utf-8")
+    packed = gzip.compress(raw, compresslevel=9, mtime=0)
+    (OUT / f"{tile}.json.gz").write_bytes(packed)
+    compressed_total += len(packed)
+    plain_total += len(raw)
+    if idx % 300 == 0 or idx == len(tiles):
+        print(f"Compressed {idx:,}/{len(tiles):,} tiles · {compressed_total/1024/1024:.1f} MiB gzip", flush=True)
+
+elapsed = time.monotonic() - started
+manifest = {
+    "source": "© OpenStreetMap contributors",
+    "license": "ODbL 1.0",
+    "tileDegrees": TILE,
+    "tileCount": len(tiles),
+    "roadWayCount": len(unique_ways),
+    "roadFragmentCount": fragment_count,
+    "plainTileBytes": plain_total,
+    "compressedTileBytes": compressed_total,
+    "mapDataSizeBytes": compressed_total,
+    "dpToleranceMeters": DP_TOLERANCE_M,
+    "maxSampleMeters": MAX_SAMPLE_M,
+    "roadClasses": sorted(ROAD_CLASSES),
+    "generatedBy": "BD BUS clipped road tile builder",
+    "buildSeconds": round(elapsed, 2),
+}
+(OUT / "manifest.json").write_text(json.dumps(manifest, separators=(",", ":")) + "\n", encoding="utf-8")
 db.close()
 os.remove(DB)
-print(json.dumps(manifest), flush=True)
+print("BUILD SUMMARY " + json.dumps(manifest), flush=True)
+if compressed_total > 700 * 1024 * 1024:
+    raise SystemExit(f"Compressed map-data exceeds 700 MiB: {compressed_total} bytes")
