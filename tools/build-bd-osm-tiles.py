@@ -26,7 +26,7 @@ ROAD_CLASSES = {
 }
 KEEP_TAGS = (
     "bridge", "layer", "tunnel", "covered", "bridge:name",
-    "highway", "surface", "lanes", "width", "oneway", "waterway", "natural", "water",
+    "highway", "surface", "lanes", "lanes:forward", "lanes:backward", "width", "est_width", "oneway", "waterway", "natural", "water",
     "ref", "name", "name:en",
 )
 FOOTWAY_CLASSES = {"footway", "pedestrian", "steps"}
