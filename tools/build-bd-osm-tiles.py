@@ -22,11 +22,11 @@ ROAD_CLASSES = {
     "motorway", "trunk", "primary", "secondary", "tertiary",
     "motorway_link", "trunk_link", "primary_link", "secondary_link",
     "tertiary_link", "unclassified", "residential", "living_street",
-    "service", "road", "track",
+    "service", "road", "track", "construction",
 }
 KEEP_TAGS = (
     "bridge", "layer", "tunnel", "covered", "bridge:name",
-    "highway", "barrier", "junction", "surface", "lanes", "lanes:forward", "lanes:backward", "width", "est_width", "oneway", "waterway", "natural", "water",
+    "highway", "barrier", "junction", "surface", "tracktype", "smoothness", "construction", "access", "motor_vehicle", "lanes", "lanes:forward", "lanes:backward", "width", "est_width", "oneway", "waterway", "natural", "water",
     "ref", "name", "name:en",
 )
 FOOTWAY_CLASSES = {"footway", "pedestrian", "steps"}
@@ -42,7 +42,7 @@ def is_elevated_footway(tags):
     return highway in FOOTWAY_CLASSES and (bridge or layer >= 1)
 
 def is_road_feature(tags):
-    return tags.get("highway") in ROAD_CLASSES or is_elevated_footway(tags)
+    return tags.get("highway") in ROAD_CLASSES or bool(tags.get("construction")) or is_elevated_footway(tags)
 
 def is_water_feature(tags):
     return bool(tags.get("waterway")) or tags.get("natural") == "water" or bool(tags.get("water"))
