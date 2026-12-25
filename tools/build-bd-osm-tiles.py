@@ -219,6 +219,26 @@ for idx, tile in enumerate(tiles, 1):
     if idx % 300 == 0 or idx == len(tiles):
         print(f"Compressed {idx:,}/{len(tiles):,} tiles · {compressed_total/1024/1024:.1f} MiB gzip", flush=True)
 
+city_centers = {
+    "Dhaka": (23.8103, 90.4125),
+    "Chattogram": (22.3569, 91.7832),
+    "Sylhet": (24.8949, 91.8687),
+    "Khulna": (22.8456, 89.5403),
+    "Rajshahi": (24.3745, 88.6042),
+    "Rangpur": (25.7439, 89.2752),
+}
+city_checks = {}
+for city, (lat, lon) in city_centers.items():
+    key = tile_id(lat, lon)
+    rows = [r[0] for r in db.execute("SELECT payload FROM features WHERE tile=?", (key,))]
+    segment_count = 0
+    for payload in rows:
+        try:
+            segment_count += max(0, len(json.loads(payload)["geometry"]) - 1)
+        except (ValueError, KeyError, TypeError):
+            pass
+    city_checks[city] = {"tile": key, "roadFragments": len(rows), "roadSegments": segment_count}
+
 elapsed = time.monotonic() - started
 manifest = {
     "source": "© OpenStreetMap contributors",
@@ -233,6 +253,7 @@ manifest = {
     "dpToleranceMeters": DP_TOLERANCE_M,
     "maxSampleMeters": MAX_SAMPLE_M,
     "roadClasses": sorted(ROAD_CLASSES),
+    "cityChecks": city_checks,
     "generatedBy": "BD BUS clipped road tile builder",
     "buildSeconds": round(elapsed, 2),
 }
