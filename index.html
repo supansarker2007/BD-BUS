@@ -519,7 +519,7 @@ function pushJunctionDisc(batch,point,radius,y){
 function snapRoadEndpoints(roads,maxDistance=8){
  const records=[],cellSize=maxDistance,grid=new Map();
  for(const way of roads){
-  if((way.tags?.bridge&&way.tags.bridge!=='no')||(['footway','pedestrian','steps'].includes(way.tags?.highway)&&(way.tags?.bridge&&way.tags.bridge!=='no'||Number(way.tags?.layer||0)>=1)))continue;
+  if((way.tags?.bridge&&way.tags.bridge!=='no')||Number(way.tags?.layer||0)>=1||(['footway','pedestrian','steps'].includes(way.tags?.highway)&&(way.tags?.bridge&&way.tags.bridge!=='no'||Number(way.tags?.layer||0)>=1)))continue;
   for(const index of [0,way.geometry.length-1]){
    const p=way.geometry[index],v=geoToWorld(p.lat,p.lon),n=way.geometry[index===0?1:way.geometry.length-2],nv=geoToWorld(n.lat,n.lon);
    const dx=nv.x-v.x,dz=nv.z-v.z,len=Math.hypot(dx,dz)||1;
@@ -715,7 +715,7 @@ async function buildRoadTile(iy,ix,elements){
   }
  };
  for(const way of roads){
-  const tags=way.tags||{},isFoot=footwayEligible(way),isBridge=!!(tags.bridge&&tags.bridge!=='no'),width=isFoot?3.0:roadWidth(tags);
+  const tags=way.tags||{},isFoot=footwayEligible(way),isBridge=!!((tags.bridge&&tags.bridge!=='no')||Number(tags.layer||0)>=1),width=isFoot?3.0:roadWidth(tags);
   const basePts=smoothRoadPolyline(way.geometry.map(p=>{const v=geoToWorld(p.lat,p.lon);v.y=terrainY(p.lat,p.lon);terrainSampleCount++;return v;}),width);
   if(basePts.length<2)continue;
   const surface=/gravel|ground|dirt|earth|sand|mud/.test(tags.surface||'')?'unpaved':/concrete|paving_stones/.test(tags.surface||'')?'concrete':'asphalt';
@@ -779,7 +779,7 @@ async function buildRoadTile(iy,ix,elements){
      const off=-width*.5+width*k/lanes,target=lanes===2?centerMarkings:markings;
      for(let d=5;d<len;d+=18){
       const d2=Math.min(d+5,len),t1=d/len,t2=d2/len,y1=THREE.MathUtils.lerp(a.y,b.y,t1)+lift+.045,y2=THREE.MathUtils.lerp(a.y,b.y,t2)+lift+.045;
-      target.push(a.x+dx*t1+nx*off,y1,a.z+dz*t1+nz*off,a.x+dx*t2+nx*off,y2,b.z+(dz*t2)+nz*off);
+      target.push(a.x+dx*t1+nx*off,y1,a.z+dz*t1+nz*off,a.x+dx*t2+nx*off,y2,a.z+(dz*t2)+nz*off);
      }
     }
    }
