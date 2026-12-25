@@ -62,6 +62,10 @@ try {
     return el && /drawn road sections/i.test(el.textContent || '');
   }, { timeout: 90000 });
   if (pageErrors.length) throw new Error('Browser page errors: ' + pageErrors.join(' | '));
+  await page.waitForFunction(() => {
+    const d = window.__BD_MAP_DIAGNOSTICS;
+    return d && ['buildingCount','poiCount','fuelCount','restaurantCount','shopCount','treeCount','tollCount','landcoverCount'].every(k => Number.isFinite(d[k]));
+  }, { timeout: 25000 });
   const result = await page.locator('#mapArea').textContent();
   const diagnostics = await page.evaluate(() => window.__BD_MAP_DIAGNOSTICS || null);
   if (!diagnostics || diagnostics.terrainSamples < 2 || diagnostics.roadSegments < 1) {
