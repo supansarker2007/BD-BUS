@@ -332,7 +332,7 @@ function updateMapStreaming(busZ,busSpeed=0){
 // All roadside scenery is now generated inside moving map chunks.
 const junctionSpacing=200;
 let mapFocusX=0,mapFocusZ=0,mapZoom=.85,mapDrag=null,started=false;
-const MAP_CENTER={lat:23.95,lon:90.35};
+const MAP_CENTER={lat:23.8103,lon:90.4125};
 const mapGround=new THREE.Mesh(new THREE.PlaneGeometry(1,1),grass);mapGround.visible=false;
 const satelliteTileLayer=new THREE.Group();scene.add(satelliteTileLayer);
 const satelliteTextureLoader=new THREE.TextureLoader();satelliteTextureLoader.setCrossOrigin('anonymous');
@@ -438,10 +438,10 @@ function requestSatelliteTiles(){
 const osmRoadLayer=new THREE.Group();scene.add(osmRoadLayer);
 const mapStatus=document.querySelector('#start .sub');
 const roadMaterials={
- asphalt:new THREE.MeshStandardMaterial({color:0x252b2e,roughness:1,transparent:true,opacity:.24,depthWrite:false}),
- concrete:new THREE.MeshStandardMaterial({color:0x777b79,roughness:1,transparent:true,opacity:.2,depthWrite:false}),
- unpaved:new THREE.MeshStandardMaterial({color:0x806d50,roughness:1,transparent:true,opacity:.16,depthWrite:false}),
- shoulder:new THREE.MeshStandardMaterial({color:0x8c8878,roughness:1,transparent:true,opacity:.09,depthWrite:false}),
+ asphalt:new THREE.MeshStandardMaterial({color:0x34383d,roughness:1,metalness:0,transparent:false,opacity:1,depthWrite:true}),
+ concrete:new THREE.MeshStandardMaterial({color:0x858985,roughness:1,metalness:0,transparent:false,opacity:1,depthWrite:true}),
+ unpaved:new THREE.MeshStandardMaterial({color:0x927b5c,roughness:1,metalness:0,transparent:false,opacity:1,depthWrite:true}),
+ shoulder:new THREE.MeshStandardMaterial({color:0x62635d,roughness:1,metalness:0,transparent:false,opacity:1,depthWrite:true}),
  water:new THREE.MeshStandardMaterial({color:0x287f9b,roughness:.25,metalness:.04}),
  building:[0xc7b79a,0xb5a18a,0xd1c7b4,0x9dada9,0xb9b6a8,0xd1b99b].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.92})),
  landcover:{field:new THREE.MeshBasicMaterial({color:0x7d9b55,transparent:true,opacity:.12,depthWrite:false,side:THREE.DoubleSide}),forest:new THREE.MeshBasicMaterial({color:0x315f3b,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide}),built:new THREE.MeshBasicMaterial({color:0xb49b78,transparent:true,opacity:.09,depthWrite:false,side:THREE.DoubleSide}),water:new THREE.MeshBasicMaterial({color:0x287fbd,transparent:true,opacity:.22,depthWrite:false,side:THREE.DoubleSide})}
@@ -458,12 +458,14 @@ function roadWidth(tags){
  return defaults[type]||4.2;
 }
 function pushStripData(batch,points,width,y){
+ let drawn=0;
  for(let i=1;i<points.length;i++){
-  const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.5)continue;
+  const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(!Number.isFinite(len)||len<.5)continue;
   const nx=-dz/len*width*.5,nz=dx/len*width*.5,base=batch.pos.length/3,ya=(Number.isFinite(a.y)?a.y:0)+y,yb=(Number.isFinite(b.y)?b.y:0)+y;
   batch.pos.push(a.x+nx,ya,a.z+nz,a.x-nx,ya,a.z-nz,b.x+nx,yb,b.z+nz,b.x-nx,yb,b.z-nz);
-  batch.idx.push(base,base+2,base+1,base+1,base+2,base+3);
+  batch.idx.push(base,base+2,base+1,base+1,base+2,base+3);drawn++;
  }
+ return drawn;
 }
 function addBatchMesh(target,batch,material){
  if(!batch.pos.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(batch.pos,3));g.setIndex(batch.idx);g.computeVertexNormals();target.add(new THREE.Mesh(g,material));
@@ -524,20 +526,44 @@ function tileBounds(iy,ix){
  const west=Math.max(BD_BOUNDS.west,ix*MAP_TILE),east=Math.min(BD_BOUNDS.east,(ix+1)*MAP_TILE);
  return '('+south+','+west+','+north+','+east+')';
 }
-async function fetchRoadsideTile(iy,ix){return fetchStaticOsmTile(iy,ix);}
-
+async function fetchRoadsideTile(iy,ix){
+ const base='./map-data/buildings/'+iy+'_'+ix;
+ let response=await fetch(base+'.json.gz',{cache:'force-cache'});
+ if(response.status===404)return [];
+ if(!response.ok)throw new Error('Building tile HTTP '+response.status);
+ if(typeof DecompressionStream!=='function')throw new Error('This browser cannot decompress building tiles');
+ const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
+ return Array.isArray(data)?data:[];
+}
+async function buildRoadsideBuildingTile(iy,ix,features){
+ await prepareDemForOsmTile(iy,ix);
+ const group=new THREE.Group();let buildingCount=0;
+ for(const way of features.slice(0,60)){
+  const stride=Math.max(1,Math.ceil(way.geometry.length/32)),pts=way.geometry.filter((p,i)=>i===0||i===way.geometry.length-1||i%stride===0).map(p=>geoToWorld(p.lat,p.lon));
+  if(pts.length<4)continue;
+  const first=pts[0],last=pts[pts.length-1];
+  if(Math.hypot(first.x-last.x,first.z-last.z)>3)pts.push(first.clone());
+  const cx=pts.reduce((v,p)=>v+p.x,0)/pts.length,cz=pts.reduce((v,p)=>v+p.z,0)/pts.length;
+  const shape=new THREE.Shape();shape.moveTo(pts[0].x-cx,-(pts[0].z-cz));
+  for(let i=1;i<pts.length;i++)shape.lineTo(pts[i].x-cx,-(pts[i].z-cz));
+  shape.closePath();
+  const levels=parseMeters(way.tags?.['building:levels']),taggedHeight=parseMeters(way.tags?.height);
+  const height=THREE.MathUtils.clamp(taggedHeight||((levels||1.5)*3),2.5,24);
+  const geometry=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1});geometry.rotateX(-Math.PI/2);
+  const material=roadMaterials.building[buildingCount%roadMaterials.building.length],centerGeo=worldToGeo(cx,cz);
+  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(cx,terrainY(centerGeo.lat,centerGeo.lon),cz);group.add(mesh);buildingCount++;
+ }
+ if(buildingCount)scene.add(group);
+ return {group,buildingCount};
+}
 async function loadRoadsideDetails(tile){
  if(loadedRoadsideTiles.has(tile.key)||loadingRoadsideTiles.has(tile.key))return;
  loadingRoadsideTiles.add(tile.key);
  try{
   const features=await fetchRoadsideTile(tile.iy,tile.ix);
-  const limited=features.filter(e=>e.tags?.waterway||e.tags?.building).slice(0,260);
-  if(!limited.length)return;
-  const detail=await buildRoadTile(tile.iy,tile.ix,limited);
-  loadedRoadsideTiles.set(tile.key,detail);
-  const status=document.getElementById('mapArea');
-  if(status)status.textContent='Roadside area · '+detail.buildingCount+' mapped buildings · '+detail.waterCount+' waterways';
- }catch(err){console.warn('Nearby scenery unavailable',tile.key,err);}
+  const detail=await buildRoadsideBuildingTile(tile.iy,tile.ix,features.slice(0,60));
+  if(detail.buildingCount)loadedRoadsideTiles.set(tile.key,detail);
+ }catch(err){console.warn('Nearby buildings unavailable',tile.key,err);}
  finally{loadingRoadsideTiles.delete(tile.key);}
 }
 function disposeRoadTile(group){
@@ -550,17 +576,19 @@ async function buildRoadTile(iy,ix,elements){
  const markings=[],centerMarkings=[],edgeLines=[];let segments=0;
  for(const way of roads){
   const tags=way.tags||{},pts=way.geometry.map(p=>{const v=geoToWorld(p.lat,p.lon);v.y=terrainY(p.lat,p.lon);return v;}),width=roadWidth(tags),roadLift=tags.bridge&&tags.bridge!=='no'?.28:.055,surface=/gravel|ground|dirt|earth|sand|mud/.test(tags.surface||'')?'unpaved':/concrete|paving_stones/.test(tags.surface||'')?'concrete':'asphalt';
-  pushStripData(batches.shoulder,pts,width+1.8,roadLift-.04);pushStripData(batches[surface],pts,width,roadLift);
-  if(['motorway','trunk','primary','secondary'].includes(tags.highway)){
+  pushStripData(batches.shoulder,pts,width+1.8,roadLift-.04);segments+=pushStripData(batches[surface],pts,width,roadLift);
+  if(['motorway','trunk','primary','secondary','tertiary'].includes(tags.highway)){
    const lanes=Math.max(1,Math.min(8,parseInt(tags.lanes||'2',10)||2));
    for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<8)continue;const nx=-dz/len,nz=dx/len;
     for(let k=1;k<lanes;k++){const off=-width*.5+width*k/lanes,target=lanes===2?centerMarkings:markings;for(let d=5;d<len;d+=18){const d2=Math.min(d+5,len),t1=d/len,t2=d2/len;target.push(a.x+dx*t1+nx*off,a.y+roadLift+.045,a.z+dz*t1+nz*off,a.x+dx*t2+nx*off,a.y+roadLift+.045,a.z+dz*t2+nz*off);}}
-    edgeLines.push(a.x+nx*width*.48,a.y+roadLift+.035,a.z+nz*width*.48,b.x+nx*width*.48,b.y+roadLift+.035,b.z+nz*width*.48,a.x-nx*width*.48,a.y+roadLift+.035,a.z-nz*width*.48,b.x-nx*width*.48,b.y+roadLift+.035,b.z-nz*width*.48);
    }
-  }segments+=pts.length-1;
+  }
+  for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(!Number.isFinite(len)||len<.5)continue;const nx=-dz/len,nz=dx/len,off=width*.48;
+   edgeLines.push(a.x+nx*off,a.y+roadLift+.045,a.z+nz*off,b.x+nx*off,b.y+roadLift+.045,b.z+nz*off,a.x-nx*off,a.y+roadLift+.045,a.z-nz*off,b.x-nx*off,b.y+roadLift+.045,b.z-nz*off);
+  }
  }
  addBatchMesh(group,batches.shoulder,roadMaterials.shoulder);addBatchMesh(group,batches.asphalt,roadMaterials.asphalt);addBatchMesh(group,batches.concrete,roadMaterials.concrete);addBatchMesh(group,batches.unpaved,roadMaterials.unpaved);
- addLineSegments(group,markings,new THREE.LineBasicMaterial({color:0xe8e4d7,transparent:true,opacity:.16,depthWrite:false}));addLineSegments(group,centerMarkings,new THREE.LineBasicMaterial({color:0xe9c85c,transparent:true,opacity:.24,depthWrite:false}));addLineSegments(group,edgeLines,new THREE.LineBasicMaterial({color:0xd9d5c7,transparent:true,opacity:.13,depthWrite:false}));
+ addLineSegments(group,markings,new THREE.LineBasicMaterial({color:0xffffff,transparent:false,opacity:1,depthWrite:true}));addLineSegments(group,centerMarkings,new THREE.LineBasicMaterial({color:0xffd84a,transparent:false,opacity:1,depthWrite:true}));addLineSegments(group,edgeLines,new THREE.LineBasicMaterial({color:0xf5f1df,transparent:false,opacity:1,depthWrite:true}));
  for(const way of waters){const t=way.tags||{},stride=Math.max(1,Math.ceil(way.geometry.length/60)),pts=way.geometry.filter((p,i)=>i===0||i===way.geometry.length-1||i%stride===0).map(p=>{const v=geoToWorld(p.lat,p.lon);v.y=terrainY(p.lat,p.lon);return v;}),w=parseMeters(t.width)||(t.waterway==='river'?55:t.waterway==='canal'?10:3);pushStripData(batches.water,pts,w,.025);}
  addBatchMesh(group,batches.water,roadMaterials.water);
  // Subtle OSM land-use overlays preserve satellite imagery while distinguishing fields, forests and water areas.
@@ -630,7 +658,7 @@ function requestVisibleRoadTiles(){
  const wanted=visibleTileKeys(),wantedKeys=new Set(wanted.map(t=>t.key));
  // Buildings and waterways are included in the main tile; avoid a second heavy build.
  for(let i=roadTileQueue.length-1;i>=0;i--)if(!wantedKeys.has(roadTileQueue[i].key))roadTileQueue.splice(i,1);
- for(const t of wanted)if(!loadedRoadTiles.has(t.key)&&!loadingRoadTiles.has(t.key)&&!roadTileQueue.some(q=>q.key===t.key))roadTileQueue.push(t);
+ for(const t of wanted){loadRoadsideDetails(t);if(!loadedRoadTiles.has(t.key)&&!loadingRoadTiles.has(t.key)&&!roadTileQueue.some(q=>q.key===t.key))roadTileQueue.push(t);}
  roadTileQueue.sort((a,b)=>a.distance-b.distance);pumpRoadTiles();
  trimLoadedRoadTiles();
 }
