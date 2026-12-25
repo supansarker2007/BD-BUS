@@ -553,13 +553,16 @@ async function addRealRoadsideLayers(group,iy,ix){
  let poiCount=0,fuelCount=0,restaurantCount=0,shopCount=0,tollCount=0,treeCount=0,landcoverCount=0;
  if(Array.isArray(pois))for(const p of pois){if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon))continue;addRoadsidePoi(group,p);poiCount++;const type=p.t?.type||'';if(type==='amenity=fuel')fuelCount++;if(['amenity=restaurant','amenity=fast_food','amenity=cafe'].includes(type))restaurantCount++;if(type.startsWith('shop='))shopCount++;if(type==='barrier=toll_booth'||type==='highway=toll_gantry')tollCount++;}
  const mats={wood:0x244c32,forest:0x315d36,scrub:0x536b3e,grassland:0x78964b,grass:0x7d9b50,farmland:0x9c9b55,meadow:0x789b5d,orchard:0x65854b,park:0x4f8a4c,water:0x587d8b,sand:0xb8a77a,industrial:0x77766b,residential:0x9b9a83};
- const polygons=land?.p||[];
+ const polygons=land?.p||[],landBuckets=new Map();
  for(const feature of polygons){const flat=feature.g||[];if(flat.length<8)continue;const pts=[];for(let i=0;i+1<flat.length;i+=2)pts.push(geoToWorld(flat[i],flat[i+1]));if(pts.length<4)continue;
   const cx=pts.reduce((v,p)=>v+p.x,0)/pts.length,cz=pts.reduce((v,p)=>v+p.z,0)/pts.length,shape=new THREE.Shape();shape.moveTo(pts[0].x-cx,-(pts[0].z-cz));for(let i=1;i<pts.length;i++)shape.lineTo(pts[i].x-cx,-(pts[i].z-cz));shape.closePath();
   const geo=new THREE.ShapeGeometry(shape);geo.rotateX(-Math.PI/2);const center=worldToGeo(cx,cz);geo.translate(cx,terrainY(center.lat,center.lon)-.25,cz);
-  const tags=feature.t||{},keyColor=tags.natural||tags.landuse||tags.leisure||tags.water||'grass';const color=mats[keyColor]||mats[tags.landuse]||0x71865c;
-  group.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthWrite:false})));landcoverCount++;
+  const tags=feature.t||{},keyColor=tags.natural||tags.landuse||tags.leisure||tags.water||'grass',color=mats[keyColor]||mats[tags.landuse]||0x71865c;
+  let bucket=landBuckets.get(color);if(!bucket){bucket={p:[],i:[]};landBuckets.set(color,bucket);}
+  const pos=geo.getAttribute('position').array,idx=geo.index?geo.index.array:Array.from({length:pos.length/3},(_,i)=>i),offset=bucket.p.length/3;
+  for(const v of pos)bucket.p.push(v);for(const v of idx)bucket.i.push(v+offset);geo.dispose();landcoverCount++;
  }
+ for(const [color,bucket] of landBuckets){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(bucket.p,3));geo.setIndex(bucket.i);geo.computeVertexNormals();group.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthWrite:false})));}
  const trees=land?.t||[],rows=land?.tr||[];const positions=[];
  for(const tr of trees){positions.push([tr.lat,tr.lon,tr.t||{}]);}
  for(const row of rows){for(let i=0;i+3<row.length;i+=2){const a=geoToWorld(row[i],row[i+1]),b=geoToWorld(row[i+2],row[i+3]),d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.max(1,Math.ceil(d/7));for(let j=0;j<n;j++){const u=j/n,lat=row[i]+(row[i+2]-row[i])*u,lon=row[i+1]+(row[i+3]-row[i+1])*u;positions.push([lat,lon,{}]);}}}
