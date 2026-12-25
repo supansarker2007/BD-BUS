@@ -894,6 +894,34 @@ function classifyRoadSurface(tags={}){
 }
 window.BD_ROAD_SURFACE_PHYSICS=ROAD_SURFACE_PHYSICS;
 window.getRoadSurfacePhysics=(tags)=>ROAD_SURFACE_PHYSICS[classifyRoadSurface(tags)]||ROAD_SURFACE_PHYSICS.dirt;
+const npcCars=[];
+const npcBodyGeometry=new THREE.BoxGeometry(1.85,.66,3.8),npcCabinGeometry=new THREE.BoxGeometry(1.5,.7,1.65),npcWheelGeometry=new THREE.CylinderGeometry(.32,.32,.2,8);
+const npcBodyMaterial=new THREE.MeshStandardMaterial({color:0x287caa,roughness:.55}),npcCabinMaterial=new THREE.MeshStandardMaterial({color:0x9bbdca,roughness:.35}),npcWheelMaterial=new THREE.MeshStandardMaterial({color:0x17191b,roughness:1});
+function addNpcCarsToRoadTile(group,roads){
+ const candidates=roads.filter(w=>w.geometry?.length>=2&&!w.tags?.construction&&w.tags?.highway!=='construction'&&!['footway','pedestrian','steps'].includes(w.tags?.highway));
+ const ranked=candidates.map(w=>({w,h:stableBuildingHash(w.id||JSON.stringify(w.geometry[0]))})).sort((a,b)=>a.h-b.h);
+ group.userData.npcCars=[];
+ for(const item of ranked.slice(0,4)){
+  const points=item.w.geometry.map(p=>geoToWorld(p.lat,p.lon)),length=points.reduce((sum,p,i)=>i?sum+Math.hypot(p.x-points[i-1].x,p.z-points[i-1].z):0,0);
+  if(length<90)continue;
+  const car=new THREE.Group(),body=new THREE.Mesh(npcBodyGeometry,npcBodyMaterial),cabin=new THREE.Mesh(npcCabinGeometry,npcCabinMaterial);
+  body.position.y=.72;cabin.position.set(0,1.38,-.2);car.add(body,cabin);
+  for(const x of [-.88,.88])for(const z of [-1.22,1.22]){const wheel=new THREE.Mesh(npcWheelGeometry,npcWheelMaterial);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.35,z);car.add(wheel);}
+  group.add(car);const record={mesh:car,points,distance:(item.h%1000)/1000*length,length,baseSpeed:7+(item.h%35)/10,speed:0,maxSpeed:11,way:item.w,group};
+  group.userData.npcCars.push(record);npcCars.push(record);
+ }
+}
+function updateNpcTraffic(dt){
+ for(let i=npcCars.length-1;i>=0;i--){
+  const npc=npcCars[i];if(!npc.group.parent){npcCars.splice(i,1);continue;}
+  const state=getVehicleSurfaceState(npc.mesh.position.x,npc.mesh.position.z),physics=state.physics,target=npc.baseSpeed*physics.maxSpeed;
+  npc.speed=THREE.MathUtils.damp(npc.speed,target,2*physics.acceleration,dt);npc.distance=(npc.distance+npc.speed*dt)%npc.length;
+  let d=npc.distance,seg=0;while(seg<npc.points.length-2){const a=npc.points[seg],b=npc.points[seg+1],len=Math.hypot(b.x-a.x,b.z-a.z);if(d<=len)break;d-=len;seg++;}
+  const a=npc.points[seg],b=npc.points[Math.min(seg+1,npc.points.length-1)],len=Math.hypot(b.x-a.x,b.z-a.z)||1,t=THREE.MathUtils.clamp(d/len,0,1),nx=-(b.z-a.z)/len,nz=(b.x-a.x)/len,lane=roadWidth(npc.way.tags||{})>6?1.1:.45,x=THREE.MathUtils.lerp(a.x,b.x,t)+nx*lane,z=THREE.MathUtils.lerp(a.z,b.z,t)+nz*lane,geo=worldToGeo(x,z);
+  npc.mesh.position.set(x,terrainY(geo.lat,geo.lon)+Math.sin(performance.now()*.02)*physics.bumpiness*.015,z);npc.mesh.rotation.y=Math.atan2(b.x-a.x,-(b.z-a.z));
+ }
+}
+window.BD_NPC_TRAFFIC=npcCars;
 function buildRoadTile(iy,ix,elements){
  await prepareDemForOsmTile(iy,ix);
  const group=new THREE.Group();
@@ -1087,6 +1115,7 @@ function buildRoadTile(iy,ix,elements){
  }
  group.userData={terrainSamples:terrainSampleCount,bridgeCount,bridgeSupportCount,roadSegments:segments};
  window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),terrainSamples:terrainSampleCount,bridgeCount,footbridgeCount,flyoverCount,bridgeSupportCount,roadSegments:segments};
+ addNpcCarsToRoadTile(group,roads);
  scene.add(group);
  return {group,segments:segments,roadCount:roads.length,roads,buildingCount,waterCount:waters.length,areaCount,bridgeCount,footbridgeCount,flyoverCount,bridgeSupportCount};
 }
@@ -1239,7 +1268,7 @@ function animate(){
   const nextDpr=Math.min(devicePixelRatio,perfProfile.maxDpr)*renderScale;
   if(Math.abs(renderer.getPixelRatio()-nextDpr)>.025){renderer.setPixelRatio(nextDpr);renderer.setSize(innerWidth,innerHeight,false);}
  }
- updateFreeRoam(dt);
+ updateFreeRoam(dt);updateNpcTraffic(dt);
  mapYawTarget+=mapYawHold*(Math.PI/2)*dt;
  mapYaw+=(mapYawTarget-mapYaw)*(1-Math.exp(-dt*9));
  const cameraDistance=1100/mapZoom;
