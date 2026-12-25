@@ -510,6 +510,49 @@ function pushStripData(batch,points,width,y){
  }
  return drawn;
 }
+function pushJunctionDisc(batch,point,radius,y){
+ const base=batch.pos.length/3,steps=12;
+ batch.pos.push(point.x,point.y+y,point.z);
+ for(let i=0;i<=steps;i++){const a=i/steps*Math.PI*2;batch.pos.push(point.x+Math.cos(a)*radius,point.y+y,point.z+Math.sin(a)*radius);}
+ for(let i=1;i<=steps;i++)batch.idx.push(base,base+i,base+i+1);
+}
+function snapRoadEndpoints(roads,maxDistance=8){
+ const records=[],cellSize=maxDistance,grid=new Map();
+ for(const way of roads){
+  if(way.tags?.bridge&&way.tags.bridge!=='no')continue;
+  for(const index of [0,way.geometry.length-1]){
+   const p=way.geometry[index],v=geoToWorld(p.lat,p.lon),n=way.geometry[index===0?1:way.geometry.length-2],nv=geoToWorld(n.lat,n.lon);
+   const dx=nv.x-v.x,dz=nv.z-v.z,len=Math.hypot(dx,dz)||1;
+   records.push({way,index,p,v,dir:{x:dx/len,z:dz/len},match:null});
+  }
+ }
+ for(const r of records){
+  const gx=Math.floor(r.v.x/cellSize),gz=Math.floor(r.v.z/cellSize);
+  let best=null,bestD=maxDistance;
+  for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++){
+   const bucket=grid.get((gx+x)+':'+(gz+z));if(!bucket)continue;
+   for(const q of bucket){
+    if(q.way===r.way)continue;
+    const d=Math.hypot(r.v.x-q.v.x,r.v.z-q.v.z);
+    const dot=r.dir.x*q.dir.x+r.dir.z*q.dir.z;
+    if(d<bestD&&dot<.97){best=q;bestD=d;}
+   }
+  }
+  if(best){
+   const x=(r.v.x+best.v.x)*.5,z=(r.v.z+best.v.z)*.5,geo=worldToGeo(x,z);
+   r.p.lat=geo.lat;r.p.lon=geo.lon;best.p.lat=geo.lat;best.p.lon=geo.lon;
+   r.v.set(x,0,z);best.v.set(x,0,z);
+   r.match=best;best.match=r;
+  }
+  const key=gx+':'+gz;if(!grid.has(key))grid.set(key,[]);grid.get(key).push(r);
+ }
+ const seen=new Set(),junctions=[];
+ for(const r of records)if(r.match&&!seen.has(r)){
+  seen.add(r);seen.add(r.match);
+  junctions.push({x:(r.v.x+r.match.v.x)*.5,z:(r.v.z+r.match.v.z)*.5,width:Math.max(roadWidth(r.way.tags||{}),roadWidth(r.match.way.tags||{}))});
+ }
+ return junctions;
+}
 function addBatchMesh(target,batch,material){
  if(!batch.pos.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(batch.pos,3));g.setIndex(batch.idx);g.computeVertexNormals();target.add(new THREE.Mesh(g,material));
 }
@@ -623,6 +666,7 @@ async function buildRoadTile(iy,ix,elements){
  const batches={asphalt:{pos:[],idx:[]},concrete:{pos:[],idx:[]},unpaved:{pos:[],idx:[]},shoulder:{pos:[],idx:[]},water:{pos:[],idx:[]},bridgeDeck:{pos:[],idx:[]}};
  const markings=[],centerMarkings=[],edgeLeft={pos:[],idx:[]},edgeRight={pos:[],idx:[]};let segments=0,bridgeCount=0,bridgeSupportCount=0,terrainSampleCount=0;
  const ROAD_CLEARANCE=.72,BRIDGE_CLEARANCE=2.8,BRIDGE_RAMP_MAX=18;
+ const junctions=snapRoadEndpoints(roads,8);
  for(const way of roads){
   const tags=way.tags||{},width=roadWidth(tags),isBridge=!!(tags.bridge&&tags.bridge!=='no');
   const pts=smoothRoadPolyline(way.geometry.map(p=>{const v=geoToWorld(p.lat,p.lon);v.y=terrainY(p.lat,p.lon);terrainSampleCount++;return v;}),width);
@@ -680,6 +724,7 @@ async function buildRoadTile(iy,ix,elements){
   }
   pushStripData(edgeLeft,leftEdge,.16,0);pushStripData(edgeRight,rightEdge,.16,0);
  }
+ for(const node of junctions){const geo=worldToGeo(node.x,node.z),p=new THREE.Vector3(node.x,terrainY(geo.lat,geo.lon)+ROAD_CLEARANCE,node.z);pushJunctionDisc(batches.asphalt,p,node.width*.54,.035);}
  addBatchMesh(group,batches.bridgeDeck,roadMaterials.concrete);
  addBatchMesh(group,batches.shoulder,roadMaterials.shoulder);addBatchMesh(group,batches.asphalt,roadMaterials.asphalt);addBatchMesh(group,batches.concrete,roadMaterials.concrete);addBatchMesh(group,batches.unpaved,roadMaterials.unpaved);
  addLineSegments(group,markings,new THREE.LineBasicMaterial({color:0xffffff,transparent:false,opacity:1,depthWrite:true}));
