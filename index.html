@@ -507,9 +507,8 @@ function appendBuildingToBatch(block,item){
  const bucket=far?block.far:block.near[Math.abs(hash)%block.near.length],offset=bucket.p.length/3;
  if(far){
   const triangles=THREE.ShapeUtils.triangulateShape(contour,[]);
-  for(const tri of triangles)for(const vi of tri){const p=contour[vi];bucket.p.push(cx+p.x,baseY+height,cz-p.y);}
+  for(const p of contour)bucket.p.push(cx+p.x,baseY+height,cz-p.y);
   for(const tri of triangles){bucket.i.push(offset+tri[0],offset+tri[1],offset+tri[2]);}
-  let cursor=offset+contour.length*0;
   // Add vertical walls as independent quads; top cap remains a single merged footprint batch.
   for(let i=0;i<contour.length;i++){const a=contour[i],b=contour[(i+1)%contour.length],v=bucket.p.length/3;
    bucket.p.push(cx+a.x,baseY,cz-a.y,cx+a.x,baseY+height,cz-a.y,cx+b.x,baseY+height,cz-b.y,cx+b.x,baseY,cz-b.y);
