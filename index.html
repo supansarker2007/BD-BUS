@@ -378,14 +378,14 @@ async function fetchRoadTile(iy,ix){
  const south=Math.max(BD_BOUNDS.south,iy*MAP_TILE),north=Math.min(BD_BOUNDS.north,(iy+1)*MAP_TILE);
  const west=Math.max(BD_BOUNDS.west,ix*MAP_TILE),east=Math.min(BD_BOUNDS.east,(ix+1)*MAP_TILE);
  const box='('+south+','+west+','+north+','+east+')';
- const query='[out:json][timeout:25];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|track)$"]'+box+';way["waterway"~"^(river|canal|stream)$"]'+box+';);out geom;';
+ const query='[out:json][timeout:25];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|track)$"]'+box+';way["waterway"~"^(river|canal|stream)$"]'+box+';way["building"]'+box+';);out geom;';
  return await fetchOSMQuery(query);
 }
 function disposeRoadTile(group){
  scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==roadMaterials.asphalt&&o.material!==roadMaterials.concrete&&o.material!==roadMaterials.unpaved&&o.material!==roadMaterials.shoulder&&o.material!==roadMaterials.water&&Array.isArray(o.material)===false)o.material.dispose?.();});
 }
 async function buildRoadTile(iy,ix,elements){
- const group=new THREE.Group(),roads=elements.filter(e=>e.tags?.highway&&e.geometry?.length>1),waters=elements.filter(e=>e.tags?.waterway&&e.geometry?.length>1);
+ const group=new THREE.Group(),roads=elements.filter(e=>e.tags?.highway&&e.geometry?.length>1),waters=elements.filter(e=>e.tags?.waterway&&e.geometry?.length>1),buildings=elements.filter(e=>e.tags?.building&&e.geometry?.length>3);
  const batches={asphalt:{pos:[],idx:[]},concrete:{pos:[],idx:[]},unpaved:{pos:[],idx:[]},shoulder:{pos:[],idx:[]},water:{pos:[],idx:[]}};
  const markings=[],centerMarkings=[],edgeLines=[];let segments=0;
  for(const way of roads){
@@ -402,8 +402,30 @@ async function buildRoadTile(iy,ix,elements){
  addBatchMesh(group,batches.shoulder,roadMaterials.shoulder);addBatchMesh(group,batches.asphalt,roadMaterials.asphalt);addBatchMesh(group,batches.concrete,roadMaterials.concrete);addBatchMesh(group,batches.unpaved,roadMaterials.unpaved);
  addLineSegments(group,markings,new THREE.LineBasicMaterial({color:0xe8e4d7}));addLineSegments(group,centerMarkings,new THREE.LineBasicMaterial({color:0xe9c85c}));addLineSegments(group,edgeLines,new THREE.LineBasicMaterial({color:0xd9d5c7}));
  for(const way of waters){const t=way.tags||{},pts=way.geometry.map(p=>geoToWorld(p.lat,p.lon)),w=parseMeters(t.width)||(t.waterway==='river'?55:t.waterway==='canal'?10:3);pushStripData(batches.water,pts,w,-.05);}
- addBatchMesh(group,batches.water,roadMaterials.water);scene.add(group);
- return {group,segments:segments,roadCount:roads.length};
+ addBatchMesh(group,batches.water,roadMaterials.water);
+ // Extrude mapped building footprints into visible 3D blocks, using OSM height/level tags when present.
+ let buildingCount=0;
+ for(const way of buildings){
+  const pts=way.geometry.map(p=>geoToWorld(p.lat,p.lon));
+  if(pts.length<4)continue;
+  const first=pts[0],last=pts[pts.length-1];
+  if(Math.hypot(first.x-last.x,first.z-last.z)>3)pts.push(first.clone());
+  const cx=pts.reduce((v,p)=>v+p.x,0)/pts.length,cz=pts.reduce((v,p)=>v+p.z,0)/pts.length;
+  const shape=new THREE.Shape();
+  shape.moveTo(pts[0].x-cx,-(pts[0].z-cz));
+  for(let i=1;i<pts.length;i++)shape.lineTo(pts[i].x-cx,-(pts[i].z-cz));
+  shape.closePath();
+  const levels=parseMeters(way.tags['building:levels']);
+  const taggedHeight=parseMeters(way.tags.height);
+  const height=THREE.MathUtils.clamp(taggedHeight||((levels||2.2)*3.1),3,75);
+  const geometry=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1});
+  geometry.rotateX(-Math.PI/2);
+  const material=roadMaterials.building[buildingCount%roadMaterials.building.length];
+  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(cx,0,cz);group.add(mesh);
+  buildingCount++;
+ }
+ scene.add(group);
+ return {group,segments:segments,roadCount:roads.length,buildingCount,waterCount:waters.length};
 }
 async function pumpRoadTiles(){
  if(roadTileWorker)return;roadTileWorker=true;
@@ -430,7 +452,7 @@ async function loadRealMap(){
  const elements=await fetchRoadTile(center.iy,center.ix);
  const built=await buildRoadTile(center.iy,center.ix,elements);loadedRoadTiles.set(center.key,built);roadSegmentTotal+=built.segments;
  requestVisibleRoadTiles();
- return {roadSegments:roadSegmentTotal,buildingCount:0,waterCount:0};
+ return {roadSegments:roadSegmentTotal,buildingCount:built.buildingCount,waterCount:built.waterCount};
 }
 document.getElementById('go').addEventListener('click',async()=>{
  if(started)return;const button=document.getElementById('go');button.disabled=true;button.textContent='LOADING MAP…';
@@ -447,7 +469,7 @@ renderer.domElement.addEventListener('pointerdown',e=>{
 renderer.domElement.addEventListener('pointermove',e=>{
  if(!activePointers.has(e.pointerId))return;activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(activePointers.size>=2){const p=[...activePointers.values()],dist=Math.hypot(p[1].x-p[0].x,p[1].y-p[0].y);if(pinchStartDistance>0)mapZoom=THREE.MathUtils.clamp(pinchStartZoom*dist/pinchStartDistance,.006,12);requestVisibleRoadTiles();return;}
- if(!mapDrag)return;const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;mapDrag={x:e.clientX,y:e.clientY};const h=1800/mapZoom;mapFocusX-=dx*h*1.6/innerHeight;mapFocusZ+=dy*h*1.6/innerHeight;requestVisibleRoadTiles();
+ if(!mapDrag)return;const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;mapDrag={x:e.clientX,y:e.clientY};const h=900/mapZoom;mapFocusX-=dx*h*1.6/innerHeight;mapFocusZ+=dy*h*1.6/innerHeight;requestVisibleRoadTiles();
 });
 function releaseMapPointer(e){activePointers.delete(e.pointerId);if(activePointers.size===1){const p=[...activePointers.values()][0];mapDrag={x:p.x,y:p.y};}else mapDrag=null;pinchStartDistance=0;}
 renderer.domElement.addEventListener('pointerup',releaseMapPointer);
@@ -467,7 +489,7 @@ function animate(){
   const nextDpr=Math.min(devicePixelRatio,perfProfile.maxDpr)*renderScale;
   if(Math.abs(renderer.getPixelRatio()-nextDpr)>.025){renderer.setPixelRatio(nextDpr);renderer.setSize(innerWidth,innerHeight,false);}
  }
- camera.position.set(mapFocusX,1800/mapZoom,mapFocusZ+1100/mapZoom);
+ camera.position.set(mapFocusX,900/mapZoom,mapFocusZ+1100/mapZoom);
  camera.lookAt(mapFocusX,0,mapFocusZ);
  renderer.render(scene,camera)}
 animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
