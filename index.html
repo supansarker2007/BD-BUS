@@ -342,7 +342,7 @@ function latToTileY(lat,z){const r=THREE.MathUtils.degToRad(THREE.MathUtils.clam
 function tileXToLon(x,z){return x/Math.pow(2,z)*360-180;}
 function tileYToLat(y,z){return THREE.MathUtils.radToDeg(Math.atan(Math.sinh(Math.PI*(1-2*y/Math.pow(2,z)))));}
  // Streamed 30 m-class elevation mesh (Terrarium encoding; Mapzen terrain tiles).
- const DEM_ZOOM=12,demTileCache=new Map();
+ const DEM_ZOOM=12,DEM_VERTICAL_SCALE=.85,DEM_SURFACE_OFFSET=-.45,demTileCache=new Map(),demReady=new Map();
  function loadDemTile(dx,dy){
   const key=dx+'/'+dy;if(demTileCache.has(key))return demTileCache.get(key);
   const task=new Promise((resolve,reject)=>{
@@ -363,20 +363,43 @@ function tileYToLat(y,z){return THREE.MathUtils.radToDeg(Math.atan(Math.sinh(Mat
  async function applyElevationToSatellite(mesh,x,y,z,west,east,north,south,width,height){
   const factor=Math.pow(2,z-DEM_ZOOM),dx=Math.floor(x/factor),dy=Math.floor(y/factor);
   try{
-   const dem=await loadDemTile(dx,dy),geometry=new THREE.PlaneGeometry(width,height,24,24),pos=geometry.attributes.position;
+   const dem=await loadDemTile(dx,dy);demReady.set(dx+'/'+dy,dem);const geometry=new THREE.PlaneGeometry(width,height,24,24),pos=geometry.attributes.position;
    for(let i=0;i<pos.count;i++){
     const u=(pos.getX(i)+width*.5)/width,v=(height*.5-pos.getY(i))/height;
     const lon=west+(east-west)*u,lat=north-(north-south)*v;
     const px=THREE.MathUtils.clamp(Math.floor((lonToTileX(lon,DEM_ZOOM)-dx)*dem.width),0,dem.width-1);
     const py=THREE.MathUtils.clamp(Math.floor((latToTileY(lat,DEM_ZOOM)-dy)*dem.height),0,dem.height-1);
     const k=(py*dem.width+px)*4,elevation=(dem.pixels[k]*256+dem.pixels[k+1]+dem.pixels[k+2]/256)-32768;
-    pos.setZ(i,(elevation-dem.base)*.28-.45);
+    pos.setZ(i,elevation*DEM_VERTICAL_SCALE+DEM_SURFACE_OFFSET);
    }
    pos.needsUpdate=true;geometry.computeVertexNormals();geometry.computeBoundingSphere();
    const old=mesh.geometry;mesh.geometry=geometry;old.dispose();
    const status=document.getElementById('mapArea');if(status&&!status.textContent.includes('elevation terrain'))status.textContent+=' · elevation terrain active';
   }catch(err){console.warn('Elevation terrain tile unavailable',dx,dy,err);}
  }
+function demTileForGeo(lat,lon){
+ return {x:Math.floor(lonToTileX(lon,DEM_ZOOM)),y:Math.floor(latToTileY(lat,DEM_ZOOM))};
+}
+function terrainY(lat,lon){
+ const t=demTileForGeo(lat,lon),dem=demReady.get(t.x+'/'+t.y);
+ if(!dem)return 0;
+ const fx=THREE.MathUtils.clamp((lonToTileX(lon,DEM_ZOOM)-t.x)*dem.width,0,dem.width-1.001);
+ const fy=THREE.MathUtils.clamp((latToTileY(lat,DEM_ZOOM)-t.y)*dem.height,0,dem.height-1.001);
+ const x0=Math.floor(fx),y0=Math.floor(fy),x1=Math.min(dem.width-1,x0+1),y1=Math.min(dem.height-1,y0+1),tx=fx-x0,ty=fy-y0;
+ const read=(x,y)=>{const k=(y*dem.width+x)*4;return (dem.pixels[k]*256+dem.pixels[k+1]+dem.pixels[k+2]/256)-32768;};
+ const a=THREE.MathUtils.lerp(read(x0,y0),read(x1,y0),tx),b=THREE.MathUtils.lerp(read(x0,y1),read(x1,y1),tx);
+ return THREE.MathUtils.lerp(a,b,ty)*DEM_VERTICAL_SCALE+DEM_SURFACE_OFFSET-.22;
+}
+async function prepareDemForOsmTile(iy,ix){
+ const south=iy*MAP_TILE,north=(iy+1)*MAP_TILE,west=ix*MAP_TILE,east=(ix+1)*MAP_TILE;
+ const points=[[south,west],[south,east],[north,west],[north,east],[(south+north)/2,(west+east)/2]],keys=new Map();
+ for(const [lat,lon] of points){const t=demTileForGeo(lat,lon);keys.set(t.x+'/'+t.y,t);}
+ await Promise.all([...keys.values()].map(async t=>{
+  try{const dem=await loadDemTile(t.x,t.y);demReady.set(t.x+'/'+t.y,dem);}
+  catch(e){console.warn('Road elevation tile unavailable',t.x,t.y,e);}
+ }));
+ while(demReady.size>12)demReady.delete(demReady.keys().next().value);
+}
 function disposeSatelliteTile(key){
  const item=satelliteTiles.get(key);if(!item)return;
  satelliteTileLayer.remove(item.mesh);item.mesh.geometry.dispose();item.mesh.material.map?.dispose();item.mesh.material.dispose();satelliteTiles.delete(key);
@@ -437,8 +460,8 @@ function roadWidth(tags){
 function pushStripData(batch,points,width,y){
  for(let i=1;i<points.length;i++){
   const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.5)continue;
-  const nx=-dz/len*width*.5,nz=dx/len*width*.5,base=batch.pos.length/3;
-  batch.pos.push(a.x+nx,y,a.z+nz,a.x-nx,y,a.z-nz,b.x+nx,y,b.z+nz,b.x-nx,y,b.z-nz);
+  const nx=-dz/len*width*.5,nz=dx/len*width*.5,base=batch.pos.length/3,ya=(Number.isFinite(a.y)?a.y:0)+y,yb=(Number.isFinite(b.y)?b.y:0)+y;
+  batch.pos.push(a.x+nx,ya,a.z+nz,a.x-nx,ya,a.z-nz,b.x+nx,yb,b.z+nz,b.x-nx,yb,b.z-nz);
   batch.idx.push(base,base+2,base+1,base+1,base+2,base+3);
  }
 }
@@ -508,17 +531,18 @@ function disposeRoadTile(group){
  scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==roadMaterials.asphalt&&o.material!==roadMaterials.concrete&&o.material!==roadMaterials.unpaved&&o.material!==roadMaterials.shoulder&&o.material!==roadMaterials.water&&!roadMaterials.building.includes(o.material)&&Array.isArray(o.material)===false)o.material.dispose?.();});
 }
 async function buildRoadTile(iy,ix,elements){
+ await prepareDemForOsmTile(iy,ix);
  const group=new THREE.Group(),roads=elements.filter(e=>e.tags?.highway&&e.geometry?.length>1).slice(0,450),waters=elements.filter(e=>e.tags?.waterway&&e.geometry?.length>1).slice(0,12),buildings=elements.filter(e=>e.tags?.building&&e.geometry?.length>3).slice(0,45),areas=elements.filter(e=>e.geometry?.length>3&&(e.tags?.landuse||e.tags?.natural||e.tags?.leisure||e.tags?.water)).slice(0,70);
  const batches={asphalt:{pos:[],idx:[]},concrete:{pos:[],idx:[]},unpaved:{pos:[],idx:[]},shoulder:{pos:[],idx:[]},water:{pos:[],idx:[]}};
  const markings=[],centerMarkings=[],edgeLines=[];let segments=0;
  for(const way of roads){
-  const tags=way.tags||{},stride=Math.max(1,Math.ceil(way.geometry.length/70)),sampled=way.geometry.filter((p,i)=>i===0||i===way.geometry.length-1||i%stride===0),pts=sampled.map(p=>geoToWorld(p.lat,p.lon)),width=roadWidth(tags),surface=/gravel|ground|dirt|earth|sand|mud/.test(tags.surface||'')?'unpaved':/concrete|paving_stones/.test(tags.surface||'')?'concrete':'asphalt';
+  const tags=way.tags||{},stride=Math.max(1,Math.ceil(way.geometry.length/70)),sampled=way.geometry.filter((p,i)=>i===0||i===way.geometry.length-1||i%stride===0),pts=sampled.map(p=>{const v=geoToWorld(p.lat,p.lon);v.y=terrainY(p.lat,p.lon);return v;}),width=roadWidth(tags),surface=/gravel|ground|dirt|earth|sand|mud/.test(tags.surface||'')?'unpaved':/concrete|paving_stones/.test(tags.surface||'')?'concrete':'asphalt';
   pushStripData(batches.shoulder,pts,width+1.8,.015);pushStripData(batches[surface],pts,width,tags.bridge&&tags.bridge!=='no'?.28:.055);
   if(['motorway','trunk','primary','secondary'].includes(tags.highway)){
    const lanes=Math.max(1,Math.min(8,parseInt(tags.lanes||'2',10)||2));
    for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<8)continue;const nx=-dz/len,nz=dx/len;
-    for(let k=1;k<lanes;k++){const off=-width*.5+width*k/lanes,target=lanes===2?centerMarkings:markings;for(let d=5;d<len;d+=18){const d2=Math.min(d+5,len),t1=d/len,t2=d2/len;target.push(a.x+dx*t1+nx*off,.09,a.z+dz*t1+nz*off,a.x+dx*t2+nx*off,.09,a.z+dz*t2+nz*off);}}
-    edgeLines.push(a.x+nx*width*.48,.085,a.z+nz*width*.48,b.x+nx*width*.48,.085,b.z+nz*width*.48,a.x-nx*width*.48,.085,a.z-nz*width*.48,b.x-nx*width*.48,.085,b.z-nz*width*.48);
+    for(let k=1;k<lanes;k++){const off=-width*.5+width*k/lanes,target=lanes===2?centerMarkings:markings;for(let d=5;d<len;d+=18){const d2=Math.min(d+5,len),t1=d/len,t2=d2/len;target.push(a.x+dx*t1+nx*off,a.y+.14,a.z+dz*t1+nz*off,a.x+dx*t2+nx*off,a.y+.14,a.z+dz*t2+nz*off);}}
+    edgeLines.push(a.x+nx*width*.48,a.y+.13,a.z+nz*width*.48,b.x+nx*width*.48,b.y+.13,b.z+nz*width*.48,a.x-nx*width*.48,a.y+.13,a.z-nz*width*.48,b.x-nx*width*.48,b.y+.13,b.z-nz*width*.48);
    }
   }segments+=pts.length-1;
  }
@@ -563,7 +587,7 @@ async function buildRoadTile(iy,ix,elements){
   const geometry=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1});
   geometry.rotateX(-Math.PI/2);
   const material=roadMaterials.building[buildingCount%roadMaterials.building.length];
-  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(cx,0,cz);group.add(mesh);
+  const mesh=new THREE.Mesh(geometry,material);const centerGeo=worldToGeo(cx,cz);mesh.position.set(cx,terrainY(centerGeo.lat,centerGeo.lon),cz);group.add(mesh);
   buildingCount++;
  }
  scene.add(group);
