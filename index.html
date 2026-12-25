@@ -345,21 +345,26 @@ function addLineSegments(target,vertices,material){
  if(!vertices.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));target.add(new THREE.LineSegments(g,material));
 }
 async function fetchOSMQuery(query){
- const endpoints=['https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter'];
- let lastError='No OSM data returned';
- for(let attempt=0;attempt<2;attempt++){
-  for(const endpoint of endpoints){
-   try{
-    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query),signal:AbortSignal.timeout(14000)});
-    if(!response.ok)throw new Error('OSM server '+response.status);
-    const data=await response.json();
-    if(Array.isArray(data.elements))return data.elements;
-    throw new Error('Invalid OSM response');
-   }catch(e){lastError=e.name==='TimeoutError'?'OSM request timed out':e.message;}
-  }
-  if(attempt===0)await new Promise(resolve=>setTimeout(resolve,900));
+ const endpoints=[
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.nchc.org.tw/api/interpreter'
+ ];
+ const jobs=endpoints.map(async endpoint=>{
+  const url=endpoint+'?data='+encodeURIComponent(query);
+  const response=await fetch(url,{method:'GET',headers:{'Accept':'application/json'},signal:AbortSignal.timeout(24000),cache:'no-store'});
+  if(!response.ok)throw new Error('OSM server '+response.status);
+  const data=await response.json();
+  if(!Array.isArray(data.elements))throw new Error('Invalid OSM response');
+  return data.elements;
+ });
+ try{return await Promise.any(jobs);}
+ catch(e){
+  const errors=e.errors||[];
+  const timedOut=errors.some(x=>x.name==='TimeoutError');
+  throw new Error(timedOut?'All map servers timed out':'Map servers unavailable · check connection');
  }
- throw new Error(lastError);
 }
 const BD_BOUNDS={south:20.55,north:26.65,west:88.0,east:92.75};
 const MAP_TILE=.02;
