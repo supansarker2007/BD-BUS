@@ -501,14 +501,25 @@ function scheduleRoadsideBuilds(){
 }
 function appendBuildingToBatch(block,item){
  const {pts,tags,baseY,height,far}=item,cx=item.cx,cz=item.cz;
- const shape=new THREE.Shape();shape.moveTo(pts[0].x-cx,-(pts[0].z-cz));
- for(let i=1;i<pts.length;i++)shape.lineTo(pts[i].x-cx,-(pts[i].z-cz));shape.closePath();
- const geo=far?new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1}):new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1});
- geo.rotateX(-Math.PI/2);geo.translate(cx,baseY,cz);
+ const contour=pts.slice(0,-1).map(p=>new THREE.Vector2(p.x-cx,-(p.z-cz)));
+ const shape=new THREE.Shape();shape.moveTo(contour[0].x,contour[0].y);for(let i=1;i<contour.length;i++)shape.lineTo(contour[i].x,contour[i].y);shape.closePath();
  let hash=0;const seed=String(item.id||'')+String(tags.building||'');for(let i=0;i<seed.length;i++)hash=(hash*31+seed.charCodeAt(i))|0;
- const bucket=far?block.far: block.near[Math.abs(hash)%block.near.length];
- const pos=geo.getAttribute('position').array,idx=geo.index?geo.index.array:Array.from({length:pos.length/3},(_,i)=>i),offset=bucket.p.length/3;
- for(const v of pos)bucket.p.push(v);for(const v of idx)bucket.i.push(v+offset);geo.dispose();
+ const bucket=far?block.far:block.near[Math.abs(hash)%block.near.length],offset=bucket.p.length/3;
+ if(far){
+  const triangles=THREE.ShapeUtils.triangulateShape(contour,[]);
+  for(const tri of triangles)for(const vi of tri){const p=contour[vi];bucket.p.push(cx+p.x,baseY+height,cz-p.y);}
+  for(const tri of triangles){bucket.i.push(offset+tri[0],offset+tri[1],offset+tri[2]);}
+  let cursor=offset+contour.length*0;
+  // Add vertical walls as independent quads; top cap remains a single merged footprint batch.
+  for(let i=0;i<contour.length;i++){const a=contour[i],b=contour[(i+1)%contour.length],v=bucket.p.length/3;
+   bucket.p.push(cx+a.x,baseY,cz-a.y,cx+a.x,baseY+height,cz-a.y,cx+b.x,baseY+height,cz-b.y,cx+b.x,baseY,cz-b.y);
+   bucket.i.push(v,v+1,v+2,v,v+2,v+3);
+  }
+ }else{
+  const geo=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1});geo.rotateX(-Math.PI/2);geo.translate(cx,baseY,cz);
+  const pos=geo.getAttribute('position').array,idx=geo.index?geo.index.array:Array.from({length:pos.length/3},(_,i)=>i),off=bucket.p.length/3;
+  for(const v of pos)bucket.p.push(v);for(const v of idx)bucket.i.push(v+off);geo.dispose();
+ }
 }
 function finishBuildingBlock(block){
  const add=(bucket,material)=>{if(!bucket.p.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(bucket.p,3));g.setIndex(bucket.i);g.computeVertexNormals();block.group.add(new THREE.Mesh(g,material));};
@@ -516,7 +527,7 @@ function finishBuildingBlock(block){
  block.farMaterial.dispose();
 }
 async function buildRoadsideBuildingTile(iy,ix,features){
- await prepareDemForOsmTile(iy,ix);
+ roadsideBuildStartedAt=performance.now();await prepareDemForOsmTile(iy,ix);
  const root=new THREE.Group(),blocks=new Map();let buildingCount=0;
  root.userData.buildingPolygons=[];
  for(const way of features){
