@@ -687,11 +687,13 @@ function appendBuildingOpenings(block,item){
   if(len<3)continue;
   const normal=ccw?{x:dz/len,z:-dx/len}:{x:-dz/len,z:dx/len};
   const midpoint={x:(a.x+b.x)*.5,z:(a.z+b.z)*.5},road=roads.length?nearestRoadAt(midpoint.x,midpoint.z,roads):null;
-  walls.push({a,b,len,normal,roadDistance:road?road.distance:Infinity});
+  const facesRoad=!!road&&((road.x-midpoint.x)*normal.x+(road.z-midpoint.z)*normal.z)>0;
+  walls.push({a,b,len,normal,roadDistance:road?road.distance:Infinity,facesRoad});
  }
  if(!walls.length)return;
- let doorWall=walls.reduce((best,w)=>!best||w.roadDistance<best.roadDistance? w:best,null);
- if(!doorWall||!Number.isFinite(doorWall.roadDistance)||doorWall.roadDistance>80)doorWall=walls.reduce((best,w)=>!best||w.len>best.len?w:best,null);
+ const roadFacingWalls=walls.filter(w=>w.facesRoad&&w.roadDistance<=80);
+ let doorWall=roadFacingWalls.sort((a,b)=>a.roadDistance-b.roadDistance)[0];
+ if(!doorWall)doorWall=walls.reduce((best,w)=>!best||w.len>best.len?w:best,null);
  const doorT=.5,doorWidth=1.1,doorHeight=2.1;
  appendWallOpening(block.doors,doorWall.a,doorWall.b,doorT,baseY+doorHeight*.5,doorWidth,doorHeight,doorWall.normal,baseY,'door',false);
  if(small)return;
