@@ -667,8 +667,8 @@ async function buildRoadTile(iy,ix,elements){
   const material=roadMaterials.building[buildingCount%roadMaterials.building.length],centerGeo=worldToGeo(cx,cz);
   const mesh=new THREE.Mesh(geometry,material);mesh.position.set(cx,terrainY(centerGeo.lat,centerGeo.lon),cz);group.add(mesh);buildingCount++;
  }
- group.userData={terrainSamples,bridgeCount,bridgeSupportCount,roadSegments:segments};
- window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),terrainSamples,bridgeCount,bridgeSupportCount,roadSegments:segments};
+ group.userData={terrainSamples:terrainSampleCount,bridgeCount,bridgeSupportCount,roadSegments:segments};
+ window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),terrainSamples:terrainSampleCount,bridgeCount,bridgeSupportCount,roadSegments:segments};
  scene.add(group);
  return {group,segments:segments,roadCount:roads.length,buildingCount,waterCount:waters.length,areaCount,bridgeCount,bridgeSupportCount};
 }
@@ -725,7 +725,7 @@ async function loadRealMap(){
 document.getElementById('go').addEventListener('click',async()=>{
  if(started)return;const button=document.getElementById('go');button.disabled=true;button.textContent='LOADING MAP…';
  try{const result=await loadRealMap();started=true;document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=result.roadSegments.toLocaleString();document.getElementById('mapArea').textContent='Loaded '+result.roadSegments.toLocaleString()+' road segments · '+result.buildingCount+' nearby buildings';}
- catch(e){mapStatus.textContent='Nearby road map could not load: '+e.message+' · Check internet and retry.';button.disabled=false;button.textContent='RETRY MAP';}
+ catch(e){mapStatus.textContent='Nearby road map could not load: '+e.message+' · Check internet and retry.';started=false;button.disabled=false;button.textContent='OPEN MAP';document.getElementById('start').style.display='grid';}
 });
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();const box=document.getElementById('bootError');if(box){box.textContent='Graphics memory ran out. The game paused; reload the page and use a closer map zoom.';box.style.display='block';}});
 renderer.domElement.addEventListener('webglcontextrestored',()=>{const box=document.getElementById('bootError');if(box){box.textContent='Graphics restored. Reload the game to continue safely.';box.style.display='block';}});
