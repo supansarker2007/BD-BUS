@@ -29,3 +29,12 @@ Designed as a static website. It can be deployed from this repository using Rend
 - The compiler preserves source features independently and does not invent road connections, lane counts or medians.
 - Generated chunks remain marked as awaiting geographic validation; successful import does not mean the route is playable.
 - See `docs/N1-GEOMETRY-IMPORT.md` for source, licensing, validation and attribution requirements.
+
+## Real OSM roadside detail
+The Geofabrik Bangladesh PBF pipeline exports real OpenStreetMap building footprints, named/category POIs, landcover polygons, individual tree nodes and tree-row ways into gzip-compressed 0.05-degree tiles. Building footprints retain compact polygon coordinates and OSM tags; dense building tiles are split into numbered parts referenced by `map-data/manifest.json`. The browser loads every part for the active tile and streams POIs, landcover and vegetation alongside the road tile.
+
+- Buildings: closed OSM building ways with an area of at least 6 m², simplified at 1.5 m.
+- POIs: tagged OSM amenities, shops, tourism/leisure facilities, toll features and services, placed at source coordinates/centres.
+- Landcover: OSM landuse/natural/leisure/water polygons, simplified at 3 m.
+- Vegetation: OSM `natural=tree` nodes and `natural=tree_row` ways.
+- Attribution: © OpenStreetMap contributors; ODbL 1.0.
