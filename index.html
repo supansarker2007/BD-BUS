@@ -87,7 +87,7 @@ try {
  if(box){box.textContent='WebGL graphics is unavailable in this browser. Open BD BUS directly in Chrome, close other graphics-heavy tabs/apps, then reload. Details: '+String(webglError.message||webglError);document.getElementById('start').style.display='grid';}
  throw webglError;
 }
-renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,perfProfile.maxDpr));
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1));
 renderer.shadowMap.enabled=false;renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
 document.body.appendChild(renderer.domElement);
@@ -385,7 +385,7 @@ function worldToGeo(x,z){return {lat:MAP_CENTER.lat-z/111000,lon:MAP_CENTER.lon+
 function tileKey(iy,ix){return iy+':'+ix;}
 function visibleTileKeys(){
  const p=worldToGeo(mapFocusX,mapFocusZ),iy=Math.floor(p.lat/MAP_TILE),ix=Math.floor(p.lon/MAP_TILE),keys=[];
- const radius=mapZoom<.12?2:1;
+ const radius=0; // Load only the current 5 km tile on mobile to prevent GPU memory exhaustion.
  for(let y=-radius;y<=radius;y++)for(let x=-radius;x<=radius;x++){
   const ty=iy+y,tx=ix+x,south=ty*MAP_TILE,west=tx*MAP_TILE;
   if(south>BD_BOUNDS.north||south+MAP_TILE<BD_BOUNDS.south||west>BD_BOUNDS.east||west+MAP_TILE<BD_BOUNDS.west)continue;
@@ -429,11 +429,11 @@ function disposeRoadTile(group){
  scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==roadMaterials.asphalt&&o.material!==roadMaterials.concrete&&o.material!==roadMaterials.unpaved&&o.material!==roadMaterials.shoulder&&o.material!==roadMaterials.water&&Array.isArray(o.material)===false)o.material.dispose?.();});
 }
 async function buildRoadTile(iy,ix,elements){
- const group=new THREE.Group(),roads=elements.filter(e=>e.tags?.highway&&e.geometry?.length>1),waters=elements.filter(e=>e.tags?.waterway&&e.geometry?.length>1),buildings=elements.filter(e=>e.tags?.building&&e.geometry?.length>3);
+ const group=new THREE.Group(),roads=elements.filter(e=>e.tags?.highway&&e.geometry?.length>1).slice(0,450),waters=elements.filter(e=>e.tags?.waterway&&e.geometry?.length>1).slice(0,12),buildings=elements.filter(e=>e.tags?.building&&e.geometry?.length>3).slice(0,35);
  const batches={asphalt:{pos:[],idx:[]},concrete:{pos:[],idx:[]},unpaved:{pos:[],idx:[]},shoulder:{pos:[],idx:[]},water:{pos:[],idx:[]}};
  const markings=[],centerMarkings=[],edgeLines=[];let segments=0;
  for(const way of roads){
-  const tags=way.tags||{},pts=way.geometry.map(p=>geoToWorld(p.lat,p.lon)),width=roadWidth(tags),surface=/gravel|ground|dirt|earth|sand|mud/.test(tags.surface||'')?'unpaved':/concrete|paving_stones/.test(tags.surface||'')?'concrete':'asphalt';
+  const tags=way.tags||{},stride=Math.max(1,Math.ceil(way.geometry.length/70)),sampled=way.geometry.filter((p,i)=>i===0||i===way.geometry.length-1||i%stride===0),pts=sampled.map(p=>geoToWorld(p.lat,p.lon)),width=roadWidth(tags),surface=/gravel|ground|dirt|earth|sand|mud/.test(tags.surface||'')?'unpaved':/concrete|paving_stones/.test(tags.surface||'')?'concrete':'asphalt';
   pushStripData(batches.shoulder,pts,width+1.8,.015);pushStripData(batches[surface],pts,width,tags.bridge&&tags.bridge!=='no'?.28:.055);
   if(['motorway','trunk','primary','secondary'].includes(tags.highway)){
    const lanes=Math.max(1,Math.min(8,parseInt(tags.lanes||'2',10)||2));
@@ -445,12 +445,12 @@ async function buildRoadTile(iy,ix,elements){
  }
  addBatchMesh(group,batches.shoulder,roadMaterials.shoulder);addBatchMesh(group,batches.asphalt,roadMaterials.asphalt);addBatchMesh(group,batches.concrete,roadMaterials.concrete);addBatchMesh(group,batches.unpaved,roadMaterials.unpaved);
  addLineSegments(group,markings,new THREE.LineBasicMaterial({color:0xe8e4d7}));addLineSegments(group,centerMarkings,new THREE.LineBasicMaterial({color:0xe9c85c}));addLineSegments(group,edgeLines,new THREE.LineBasicMaterial({color:0xd9d5c7}));
- for(const way of waters){const t=way.tags||{},pts=way.geometry.map(p=>geoToWorld(p.lat,p.lon)),w=parseMeters(t.width)||(t.waterway==='river'?55:t.waterway==='canal'?10:3);pushStripData(batches.water,pts,w,-.05);}
+ for(const way of waters){const t=way.tags||{},stride=Math.max(1,Math.ceil(way.geometry.length/60)),pts=way.geometry.filter((p,i)=>i===0||i===way.geometry.length-1||i%stride===0).map(p=>geoToWorld(p.lat,p.lon)),w=parseMeters(t.width)||(t.waterway==='river'?55:t.waterway==='canal'?10:3);pushStripData(batches.water,pts,w,-.05);}
  addBatchMesh(group,batches.water,roadMaterials.water);
  // Extrude mapped building footprints into visible 3D blocks, using OSM height/level tags when present.
  let buildingCount=0;
  for(const way of buildings){
-  const pts=way.geometry.map(p=>geoToWorld(p.lat,p.lon));
+  const stride=Math.max(1,Math.ceil(way.geometry.length/24)),pts=way.geometry.filter((p,i)=>i===0||i===way.geometry.length-1||i%stride===0).map(p=>geoToWorld(p.lat,p.lon));
   if(pts.length<4)continue;
   const first=pts[0],last=pts[pts.length-1];
   if(Math.hypot(first.x-last.x,first.z-last.z)>3)pts.push(first.clone());
@@ -484,12 +484,12 @@ async function pumpRoadTiles(){
 }
 function requestVisibleRoadTiles(){
  const wanted=visibleTileKeys(),wantedKeys=new Set(wanted.map(t=>t.key));
- if(wanted.length)loadRoadsideDetails(wanted[0]);
+ // Buildings and waterways are included in the main tile; avoid a second heavy build.
  for(let i=roadTileQueue.length-1;i>=0;i--)if(!wantedKeys.has(roadTileQueue[i].key))roadTileQueue.splice(i,1);
  for(const t of wanted)if(!loadedRoadTiles.has(t.key)&&!loadingRoadTiles.has(t.key)&&!roadTileQueue.some(q=>q.key===t.key))roadTileQueue.push(t);
  roadTileQueue.sort((a,b)=>a.distance-b.distance);pumpRoadTiles();
- for(const [key,item] of loadedRoadTiles){const [iy,ix]=key.split(':').map(Number),p=worldToGeo(mapFocusX,mapFocusZ),cy=Math.floor(p.lat/MAP_TILE),cx=Math.floor(p.lon/MAP_TILE);if(Math.abs(iy-cy)>4||Math.abs(ix-cx)>4){disposeRoadTile(item.group);loadedRoadTiles.delete(key);}}
- for(const [key,item] of loadedRoadsideTiles){const [iy,ix]=key.split(':').map(Number),p=worldToGeo(mapFocusX,mapFocusZ),cy=Math.floor(p.lat/MAP_TILE),cx=Math.floor(p.lon/MAP_TILE);if(Math.abs(iy-cy)>4||Math.abs(ix-cx)>4){disposeRoadTile(item.group);loadedRoadsideTiles.delete(key);}}
+ for(const [key,item] of loadedRoadTiles){const [iy,ix]=key.split(':').map(Number),p=worldToGeo(mapFocusX,mapFocusZ),cy=Math.floor(p.lat/MAP_TILE),cx=Math.floor(p.lon/MAP_TILE);if(Math.abs(iy-cy)>0||Math.abs(ix-cx)>0){disposeRoadTile(item.group);loadedRoadTiles.delete(key);}}
+ for(const [key,item] of loadedRoadsideTiles){const [iy,ix]=key.split(':').map(Number),p=worldToGeo(mapFocusX,mapFocusZ),cy=Math.floor(p.lat/MAP_TILE),cx=Math.floor(p.lon/MAP_TILE);if(Math.abs(iy-cy)>0||Math.abs(ix-cx)>0){disposeRoadTile(item.group);loadedRoadsideTiles.delete(key);}}
 }
 async function loadRealMap(){
  mapStatus.textContent='Building nearby Bangladesh roadside environment…';
@@ -506,6 +506,8 @@ document.getElementById('go').addEventListener('click',async()=>{
  try{const result=await loadRealMap();started=true;document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=String(result.roadSegments);document.getElementById('mapArea').textContent='OpenStreetMap Bangladesh · static road tiles · nearby 3D environment';}
  catch(e){mapStatus.textContent='Nearby road map could not load: '+e.message+' · Check internet and retry.';button.disabled=false;button.textContent='RETRY MAP';}
 });
+renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();const box=document.getElementById('bootError');if(box){box.textContent='Graphics memory ran out. The game paused; reload the page and use a closer map zoom.';box.style.display='block';}});
+renderer.domElement.addEventListener('webglcontextrestored',()=>{const box=document.getElementById('bootError');if(box){box.textContent='Graphics restored. Reload the game to continue safely.';box.style.display='block';}});
 renderer.domElement.style.touchAction='none';
 const activePointers=new Map();let pinchStartDistance=0,pinchStartZoom=mapZoom;
 renderer.domElement.addEventListener('pointerdown',e=>{
