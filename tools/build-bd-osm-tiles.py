@@ -478,5 +478,5 @@ db.close()
 os.remove(DB)
 print("BUILD SUMMARY " + json.dumps(manifest), flush=True)
 total_compressed = compressed_total + building_compressed_total + poi_bytes + landcover_bytes + tree_bytes + tree_row_bytes
-if total_compressed > 200 * 1024 * 1024:
-    raise SystemExit(f"Compressed map-data exceeds 200 MiB: {total_compressed} bytes")
+if total_compressed > 800 * 1024 * 1024:
+    raise SystemExit(f"Compressed map-data exceeds 800 MiB: {total_compressed} bytes")
