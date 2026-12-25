@@ -383,7 +383,8 @@ const roadMaterials={
  unpaved:new THREE.MeshStandardMaterial({color:0x806d50,roughness:1,transparent:true,opacity:.16,depthWrite:false}),
  shoulder:new THREE.MeshStandardMaterial({color:0x8c8878,roughness:1,transparent:true,opacity:.09,depthWrite:false}),
  water:new THREE.MeshStandardMaterial({color:0x287f9b,roughness:.25,metalness:.04}),
- building:[0xc7b79a,0xb5a18a,0xd1c7b4,0x9dada9,0xb9b6a8,0xd1b99b].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.92}))
+ building:[0xc7b79a,0xb5a18a,0xd1c7b4,0x9dada9,0xb9b6a8,0xd1b99b].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.92})),
+ landcover:{field:new THREE.MeshBasicMaterial({color:0x7d9b55,transparent:true,opacity:.12,depthWrite:false,side:THREE.DoubleSide}),forest:new THREE.MeshBasicMaterial({color:0x315f3b,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide}),built:new THREE.MeshBasicMaterial({color:0xb49b78,transparent:true,opacity:.09,depthWrite:false,side:THREE.DoubleSide}),water:new THREE.MeshBasicMaterial({color:0x287fbd,transparent:true,opacity:.22,depthWrite:false,side:THREE.DoubleSide})}
 };
 function geoToWorld(lat,lon){const x=(lon-MAP_CENTER.lon)*102000*Math.cos(MAP_CENTER.lat*Math.PI/180);const z=-(lat-MAP_CENTER.lat)*111000;return new THREE.Vector3(x,0,z);}
 function parseMeters(value){if(!value)return NaN;const m=String(value).match(/[0-9]+(?:\.[0-9]+)?/);return m?Number(m[0]):NaN;}
@@ -470,7 +471,7 @@ function disposeRoadTile(group){
  scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==roadMaterials.asphalt&&o.material!==roadMaterials.concrete&&o.material!==roadMaterials.unpaved&&o.material!==roadMaterials.shoulder&&o.material!==roadMaterials.water&&!roadMaterials.building.includes(o.material)&&Array.isArray(o.material)===false)o.material.dispose?.();});
 }
 async function buildRoadTile(iy,ix,elements){
- const group=new THREE.Group(),roads=elements.filter(e=>e.tags?.highway&&e.geometry?.length>1).slice(0,450),waters=elements.filter(e=>e.tags?.waterway&&e.geometry?.length>1).slice(0,12),buildings=elements.filter(e=>e.tags?.building&&e.geometry?.length>3).slice(0,35);
+ const group=new THREE.Group(),roads=elements.filter(e=>e.tags?.highway&&e.geometry?.length>1).slice(0,450),waters=elements.filter(e=>e.tags?.waterway&&e.geometry?.length>1).slice(0,12),buildings=elements.filter(e=>e.tags?.building&&e.geometry?.length>3).slice(0,45),areas=elements.filter(e=>e.geometry?.length>3&&(e.tags?.landuse||e.tags?.natural||e.tags?.leisure||e.tags?.water)).slice(0,70);
  const batches={asphalt:{pos:[],idx:[]},concrete:{pos:[],idx:[]},unpaved:{pos:[],idx:[]},shoulder:{pos:[],idx:[]},water:{pos:[],idx:[]}};
  const markings=[],centerMarkings=[],edgeLines=[];let segments=0;
  for(const way of roads){
@@ -488,6 +489,25 @@ async function buildRoadTile(iy,ix,elements){
  addLineSegments(group,markings,new THREE.LineBasicMaterial({color:0xe8e4d7,transparent:true,opacity:.16,depthWrite:false}));addLineSegments(group,centerMarkings,new THREE.LineBasicMaterial({color:0xe9c85c,transparent:true,opacity:.24,depthWrite:false}));addLineSegments(group,edgeLines,new THREE.LineBasicMaterial({color:0xd9d5c7,transparent:true,opacity:.13,depthWrite:false}));
  for(const way of waters){const t=way.tags||{},stride=Math.max(1,Math.ceil(way.geometry.length/60)),pts=way.geometry.filter((p,i)=>i===0||i===way.geometry.length-1||i%stride===0).map(p=>geoToWorld(p.lat,p.lon)),w=parseMeters(t.width)||(t.waterway==='river'?55:t.waterway==='canal'?10:3);pushStripData(batches.water,pts,w,-.05);}
  addBatchMesh(group,batches.water,roadMaterials.water);
+ // Subtle OSM land-use overlays preserve satellite imagery while distinguishing fields, forests and water areas.
+ let areaCount=0;
+ for(const way of areas){
+  const tags=way.tags||{},pts=way.geometry.filter((p,i)=>i===0||i===way.geometry.length-1||i%Math.max(1,Math.ceil(way.geometry.length/36))===0).map(p=>geoToWorld(p.lat,p.lon));
+  if(pts.length<4)continue;
+  if(Math.hypot(pts[0].x-pts[pts.length-1].x,pts[0].z-pts[pts.length-1].z)>4)continue;
+  const lu=tags.landuse||'',natural=tags.natural||'',leisure=tags.leisure||'';
+  let material=null;
+  if(natural==='water'||tags.water||lu==='reservoir')material=roadMaterials.landcover.water;
+  else if(lu==='forest'||natural==='wood'||natural==='scrub')material=roadMaterials.landcover.forest;
+  else if(['farmland','meadow','grass','orchard','vineyard','plant_nursery'].includes(lu)||natural==='grassland'||leisure==='park')material=roadMaterials.landcover.field;
+  else if(['residential','commercial','retail','industrial'].includes(lu))material=roadMaterials.landcover.built;
+  if(!material)continue;
+  const shape=new THREE.Shape();shape.moveTo(pts[0].x,-pts[0].z);
+  for(let i=1;i<pts.length;i++)shape.lineTo(pts[i].x,-pts[i].z);
+  shape.closePath();
+  const geometry=new THREE.ShapeGeometry(shape,1);geometry.rotateX(-Math.PI/2);
+  const mesh=new THREE.Mesh(geometry,material);mesh.position.y=-.16;group.add(mesh);areaCount++;
+ }
  // Extrude mapped building footprints into visible 3D blocks, using OSM height/level tags when present.
  let buildingCount=0;
  for(const way of buildings){
@@ -510,13 +530,13 @@ async function buildRoadTile(iy,ix,elements){
   buildingCount++;
  }
  scene.add(group);
- return {group,segments:segments,roadCount:roads.length,buildingCount,waterCount:waters.length};
+ return {group,segments:segments,roadCount:roads.length,buildingCount,waterCount:waters.length,areaCount};
 }
 async function pumpRoadTiles(){
  if(roadTileWorker)return;roadTileWorker=true;
  try{while(roadTileQueue.length){const t=roadTileQueue.shift();if(loadedRoadTiles.has(t.key)||loadingRoadTiles.has(t.key))continue;loadingRoadTiles.add(t.key);
   try{const elements=await fetchRoadTile(t.iy,t.ix);const built=await buildRoadTile(t.iy,t.ix,elements);loadedRoadTiles.set(t.key,built);roadTileTotal++;roadSegmentTotal+=built.segments;
-   const stat=document.getElementById('mapArea');if(stat)stat.textContent='Bangladesh roads · '+roadSegmentTotal.toLocaleString()+' road sections · '+loadedRoadTiles.size+' map tiles';
+   const stat=document.getElementById('mapArea');if(stat)stat.textContent='Bangladesh map · '+roadSegmentTotal.toLocaleString()+' road sections · '+built.buildingCount+' buildings · '+built.areaCount+' land areas';
    const counter=document.getElementById('mapChunks');if(counter)counter.textContent=roadSegmentTotal.toLocaleString();
   }catch(err){console.warn('Road tile failed',t.key,err);const status=document.getElementById('mapArea');if(status)status.textContent='Some map tiles could not load; pan to retry. '+err.message;}
   finally{loadingRoadTiles.delete(t.key);}
