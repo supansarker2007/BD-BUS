@@ -389,6 +389,31 @@ async function fetchRoadTile(iy,ix){
  const query='[out:json][timeout:12];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|track)$"]'+box+';out geom;';
  return await fetchOSMQuery(query);
 }
+const loadedRoadsideTiles=new Map(),loadingRoadsideTiles=new Set();
+function tileBounds(iy,ix){
+ const south=Math.max(BD_BOUNDS.south,iy*MAP_TILE),north=Math.min(BD_BOUNDS.north,(iy+1)*MAP_TILE);
+ const west=Math.max(BD_BOUNDS.west,ix*MAP_TILE),east=Math.min(BD_BOUNDS.east,(ix+1)*MAP_TILE);
+ return '('+south+','+west+','+north+','+east+')';
+}
+async function fetchRoadsideTile(iy,ix){
+ const box=tileBounds(iy,ix);
+ const query='[out:json][timeout:12];(way["building"]'+box+';way["waterway"~"^(river|canal|stream)$"]'+box+';);out geom;';
+ return await fetchOSMQuery(query);
+}
+async function loadRoadsideDetails(tile){
+ if(loadedRoadsideTiles.has(tile.key)||loadingRoadsideTiles.has(tile.key))return;
+ loadingRoadsideTiles.add(tile.key);
+ try{
+  const features=await fetchRoadsideTile(tile.iy,tile.ix);
+  const limited=features.filter(e=>e.tags?.waterway||e.tags?.building).slice(0,260);
+  if(!limited.length)return;
+  const detail=await buildRoadTile(tile.iy,tile.ix,limited);
+  loadedRoadsideTiles.set(tile.key,detail);
+  const status=document.getElementById('mapArea');
+  if(status)status.textContent='Roadside area · '+detail.buildingCount+' mapped buildings · '+detail.waterCount+' waterways';
+ }catch(err){console.warn('Nearby scenery unavailable',tile.key,err);}
+ finally{loadingRoadsideTiles.delete(tile.key);}
+}
 function disposeRoadTile(group){
  scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==roadMaterials.asphalt&&o.material!==roadMaterials.concrete&&o.material!==roadMaterials.unpaved&&o.material!==roadMaterials.shoulder&&o.material!==roadMaterials.water&&Array.isArray(o.material)===false)o.material.dispose?.();});
 }
@@ -448,13 +473,15 @@ async function pumpRoadTiles(){
 }
 function requestVisibleRoadTiles(){
  const wanted=visibleTileKeys(),wantedKeys=new Set(wanted.map(t=>t.key));
+ if(wanted.length)loadRoadsideDetails(wanted[0]);
  for(let i=roadTileQueue.length-1;i>=0;i--)if(!wantedKeys.has(roadTileQueue[i].key))roadTileQueue.splice(i,1);
  for(const t of wanted)if(!loadedRoadTiles.has(t.key)&&!loadingRoadTiles.has(t.key)&&!roadTileQueue.some(q=>q.key===t.key))roadTileQueue.push(t);
  roadTileQueue.sort((a,b)=>a.distance-b.distance);pumpRoadTiles();
  for(const [key,item] of loadedRoadTiles){const [iy,ix]=key.split(':').map(Number),p=worldToGeo(mapFocusX,mapFocusZ),cy=Math.floor(p.lat/MAP_TILE),cx=Math.floor(p.lon/MAP_TILE);if(Math.abs(iy-cy)>4||Math.abs(ix-cx)>4){disposeRoadTile(item.group);loadedRoadTiles.delete(key);}}
+ for(const [key,item] of loadedRoadsideTiles){const [iy,ix]=key.split(':').map(Number),p=worldToGeo(mapFocusX,mapFocusZ),cy=Math.floor(p.lat/MAP_TILE),cx=Math.floor(p.lon/MAP_TILE);if(Math.abs(iy-cy)>4||Math.abs(ix-cx)>4){disposeRoadTile(item.group);loadedRoadsideTiles.delete(key);}}
 }
 async function loadRealMap(){
- mapStatus.textContent='Loading Bangladesh road network…';
+ mapStatus.textContent='Loading nearby roads and roadside scenery…';
  mapFocusX=0;mapFocusZ=0;roadSegmentTotal=0;
  const center=visibleTileKeys()[0];if(!center)throw new Error('Map center is outside Bangladesh');
  const elements=await fetchRoadTile(center.iy,center.ix);
@@ -465,7 +492,7 @@ async function loadRealMap(){
 document.getElementById('go').addEventListener('click',async()=>{
  if(started)return;const button=document.getElementById('go');button.disabled=true;button.textContent='LOADING MAP…';
  try{const result=await loadRealMap();started=true;document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=String(result.roadSegments);document.getElementById('mapArea').textContent='Roads '+result.roadSegments+' · Buildings '+result.buildingCount+' · Rivers '+result.waterCount;}
- catch(e){mapStatus.textContent='Real map could not load: '+e.message+' · Check internet and retry.';button.disabled=false;button.textContent='RETRY MAP';}
+ catch(e){mapStatus.textContent='Nearby road map could not load: '+e.message+' · Check internet and retry.';button.disabled=false;button.textContent='RETRY MAP';}
 });
 renderer.domElement.style.touchAction='none';
 const activePointers=new Map();let pinchStartDistance=0,pinchStartZoom=mapZoom;
