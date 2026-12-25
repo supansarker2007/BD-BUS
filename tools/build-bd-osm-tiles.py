@@ -46,6 +46,30 @@ def is_road_feature(tags):
 
 def is_water_feature(tags):
     return bool(tags.get("waterway")) or tags.get("natural") == "water" or bool(tags.get("water"))
+
+POI_AMENITIES={"fuel","restaurant","fast_food","cafe","bank","atm","pharmacy","hospital","clinic","place_of_worship","school","college","university","marketplace","bus_station","police","fire_station","post_office","cinema","taxi","parking","toilets"}
+POI_TAGS=("name","name:en","brand","operator","cuisine","religion","denomination","opening_hours")
+BUILDING_TAGS=("building","building:levels","height","min_height","name","amenity","shop","tourism","office","leisure","religion")
+LAND_TAGS=("landuse","natural","leisure","water","name")
+LANDUSE_VALUES={"forest","grass","meadow","farmland","orchard","plantation","recreation_ground","cemetery","residential","commercial","industrial","retail","farmyard"}
+NATURAL_POLYGONS={"wood","scrub","grassland","wetland","sand","water"}
+LEISURE_POLYGONS={"park","garden","pitch","playground","golf_course"}
+def poi_type(tags):
+    for key,values in (("amenity",POI_AMENITIES),("tourism",{"hotel","guest_house","motel","museum"}),("leisure",{"park","playground","stadium","swimming_pool"})):
+        if tags.get(key) in values:return key+"="+tags.get(key)
+    if tags.get("shop"):return "shop="+tags.get("shop")
+    if tags.get("highway") in ("rest_area","services","toll_gantry"):return "highway="+tags.get("highway")
+    if tags.get("barrier")=="toll_booth":return "barrier=toll_booth"
+    return None
+def center_of(coords):
+    pts=coords[:-1] if len(coords)>3 and coords[0]==coords[-1] else coords
+    return (sum(p[0] for p in pts)/max(1,len(pts)),sum(p[1] for p in pts)/max(1,len(pts)))
+def area_m2(coords):
+    if len(coords)<4:return 0
+    lat0=sum(p[0] for p in coords)/len(coords); sx=111320*math.cos(math.radians(lat0)); sy=110574
+    xy=[(p[1]*sx,p[0]*sy) for p in coords]
+    return abs(sum(xy[i][0]*xy[i+1][1]-xy[i+1][0]*xy[i][1] for i in range(len(xy)-1)))*.5
+
 DB = "osm-road-tiles.sqlite"
 started = time.monotonic()
 
@@ -64,10 +88,22 @@ db.execute("CREATE TABLE features(tile TEXT NOT NULL, payload TEXT NOT NULL)")
 db.execute("CREATE INDEX tile_idx ON features(tile)")
 db.execute("CREATE TABLE buildings(tile TEXT NOT NULL, sortkey INTEGER NOT NULL, payload TEXT NOT NULL)")
 db.execute("CREATE INDEX building_tile_idx ON buildings(tile)")
+db.execute("CREATE TABLE pois(tile TEXT,payload TEXT)")
+db.execute("CREATE INDEX poi_tile_idx ON pois(tile)")
+db.execute("CREATE TABLE landcover(tile TEXT,payload TEXT)")
+db.execute("CREATE INDEX land_tile_idx ON landcover(tile)")
+db.execute("CREATE TABLE trees(tile TEXT,payload TEXT)")
+db.execute("CREATE INDEX trees_tile_idx ON trees(tile)")
+db.execute("CREATE TABLE tree_rows(tile TEXT,payload TEXT)")
+db.execute("CREATE INDEX rows_tile_idx ON tree_rows(tile)")
 unique_ways = set()
 water_way_ids = set()
 fragment_count = 0
 building_way_count = 0
+poi_count = 0
+landcover_feature_count = 0
+tree_count = 0
+tree_row_count = 0
 footbridge_way_ids = set()
 bridge_way_ids = set()
 flyover_way_ids = set()
@@ -200,11 +236,26 @@ def store_fragment(tile, way_id, part, tags, points):
     return 1
 
 class Handler(osmium.SimpleHandler):
+    def node(self,node):
+        global poi_count,tree_count
+        if not node.location.valid():return
+        lat,lon=node.location.lat,node.location.lon
+        if not(SOUTH<=lat<=NORTH and WEST<=lon<=EAST):return
+        ptype=poi_type(node.tags)
+        if ptype:
+            t={"type":ptype};t.update({k:node.tags[k] for k in POI_TAGS if node.tags.get(k)})
+            db.execute("INSERT INTO pois VALUES (?,?)",(tile_id(lat,lon),json.dumps({"lat":round(lat,6),"lon":round(lon,6),"t":t},separators=(",",":"),ensure_ascii=False)));poi_count+=1
+        if node.tags.get("natural")=="tree":
+            t={k:node.tags[k] for k in ("leaf_type","height") if node.tags.get(k)}
+            db.execute("INSERT INTO trees VALUES (?,?)",(tile_id(lat,lon),json.dumps({"lat":round(lat,6),"lon":round(lon,6),"t":t},separators=(",",":"))));tree_count+=1
     def way(self, way):
         global processed, fragment_count
         highway = way.tags.get("highway")
-        is_building = bool(way.tags.get("building")) and way.is_closed()
-        if not is_road_feature(way.tags) and not is_water_feature(way.tags) and not is_building:
+        is_building=bool(way.tags.get("building")) and way.is_closed()
+        ptype=poi_type(way.tags)
+        is_land=way.is_closed() and (way.tags.get("landuse") in LANDUSE_VALUES or way.tags.get("natural") in NATURAL_POLYGONS or way.tags.get("leisure") in LEISURE_POLYGONS or way.tags.get("water") in ("pond","lake","riverbank"))
+        is_tree_row=way.tags.get("natural")=="tree_row"
+        if not is_road_feature(way.tags) and not is_water_feature(way.tags) and not is_building and not ptype and not is_land and not is_tree_row:
             return
         try:
             coords = [(n.location.lat, n.location.lon) for n in way.nodes if n.location.valid()]
@@ -214,22 +265,27 @@ class Handler(osmium.SimpleHandler):
             return
         if is_building:
             global building_way_count
-            center_lat = sum(p[0] for p in coords[:-1]) / max(1, len(coords)-1)
-            center_lon = sum(p[1] for p in coords[:-1]) / max(1, len(coords)-1)
-            if SOUTH <= center_lat <= NORTH and WEST <= center_lon <= EAST:
-                btags = {k: way.tags[k] for k in ("building", "building:levels", "height", "name") if way.tags.get(k)}
-                bpoints = simplify_dp(coords, 2.0)
-                if len(bpoints) >= 4:
-                    feature = {
-                        "id": str(way.id),
-                        "tags": btags,
-                        "geometry": [{"lat": round(lat, 6), "lon": round(lon, 6)} for lat, lon in bpoints],
-                    }
-                    payload = json.dumps(feature, separators=(",", ":"), ensure_ascii=False)
-                    sortkey = int(hashlib.sha1(str(way.id).encode()).hexdigest()[:8], 16)
-                    db.execute("INSERT INTO buildings(tile,sortkey,payload) VALUES (?,?,?)",
-                               (tile_id(center_lat, center_lon), sortkey, payload))
-                    building_way_count += 1
+            center_lat,center_lon=center_of(coords)
+            if SOUTH<=center_lat<=NORTH and WEST<=center_lon<=EAST and area_m2(coords)>=6:
+                btags={k:way.tags[k] for k in BUILDING_TAGS if way.tags.get(k)}
+                bpoints=simplify_dp(coords,1.5)
+                if len(bpoints)>=4:
+                    payload=json.dumps({"t":btags,"g":[round(v,6) for p in bpoints for v in p]},separators=(",",":"),ensure_ascii=False)
+                    sortkey=int(hashlib.sha1(str(way.id).encode()).hexdigest()[:8],16)
+                    db.execute("INSERT INTO buildings(tile,sortkey,payload) VALUES (?,?,?)",(tile_id(center_lat,center_lon),sortkey,payload));building_way_count+=1
+        if ptype:
+            global poi_count
+            lat,lon=center_of(coords);t={"type":ptype};t.update({k:way.tags[k] for k in POI_TAGS if way.tags.get(k)})
+            db.execute("INSERT INTO pois VALUES (?,?)",(tile_id(lat,lon),json.dumps({"lat":round(lat,6),"lon":round(lon,6),"t":t},separators=(",",":"),ensure_ascii=False)));poi_count+=1
+        if is_land:
+            global landcover_feature_count
+            lat,lon=center_of(coords);poly=simplify_dp(coords,3.0);t={k:way.tags[k] for k in LAND_TAGS if way.tags.get(k)}
+            if len(poly)>=4:
+                db.execute("INSERT INTO landcover VALUES (?,?)",(tile_id(lat,lon),json.dumps({"t":t,"g":[round(v,6) for p in poly for v in p],"poly":True},separators=(",",":"),ensure_ascii=False)));landcover_feature_count+=1
+        if is_tree_row:
+            global tree_row_count
+            lat,lon=center_of(coords);line=simplify_dp(coords,3.0)
+            db.execute("INSERT INTO tree_rows VALUES (?,?)",(tile_id(lat,lon),json.dumps([round(v,6) for p in line for v in p],separators=(",",":"))));tree_row_count+=1
         is_water = is_water_feature(way.tags)
         if not is_road_feature(way.tags) and not is_water:
             return
@@ -282,24 +338,27 @@ for idx, tile in enumerate(tiles, 1):
     if idx % 300 == 0 or idx == len(tiles):
         print(f"Compressed {idx:,}/{len(tiles):,} tiles · {compressed_total/1024/1024:.1f} MiB gzip", flush=True)
 
-building_tiles = [r[0] for r in db.execute("SELECT DISTINCT tile FROM buildings ORDER BY tile")]
-building_file_count = 0
-building_feature_count = 0
-building_compressed_total = 0
-for idx, tile in enumerate(building_tiles, 1):
-    rows = [r[0] for r in db.execute(
-        "SELECT payload FROM buildings WHERE tile=? ORDER BY sortkey LIMIT 60", (tile,)
-    )]
-    if not rows:
-        continue
-    raw = ("[" + ",".join(rows) + "]").encode("utf-8")
-    packed = gzip.compress(raw, compresslevel=9, mtime=0)
-    (OUT / "buildings" / f"{tile}.json.gz").write_bytes(packed)
-    building_compressed_total += len(packed)
-    building_feature_count += len(rows)
-    building_file_count += 1
-    if idx % 300 == 0 or idx == len(building_tiles):
-        print(f"Compressed {idx:,}/{len(building_tiles):,} building tiles · {building_compressed_total/1024/1024:.1f} MiB gzip", flush=True)
+building_tiles=[r[0] for r in db.execute("SELECT DISTINCT tile FROM buildings ORDER BY tile")]
+for folder in ("buildings","poi","landcover","trees","tree-rows"):(OUT/folder).mkdir(parents=True,exist_ok=True)
+building_file_count=building_feature_count=building_compressed_total=0;building_parts={}
+for idx,tile in enumerate(building_tiles,1):
+    rows=[r[0] for r in db.execute("SELECT payload FROM buildings WHERE tile=? ORDER BY sortkey",(tile,))]
+    parts=[rows[i:i+1000] for i in range(0,len(rows),1000)];building_parts[tile]=len(parts)
+    for part_no,part in enumerate(parts):
+        raw=("["+",".join(part)+"]").encode();packed=gzip.compress(raw,compresslevel=9,mtime=0)
+        suffix=f"_part{part_no}" if len(parts)>1 else ""
+        (OUT/"buildings"/f"{tile}{suffix}.json.gz").write_bytes(packed);building_file_count+=1;building_feature_count+=len(part);building_compressed_total+=len(packed)
+def write_layer(table,folder):
+    count=total=0;tiles=db.execute(f"SELECT DISTINCT tile FROM {table} ORDER BY tile").fetchall()
+    for (tile,) in tiles:
+        rows=[r[0] for r in db.execute(f"SELECT payload FROM {table} WHERE tile=?",(tile,))]
+        raw=("["+",".join(rows)+"]").encode();packed=gzip.compress(raw,compresslevel=8,mtime=0)
+        (OUT/folder/f"{tile}.json.gz").write_bytes(packed);count+=len(rows);total+=len(packed)
+    return len(tiles),count,total
+poi_tile_count,poi_count,poi_bytes=write_layer("pois","poi")
+landcover_tile_count,landcover_feature_count,landcover_bytes=write_layer("landcover","landcover")
+tree_tile_count,tree_count,tree_bytes=write_layer("trees","trees")
+tree_row_tile_count,tree_row_count,tree_row_bytes=write_layer("tree_rows","tree-rows")
 
 city_centers = {
     "Dhaka": (23.8103, 90.4125),
@@ -351,11 +410,16 @@ manifest = {
     "plainTileBytes": plain_total,
     "compressedTileBytes": compressed_total,
     "compressedRoadBytes": compressed_total,
-    "buildingTileCount": building_file_count,
+    "buildingTileCount": len(building_tiles),
+    "buildingPartFileCount": building_file_count,
+    "buildingParts": building_parts,
     "buildingFeatureCount": building_feature_count,
     "buildingWayCount": building_way_count,
+    "poiTileCount": poi_tile_count, "poiCount": poi_count,
+    "landcoverTileCount": landcover_tile_count, "landcoverFeatureCount": landcover_feature_count,
+    "treeCount": tree_count, "treeRowCount": tree_row_count,
     "compressedBuildingBytes": building_compressed_total,
-    "mapDataSizeBytes": compressed_total + building_compressed_total,
+    "mapDataSizeBytes": compressed_total + building_compressed_total + poi_bytes + landcover_bytes + tree_bytes + tree_row_bytes,
     "defaultView": {"tile": tile_id(23.8103, 90.4125), "roadSegments": city_checks["Dhaka"]["roadSegments"]},
     "dpToleranceMeters": DP_TOLERANCE_M,
     "maxSampleMeters": MAX_SAMPLE_M,
@@ -369,6 +433,6 @@ manifest = {
 db.close()
 os.remove(DB)
 print("BUILD SUMMARY " + json.dumps(manifest), flush=True)
-total_compressed = compressed_total + building_compressed_total
+total_compressed = compressed_total + building_compressed_total + poi_bytes + landcover_bytes + tree_bytes + tree_row_bytes
 if total_compressed > 200 * 1024 * 1024:
     raise SystemExit(f"Compressed map-data exceeds 200 MiB: {total_compressed} bytes")
