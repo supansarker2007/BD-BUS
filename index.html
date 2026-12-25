@@ -548,7 +548,7 @@ async function buildRoadsideBuildingTile(iy,ix,features){
   if(!root.userData.colliders)root.userData.colliders=[];
   root.userData.colliders.push({x:cx,z:cz,halfW:(Math.max(...xs)-Math.min(...xs))/2,halfD:(Math.max(...zs)-Math.min(...zs))/2});
  }
- for(const block of blocks.values())roadsideBuildQueue.push({block,index:0});
+ for(const block of [...blocks.values()].sort((a,b)=>Math.hypot(a.cx-mapFocusX,a.cz-mapFocusZ)-Math.hypot(b.cx-mapFocusX,b.cz-mapFocusZ)))roadsideBuildQueue.push({block,index:0});
  scheduleRoadsideBuilds();
  window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),buildingCount:(window.__BD_MAP_DIAGNOSTICS?.buildingCount||0)+buildingCount};
  return {group:root,buildingCount,buildingPolygons:root.userData.buildingPolygons,buildingGrid};
