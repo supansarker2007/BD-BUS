@@ -25,9 +25,24 @@ ROAD_CLASSES = {
     "service", "road", "track",
 }
 KEEP_TAGS = (
-    "highway", "ref", "name", "name:en", "lanes", "width",
-    "oneway", "bridge", "tunnel", "surface",
+    "bridge", "layer", "tunnel", "covered", "bridge:name",
+    "highway", "surface", "lanes", "width", "oneway",
+    "ref", "name", "name:en",
 )
+FOOTWAY_CLASSES = {"footway", "pedestrian", "steps"}
+ELEVATED_TAGS = ("bridge", "layer", "tunnel", "covered", "bridge:name")
+
+def is_elevated_footway(tags):
+    highway = tags.get("highway")
+    bridge = tags.get("bridge") not in (None, "", "no", "0", "false")
+    try:
+        layer = float(tags.get("layer", "0") or 0)
+    except (TypeError, ValueError):
+        layer = 0
+    return highway in FOOTWAY_CLASSES and (bridge or layer >= 1)
+
+def is_road_feature(tags):
+    return tags.get("highway") in ROAD_CLASSES or is_elevated_footway(tags)
 DB = "osm-road-tiles.sqlite"
 started = time.monotonic()
 
@@ -49,6 +64,9 @@ db.execute("CREATE INDEX building_tile_idx ON buildings(tile)")
 unique_ways = set()
 fragment_count = 0
 building_way_count = 0
+footbridge_way_ids = set()
+bridge_way_ids = set()
+flyover_way_ids = set()
 processed = 0
 
 def tile_id(lat, lon):
@@ -182,7 +200,7 @@ class Handler(osmium.SimpleHandler):
         global processed, fragment_count
         highway = way.tags.get("highway")
         is_building = bool(way.tags.get("building")) and way.is_closed()
-        if highway not in ROAD_CLASSES and not is_building:
+        if not is_road_feature(way.tags) and not is_building:
             return
         try:
             coords = [(n.location.lat, n.location.lon) for n in way.nodes if n.location.valid()]
@@ -208,11 +226,22 @@ class Handler(osmium.SimpleHandler):
                     db.execute("INSERT INTO buildings(tile,sortkey,payload) VALUES (?,?,?)",
                                (tile_id(center_lat, center_lon), sortkey, payload))
                     building_way_count += 1
-        if highway not in ROAD_CLASSES:
+        if not is_road_feature(way.tags):
             return
         if not any(SOUTH <= lat <= NORTH and WEST <= lon <= EAST for lat, lon in coords):
             return
-        tags = {k: way.tags[k] for k in KEEP_TAGS if way.tags.get(k)}
+        tags = {k: way.tags[k] for k in KEEP_TAGS if way.tags.get(k) is not None and way.tags.get(k) != ""}
+        is_footbridge = is_elevated_footway(way.tags)
+        if is_footbridge:
+            footbridge_way_ids.add(way.id)
+        if way.tags.get("bridge") not in (None, "", "no", "0", "false"):
+            bridge_way_ids.add(way.id)
+        try:
+            elevated_layer = float(way.tags.get("layer", "0") or 0) >= 1
+        except (TypeError, ValueError):
+            elevated_layer = False
+        if way.tags.get("bridge") in ("viaduct", "flyover") or elevated_layer:
+            flyover_way_ids.add(way.id)
         parts = split_way_into_tiles(coords)
         if not parts:
             return
@@ -295,7 +324,10 @@ manifest = {
     "license": "ODbL 1.0",
     "tileDegrees": TILE,
     "tileCount": len(tiles),
-    "roadWayCount": len(unique_ways),
+    "roadWayCount": len(unique_ways - footbridge_way_ids),
+    "bridgeWayCount": len(bridge_way_ids),
+    "footbridgeWayCount": len(footbridge_way_ids),
+    "flyoverWayCount": len(flyover_way_ids),
     "roadFragmentCount": fragment_count,
     "plainTileBytes": plain_total,
     "compressedTileBytes": compressed_total,
@@ -309,6 +341,7 @@ manifest = {
     "dpToleranceMeters": DP_TOLERANCE_M,
     "maxSampleMeters": MAX_SAMPLE_M,
     "roadClasses": sorted(ROAD_CLASSES),
+    "elevatedFootwayClasses": sorted(FOOTWAY_CLASSES),
     "cityChecks": city_checks,
     "generatedBy": "BD BUS clipped road tile builder",
     "buildSeconds": round(elapsed, 2),
