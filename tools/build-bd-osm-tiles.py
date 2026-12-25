@@ -264,7 +264,7 @@ class Handler(osmium.SimpleHandler):
         highway = way.tags.get("highway")
         is_building=bool(way.tags.get("building")) and way.is_closed()
         ptype=poi_type(way.tags)
-        if way.is_closed():
+        if ptype and way.is_closed():
             way_centers[way.id]=center_of([(n.location.lat,n.location.lon) for n in way.nodes if n.location.valid()])
         is_land=way.is_closed() and (way.tags.get("landuse") in LANDUSE_VALUES or way.tags.get("natural") in NATURAL_POLYGONS or way.tags.get("leisure") in LEISURE_POLYGONS or way.tags.get("water") in ("pond","lake","riverbank"))
         is_tree_row=way.tags.get("natural")=="tree_row"
