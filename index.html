@@ -344,11 +344,34 @@ function addRoadLabel(label,point){
 function addLineSegments(target,vertices,material){
  if(!vertices.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));target.add(new THREE.LineSegments(g,material));
 }
-async function fetchOSM(){
- const query='[out:json][timeout:90];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|motorway_link|trunk_link|primary_link|secondary_link)$"](21.8,90.0,24.4,92.2);way["waterway"~"^(river|canal|stream)$"](21.8,90.0,24.4,92.2);way["building"](23.65,90.25,23.92,90.58);way["building"](24.00,90.02,24.22,90.30);way["building"](23.28,91.08,23.58,91.34);way["building"](22.88,91.25,23.12,91.55);way["building"](22.20,91.72,22.52,92.00););out geom;';
- const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];let lastError='No OSM data returned';
- for(const endpoint of endpoints){try{const response=await fetch(endpoint+'?data='+encodeURIComponent(query),{signal:AbortSignal.timeout(95000)});if(!response.ok)throw new Error('OSM server '+response.status);const data=await response.json();if(data.elements&&data.elements.length)return data.elements;throw new Error('Empty OSM response');}catch(e){lastError=e.message;}}
+async function fetchOSMQuery(query){
+ const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+ let lastError='No OSM data returned';
+ for(const endpoint of endpoints){
+  try{
+   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query),signal:AbortSignal.timeout(55000)});
+   if(!response.ok)throw new Error('OSM server '+response.status);
+   const data=await response.json();
+   if(Array.isArray(data.elements))return data.elements;
+   throw new Error('Invalid OSM response');
+  }catch(e){lastError=e.name==='TimeoutError'?'OSM request timed out':e.message;}
+ }
  throw new Error(lastError);
+}
+async function fetchOSM(){
+ const box='(21.8,90.0,24.4,92.2)';
+ const roadQuery='[out:json][timeout:50];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|motorway_link|trunk_link|primary_link|secondary_link)$"]'+box+';out geom;';
+ const optionalQueries=[
+  '[out:json][timeout:35];way["waterway"~"^(river|canal|stream)$"]'+box+';out geom;',
+  '[out:json][timeout:35];(way["building"](23.65,90.25,23.92,90.58);way["building"](24.00,90.02,24.22,90.30);way["building"](23.28,91.08,23.58,91.34);way["building"](22.88,91.25,23.12,91.55);way["building"](22.20,91.72,22.52,92.00););out geom;'
+ ];
+ const roads=await fetchOSMQuery(roadQuery);
+ if(!roads.length)throw new Error('No road data in selected map area');
+ const optional=await Promise.allSettled(optionalQueries.map(q=>fetchOSMQuery(q)));
+ const extras=optional.map(r=>r.status==='fulfilled'?r.value:[]);
+ const failed=optional.filter(r=>r.status==='rejected').length;
+ if(failed)console.warn('Some optional map layers did not load:',failed);
+ return roads.concat(...extras);
 }
 function addOSMBuildings(ways){
  const batches=roadMaterials.building.map(()=>({pos:[],idx:[]}));let count=0;
@@ -370,7 +393,7 @@ function addOSMBuildings(ways){
  return count;
 }
 async function loadRealMap(){
- mapStatus.textContent='Downloading real road, river and building geometry…';
+ mapStatus.textContent='Loading road network…';
  const elements=await fetchOSM();
  const roads=elements.filter(e=>e.tags&&e.tags.highway&&e.geometry&&e.geometry.length>1);
  const waters=elements.filter(e=>e.tags&&e.tags.waterway&&e.geometry&&e.geometry.length>1);
