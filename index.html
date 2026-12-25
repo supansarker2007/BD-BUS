@@ -763,7 +763,7 @@ async function buildRoadTile(iy,ix,elements){
     const from=smooth01(cumulative[i]/Math.max(1,ramp)),to=smooth01((total-cumulative[i])/Math.max(1,ramp));
     return new THREE.Vector3(p.x,p.y+ROAD_CLEARANCE+deckHeight*Math.min(from,to),p.z);
    });
-   pushStripData(batches.bridgeDeck,pts,width+2.4,-.32);
+   pushStripData(batches.bridgeDeck,pts,width+2.4,-.02);
    // Deep slab fascia on both sides; concrete parapets only on the raised section.
    pushVerticalSide(batches.bridgeSides,pts,width*.5+1.0,.82,.08);
    pushVerticalSide(batches.bridgeSides,pts,-width*.5-1.0,.82,.08);
