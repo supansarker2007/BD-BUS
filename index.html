@@ -907,7 +907,7 @@ function addNpcCarsToRoadTile(group,roads){
   const car=new THREE.Group(),body=new THREE.Mesh(npcBodyGeometry,npcBodyMaterial),cabin=new THREE.Mesh(npcCabinGeometry,npcCabinMaterial);
   body.position.y=.72;cabin.position.set(0,1.38,-.2);car.add(body,cabin);
   for(const x of [-.88,.88])for(const z of [-1.22,1.22]){const wheel=new THREE.Mesh(npcWheelGeometry,npcWheelMaterial);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.35,z);car.add(wheel);}
-  group.add(car);const record={mesh:car,points,distance:(item.h%1000)/1000*length,length,baseSpeed:7+(item.h%35)/10,speed:0,maxSpeed:11,way:item.w,group};
+  car.userData.wheelOffsets=[{x:-.88,z:-1.22},{x:.88,z:-1.22},{x:-.88,z:1.22},{x:.88,z:1.22}];group.add(car);const record={mesh:car,points,distance:(item.h%1000)/1000*length,length,baseSpeed:7+(item.h%35)/10,speed:0,maxSpeed:11,way:item.w,group};
   group.userData.npcCars.push(record);npcCars.push(record);
  }
 }
@@ -1025,7 +1025,7 @@ function buildRoadTile(iy,ix,elements){
     const from=smooth01(cumulative[i]/Math.max(1,ramp)),to=smooth01((total-cumulative[i])/Math.max(1,ramp));
     return new THREE.Vector3(p.x,p.y+ROAD_CLEARANCE+deckHeight*Math.min(from,to),p.z);
    });
-   pushStripData(batches.bridgeDeck,pts,width+2.4,-.02);
+   pushStripData(batches[surface],pts,width+2.4,-.02);
    // Deep slab fascia on both sides; concrete parapets only on the raised section.
    pushVerticalSide(batches.bridgeSides,pts,width*.5+1.0,.82,.08);
    pushVerticalSide(batches.bridgeSides,pts,-width*.5-1.0,.82,.08);
@@ -1074,7 +1074,7 @@ function buildRoadTile(iy,ix,elements){
    if(len<.5)continue;const nx=-dz/len,nz=dx/len,off=width*.48,p=pts[i];
    const leftPoint=new THREE.Vector3(p.x+nx*off,p.y+lift+.045,p.z+nz*off),rightPoint=new THREE.Vector3(p.x-nx*off,p.y+lift+.045,p.z-nz*off);
    leftEdge.push(leftPoint);rightEdge.push(rightPoint);
-   if(surface==='construction'&&i>0){const target=(i%2===0)?constructionOrange:constructionWhite,lp=leftEdge[i-1],rp=rightEdge[i-1];target.push(lp.x,lp.y,lp.z,leftPoint.x,leftPoint.y,leftPoint.z,rp.x,rp.y,rp.z,rightPoint.x,rightPoint.y,rightPoint.z);}
+   if(surface==='construction'&&leftEdge.length>1){const target=(i%2===0)?constructionOrange:constructionWhite,lp=leftEdge[leftEdge.length-2],rp=rightEdge[rightEdge.length-2];target.push(lp.x,lp.y,lp.z,leftPoint.x,leftPoint.y,leftPoint.z,rp.x,rp.y,rp.z,rightPoint.x,rightPoint.y,rightPoint.z);}
   }
   pushStripData(edgeLeft,leftEdge,.16,0);pushStripData(edgeRight,rightEdge,.16,0);
  }
