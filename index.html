@@ -634,7 +634,7 @@ function makePoiBatches(group,roads,buildingPolygons,pois){
  boxGeo.dispose();cylGeo.dispose();
 }
 async function addRealRoadsideLayers(group,iy,ix,buildingPolygons=[]){
- const key=iy+'_'+ix',[pois,land,roads]=await Promise.all([
+ const key=iy+'_'+ix;const [pois,land,roads]=await Promise.all([
   fetchGzipJson('./map-data/poi/'+key+'.json.gz'),fetchGzipJson('./map-data/landcover/'+key+'.json.gz'),fetchRoadTile(iy,ix)
  ]);
  let poiCount=0,fuelCount=0,restaurantCount=0,shopCount=0,tollCount=0,treeCount=0,landcoverCount=0;
