@@ -283,9 +283,11 @@ function parseMeters(value){if(!value)return NaN;const m=String(value).match(/[0
 function roadWidth(tags){
  const explicit=parseMeters(tags.width||tags.est_width);
  if(Number.isFinite(explicit)&&explicit>=2.2&&explicit<=45)return explicit;
- const lanes=Math.max(1,Math.min(8,parseInt(tags.lanes||'0',10)||0));
+ const taggedLanes=parseInt(tags.lanes||'0',10)||0;
+ const directionalLanes=(parseInt(tags['lanes:forward']||'0',10)||0)+(parseInt(tags['lanes:backward']||'0',10)||0);
+ const lanes=Math.min(8,Math.max(0,taggedLanes||directionalLanes));
  const type=tags.highway||'unclassified';
- if(lanes)return lanes*3.65;
+ if(lanes>0)return lanes*3.65;
  const defaults={motorway:14.6,trunk:7.3,primary:7.3,secondary:6.2,tertiary:5.5,unclassified:5.5,residential:4.5,living_street:4.2,service:3.2,road:4.2,track:3.2};
  return defaults[type]||4.2;
 }
