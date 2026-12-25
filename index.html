@@ -488,7 +488,7 @@ function scheduleRoadsideBuilds(){
  if(!roadsideBuildStartedAt)roadsideBuildStartedAt=performance.now();
  const run=()=>{
   roadsideBuildRaf=0;const frameStart=performance.now();let blocks=0;
-  while(roadsideBuildQueue.length&&blocks<8&&performance.now()-frameStart<5){
+  while(roadsideBuildQueue.length&&blocks<48&&performance.now()-frameStart<12){
    const task=roadsideBuildQueue[0],block=task.block;
    while(task.index<block.items.length&&performance.now()-frameStart<5){
     const item=block.items[task.index++];appendBuildingToBatch(block,item);
@@ -496,7 +496,7 @@ function scheduleRoadsideBuilds(){
    if(task.index>=block.items.length){finishBuildingBlock(block);roadsideBuildQueue.shift();blocks++;}
    else break;
   }
-  if(roadsideBuildQueue.length)roadsideBuildRaf=requestAnimationFrame(run);
+  if(roadsideBuildQueue.length)roadsideBuildRaf=setTimeout(run,0);
   else window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),buildingBuildMs:Math.round(performance.now()-roadsideBuildStartedAt)};
  };
  roadsideBuildRaf=requestAnimationFrame(run);
