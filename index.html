@@ -670,15 +670,84 @@ async function buildRoadsideBuildingTile(iy,ix,features){
  window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),buildingCount:(window.__BD_MAP_DIAGNOSTICS?.buildingCount||0)+buildingCount};
  return {group,buildingCount};
 }
+async function fetchGzipJson(url){
+ const r=await fetch(url,{cache:'force-cache'});if(r.status===404)return null;if(!r.ok)throw new Error('OSM roadside layer HTTP '+r.status);
+ if(typeof DecompressionStream!=='function')throw new Error('Gzip decompression unavailable');
+ return await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
+}
+function roadsideMaterial(color,roughness=.9){return new THREE.MeshStandardMaterial({color,roughness});}
+function signTexture(label){
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;const c=canvas.getContext('2d');
+ c.fillStyle='#123044';c.fillRect(0,0,512,128);c.strokeStyle='#f3d27a';c.lineWidth=8;c.strokeRect(4,4,504,120);
+ c.fillStyle='#fff';c.font='bold 38px system-ui, Noto Sans Bengali, sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(String(label||'SERVICE').slice(0,24),256,64);
+ const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;return tex;
+}
+function addRoadsidePoi(group,p){
+ const t=p.t||{},type=t.type||'',kind=type.split('=')[1]||'poi',pos=geoToWorld(p.lat,p.lon),y=terrainY(p.lat,p.lon);
+ const box=(w,h,d,mat,x=0,z=0,yy=0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(pos.x+x,y+yy+h/2,pos.z+z);group.add(m);return m;};
+ const sign=(text,w=7)=>{const tex=signTexture(text),m=new THREE.Mesh(new THREE.PlaneGeometry(w,1.6),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));m.position.set(pos.x,y+4,pos.z);group.add(m);};
+ const concrete=roadMaterials.concrete,metal=roadMaterials.shoulder;
+ if(kind==='fuel'){
+  box(15,.18,11,roadMaterials.asphalt,0,0,.03);
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(12,.35,8),roadMaterials.building[1]);roof.position.set(pos.x,y+5,pos.z);group.add(roof);
+  for(const dx of [-5,5])for(const dz of [-3,3]){const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,5,6),metal);pillar.position.set(pos.x+dx,y+2.5,pos.z+dz);group.add(pillar);}
+  for(let i=-1;i<=1;i++){const pump=new THREE.Mesh(new THREE.BoxGeometry(.65,1.5,.65),roadMaterials.building[0]);pump.position.set(pos.x+i*2,y+.75,pos.z+1);group.add(pump);}
+  sign(t.name||t.brand||'FUEL',8);
+ }else if(kind==='toll_booth'||kind==='toll_gantry'){
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(16,.35,4),roadMaterials.building[1]);roof.position.set(pos.x,y+5,pos.z);group.add(roof);
+  for(let dx of [-6,6]){const pilar=new THREE.Mesh(new THREE.BoxGeometry(.3,5,.3),metal);pilar.position.set(pos.x+dx,y+2.5,pos.z);group.add(pilar);}
+  for(let dx of [-3,3]){const cabin=new THREE.Mesh(new THREE.BoxGeometry(2,2,2),concrete);cabin.position.set(pos.x+dx,y+1,pos.z+1.5);group.add(cabin);}
+  sign(t.name||'TOLL',7);
+ }else{
+  const isBig=['hospital','clinic','school','college','university','hotel','guest_house','motel','place_of_worship'].includes(kind);
+  const h=isBig?6:3.5,w=isBig?9:5;
+  box(w,h,5,concrete,0,0,h/2);
+  const awning=new THREE.Mesh(new THREE.BoxGeometry(w+1,.2,2),roadMaterials.building[2]);awning.position.set(pos.x,y+h/2+1.5,pos.z+3);group.add(awning);
+  sign(t.name||t.brand||kind.replaceAll('_',' ').toUpperCase(),Math.min(10,w+2));
+  if(kind==='shop'||type.startsWith('shop=')){const canopy=new THREE.Mesh(new THREE.BoxGeometry(5,.18,1.6),metal);canopy.position.set(pos.x,y+2.8,pos.z+3);group.add(canopy);}
+  if(kind==='bank'||kind==='atm'){const cash=new THREE.Mesh(new THREE.BoxGeometry(.8,1.8,.5),roadMaterials.building[0]);cash.position.set(pos.x+2,y+.9,pos.z+2.7);group.add(cash);}
+  if(kind==='pharmacy'||kind==='hospital'||kind==='clinic'){const cross=new THREE.Mesh(new THREE.BoxGeometry(1.4,1.4,.15),roadMaterials.building[2]);cross.position.set(pos.x,y+h+1,pos.z+2.6);group.add(cross);}
+  if(kind==='parking'){const marks=new THREE.Mesh(new THREE.BoxGeometry(12,.04,8),roadMaterials.shoulder);marks.position.set(pos.x,y+.05,pos.z);group.add(marks);}
+ }
+}
+async function addRealRoadsideLayers(group,iy,ix){
+ const key=iy+'_'+ix;
+ const [pois,land]=await Promise.all([
+  fetchGzipJson('./map-data/poi/'+key+'.json.gz'),
+  fetchGzipJson('./map-data/landcover/'+key+'.json.gz')
+ ]);
+ let poiCount=0,fuelCount=0,restaurantCount=0,shopCount=0,tollCount=0,treeCount=0,landcoverCount=0;
+ if(Array.isArray(pois))for(const p of pois){if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon))continue;addRoadsidePoi(group,p);poiCount++;const type=p.t?.type||'';if(type==='amenity=fuel')fuelCount++;if(['amenity=restaurant','amenity=fast_food','amenity=cafe'].includes(type))restaurantCount++;if(type.startsWith('shop='))shopCount++;if(type==='barrier=toll_booth'||type==='highway=toll_gantry')tollCount++;}
+ const mats={wood:0x244c32,forest:0x315d36,scrub:0x536b3e,grassland:0x78964b,grass:0x7d9b50,farmland:0x9c9b55,meadow:0x789b5d,orchard:0x65854b,park:0x4f8a4c,water:0x587d8b,sand:0xb8a77a,industrial:0x77766b,residential:0x9b9a83};
+ const polygons=land?.p||[];
+ for(const feature of polygons){const flat=feature.g||[];if(flat.length<8)continue;const pts=[];for(let i=0;i+1<flat.length;i+=2)pts.push(geoToWorld(flat[i],flat[i+1]));if(pts.length<4)continue;
+  const cx=pts.reduce((v,p)=>v+p.x,0)/pts.length,cz=pts.reduce((v,p)=>v+p.z,0)/pts.length,shape=new THREE.Shape();shape.moveTo(pts[0].x-cx,-(pts[0].z-cz));for(let i=1;i<pts.length;i++)shape.lineTo(pts[i].x-cx,-(pts[i].z-cz));shape.closePath();
+  const geo=new THREE.ShapeGeometry(shape);geo.rotateX(-Math.PI/2);const center=worldToGeo(cx,cz);geo.translate(cx,terrainY(center.lat,center.lon)-.25,cz);
+  const tags=feature.t||{},keyColor=tags.natural||tags.landuse||tags.leisure||tags.water||'grass';const color=mats[keyColor]||mats[tags.landuse]||0x71865c;
+  group.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthWrite:false})));landcoverCount++;
+ }
+ const trees=land?.t||[],rows=land?.tr||[];const positions=[];
+ for(const tr of trees){positions.push([tr.lat,tr.lon,tr.t||{}]);}
+ for(const row of rows){for(let i=0;i+3<row.length;i+=2){const a=geoToWorld(row[i],row[i+1]),b=geoToWorld(row[i+2],row[i+3]),d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.max(1,Math.ceil(d/7));for(let j=0;j<n;j++){const u=j/n,lat=row[i]+(row[i+2]-row[i])*u,lon=row[i+1]+(row[i+3]-row[i+1])*u;positions.push([lat,lon,{}]);}}}
+ if(positions.length){const trunkGeo=new THREE.CylinderGeometry(.12,.2,2.2,5),crownGeo=new THREE.ConeGeometry(1.35,3.5,6),trunkMat=roadsideMaterial(0x725238),leafMat=roadsideMaterial(0x397044);
+  const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,positions.length),crowns=new THREE.InstancedMesh(crownGeo,leafMat,positions.length),dummy=new THREE.Object3D();
+  positions.forEach((p,i)=>{const w=geoToWorld(p[0],p[1]),base=terrainY(p[0],p[1]);dummy.position.set(w.x,base+1.1,w.z);dummy.scale.set(1,1,1);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);dummy.position.y=base+3.6;dummy.scale.set(1,1,1);dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix);});
+  group.add(trunks,crowns);treeCount=positions.length;
+ }
+ return {poiCount,fuelCount,restaurantCount,shopCount,tollCount,treeCount,landcoverCount};
+}
 async function loadRoadsideDetails(tile){
  if(loadedRoadsideTiles.has(tile.key)||loadingRoadsideTiles.has(tile.key)||emptyRoadsideTiles.has(tile.key))return;
  loadingRoadsideTiles.add(tile.key);
  try{
   const features=await fetchRoadsideTile(tile.iy,tile.ix);
-  if(!features.length){emptyRoadsideTiles.add(tile.key);return;}
-  const detail=await buildRoadsideBuildingTile(tile.iy,tile.ix,features);
-  if(detail.buildingCount)loadedRoadsideTiles.set(tile.key,detail);else emptyRoadsideTiles.add(tile.key);
- }catch(err){console.warn('Nearby buildings unavailable',tile.key,err);}
+  const group=new THREE.Group();let detail={group,buildingCount:0};
+  if(features.length)detail=await buildRoadsideBuildingTile(tile.iy,tile.ix,features);
+  const extra=await addRealRoadsideLayers(detail.group,tile.iy,tile.ix);Object.assign(detail,extra);
+  if(detail.buildingCount||detail.poiCount||detail.treeCount||detail.landcoverCount)loadedRoadsideTiles.set(tile.key,detail);else emptyRoadsideTiles.add(tile.key);
+  const totals=[...loadedRoadsideTiles.values()].reduce((a,v)=>{for(const k of ['buildingCount','poiCount','fuelCount','restaurantCount','shopCount','tollCount','treeCount','landcoverCount'])a[k]=(a[k]||0)+(v[k]||0);return a;},{});
+  window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),...totals};
+ }catch(err){console.warn('Nearby OSM roadside layers unavailable',tile.key,err);}
  finally{loadingRoadsideTiles.delete(tile.key);}
 }
 function disposeRoadTile(group){
