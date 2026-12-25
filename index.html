@@ -491,7 +491,7 @@ async function loadRealMap(){
 }
 document.getElementById('go').addEventListener('click',async()=>{
  if(started)return;const button=document.getElementById('go');button.disabled=true;button.textContent='LOADING MAP…';
- try{const result=await loadRealMap();started=true;document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=String(result.roadSegments);document.getElementById('mapArea').textContent='Nearby road corridor · 3D shops and homes · fields · canals and bridges;}
+ try{const result=await loadRealMap();started=true;document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=String(result.roadSegments);document.getElementById('mapArea').textContent='Nearby road corridor · 3D shops and homes · fields · canals and bridges';}
  catch(e){mapStatus.textContent='Nearby road map could not load: '+e.message+' · Check internet and retry.';button.disabled=false;button.textContent='RETRY MAP';}
 });
 renderer.domElement.style.touchAction='none';
