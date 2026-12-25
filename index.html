@@ -349,7 +349,7 @@ async function fetchOSMQuery(query){
  let lastError='No OSM data returned';
  for(const endpoint of endpoints){
   try{
-   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query),signal:AbortSignal.timeout(55000)});
+   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query),signal:AbortSignal.timeout(30000)});
    if(!response.ok)throw new Error('OSM server '+response.status);
    const data=await response.json();
    if(Array.isArray(data.elements))return data.elements;
@@ -359,19 +359,13 @@ async function fetchOSMQuery(query){
  throw new Error(lastError);
 }
 async function fetchOSM(){
- const box='(21.8,90.0,24.4,92.2)';
- const roadQuery='[out:json][timeout:50];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|motorway_link|trunk_link|primary_link|secondary_link)$"]'+box+';out geom;';
- const optionalQueries=[
-  '[out:json][timeout:35];way["waterway"~"^(river|canal|stream)$"]'+box+';out geom;',
-  '[out:json][timeout:35];(way["building"](23.65,90.25,23.92,90.58);way["building"](24.00,90.02,24.22,90.30);way["building"](23.28,91.08,23.58,91.34);way["building"](22.88,91.25,23.12,91.55);way["building"](22.20,91.72,22.52,92.00););out geom;'
- ];
+ // Load only the initial Mirzapur-area tile. The previous regional query was
+ // too large for Overpass and caused gateway timeouts before the map appeared.
+ const box='(23.91,90.31,23.99,90.39)';
+ const roadQuery='[out:json][timeout:25];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|motorway_link|trunk_link|primary_link|secondary_link)$"]'+box+';out geom;';
  const roads=await fetchOSMQuery(roadQuery);
- if(!roads.length)throw new Error('No road data in selected map area');
- const optional=await Promise.allSettled(optionalQueries.map(q=>fetchOSMQuery(q)));
- const extras=optional.map(r=>r.status==='fulfilled'?r.value:[]);
- const failed=optional.filter(r=>r.status==='rejected').length;
- if(failed)console.warn('Some optional map layers did not load:',failed);
- return roads.concat(...extras);
+ if(!roads.length)throw new Error('No road data in initial Mirzapur map tile');
+ return roads;
 }
 function addOSMBuildings(ways){
  const batches=roadMaterials.building.map(()=>({pos:[],idx:[]}));let count=0;
