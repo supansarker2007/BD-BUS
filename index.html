@@ -1100,7 +1100,7 @@ const carCabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.78,1.85),new THREE.Mes
 carCabin.position.set(0,1.62,-.25);playerCar.add(carCabin);
 const wheelGeo=new THREE.CylinderGeometry(.38,.38,.24,10),wheelMat=new THREE.MeshStandardMaterial({color:0x17191b,roughness:1});
 for(const x of [-.98,.98])for(const z of [-1.35,1.35]){const wheel=new THREE.Mesh(wheelGeo,wheelMat);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.48,z);playerCar.add(wheel);}
-let carX=mapFocusX,carZ=mapFocusZ,carYaw=0,carSpeed=0,steerInput=0,driveInput=0,carEnabled=false,cameraPanX=0,cameraPanZ=0;
+let carX=mapFocusX,carZ=mapFocusZ,carYaw=0,carSpeed=0,steerInput=0,driveInput=0,carEnabled=false,cameraPanX=0,cameraPanZ=0,lastDriveTile='';
 const carKeys={};
 function holdControl(id,key){const el=document.getElementById(id);const down=e=>{e.preventDefault();carKeys[key]=true;};const up=e=>{e.preventDefault();carKeys[key]=false;};el.addEventListener('pointerdown',down);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('lostpointercapture',up);}
 holdControl('steerLeft','left');holdControl('steerRight','right');holdControl('driveForward','forward');holdControl('driveReverse','reverse');
@@ -1123,7 +1123,8 @@ function updateFreeRoam(dt){
  const g=worldToGeo(carX,carZ),ground=terrainY(g.lat,g.lon);
  playerCar.position.set(carX,ground,carZ);playerCar.rotation.y=carYaw;
  mapFocusX=THREE.MathUtils.damp(mapFocusX,carX+cameraPanX,.9,dt);mapFocusZ=THREE.MathUtils.damp(mapFocusZ,carZ+cameraPanZ,.9,dt);
- requestVisibleRoadTiles();
+ const tileGeo=worldToGeo(carX,carZ),tileKeyNow=Math.floor(tileGeo.lat/MAP_TILE)+'_'+Math.floor(tileGeo.lon/MAP_TILE);
+ if(tileKeyNow!==lastDriveTile){lastDriveTile=tileKeyNow;requestVisibleRoadTiles();}
 }
 
 let perfFrames=0,perfElapsed=0,renderScale=1,measuredFps=0;
