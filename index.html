@@ -868,7 +868,7 @@ async function loadRoadsideDetails(tile){
 function disposeRoadTile(group){
  scene.remove(group);if(group.userData?.signTextureCache){for(const tex of group.userData.signTextureCache.values())tex.dispose();group.userData.signTextureCache.clear();}group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&!Object.values(roadMaterials).flatMap(v=>Array.isArray(v)?v:v&&typeof v==='object'&&!v.isMaterial?Object.values(v):[v]).includes(o.material)&&Array.isArray(o.material)===false){if(o.material.map)o.material.map.dispose();o.material.dispose?.();}});
 }
-async const ROAD_SURFACE_PHYSICS={
+const ROAD_SURFACE_PHYSICS={
  asphalt:{name:'asphalt',grip:1,maxSpeed:1,acceleration:1,bumpiness:0},
  concrete:{name:'concrete',grip:.95,maxSpeed:.95,acceleration:.96,bumpiness:.04},
  brick:{name:'brick / paving',grip:.85,maxSpeed:.85,acceleration:.88,bumpiness:.16},
@@ -922,7 +922,7 @@ function updateNpcTraffic(dt){
  }
 }
 window.BD_NPC_TRAFFIC=npcCars;
-function buildRoadTile(iy,ix,elements){
+async function buildRoadTile(iy,ix,elements){
  await prepareDemForOsmTile(iy,ix);
  const group=new THREE.Group();
  const footwayEligible=e=>['footway','pedestrian','steps'].includes(e.tags?.highway)&&((e.tags?.bridge&&e.tags.bridge!=='no')||Number(e.tags?.layer||0)>=1);
