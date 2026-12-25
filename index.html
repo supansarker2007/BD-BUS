@@ -751,7 +751,7 @@ async function loadRoadsideDetails(tile){
  finally{loadingRoadsideTiles.delete(tile.key);}
 }
 function disposeRoadTile(group){
- scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==roadMaterials.asphalt&&o.material!==roadMaterials.concrete&&o.material!==roadMaterials.unpaved&&o.material!==roadMaterials.shoulder&&o.material!==roadMaterials.water&&!roadMaterials.building.includes(o.material)&&Array.isArray(o.material)===false)o.material.dispose?.();});
+ scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==roadMaterials.asphalt&&o.material!==roadMaterials.concrete&&o.material!==roadMaterials.unpaved&&o.material!==roadMaterials.shoulder&&o.material!==roadMaterials.water&&!roadMaterials.building.includes(o.material)&&Array.isArray(o.material)===false){if(o.material.map)o.material.map.dispose();o.material.dispose?.();}});
 }
 async function buildRoadTile(iy,ix,elements){
  await prepareDemForOsmTile(iy,ix);
