@@ -403,7 +403,7 @@ function tileBounds(iy,ix){
  return '('+south+','+west+','+north+','+east+')';
 }
 async function fetchRoadsideTile(iy,ix){return fetchStaticOsmTile(iy,ix);}
-const loadedRoadsideTiles=new Map(),loadingRoadsideTiles=new Set();
+
 function tileBounds(iy,ix){
  const south=Math.max(BD_BOUNDS.south,iy*MAP_TILE),north=Math.min(BD_BOUNDS.north,(iy+1)*MAP_TILE);
  const west=Math.max(BD_BOUNDS.west,ix*MAP_TILE),east=Math.min(BD_BOUNDS.east,(ix+1)*MAP_TILE);
