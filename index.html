@@ -79,7 +79,14 @@ const perfProfile=(()=>{
 })();
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc6df);scene.fog=new THREE.Fog(0x9bc6df,1800,14000);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,10000);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:false,stencil:false,depth:true});
+let renderer;
+try {
+ renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'low-power',alpha:false,stencil:false,depth:true,failIfMajorPerformanceCaveat:false});
+} catch(webglError) {
+ const box=document.getElementById('bootError');
+ if(box){box.textContent='WebGL graphics is unavailable in this browser. Open BD BUS directly in Chrome, close other graphics-heavy tabs/apps, then reload. Details: '+String(webglError.message||webglError);document.getElementById('start').style.display='grid';}
+ throw webglError;
+}
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,perfProfile.maxDpr));
 renderer.shadowMap.enabled=false;renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
