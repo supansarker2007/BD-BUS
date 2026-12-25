@@ -47,7 +47,7 @@
 <div id="mapRotationControls" aria-label="Map camera rotation"><button class="mapYawButton" id="mapYawLeft" type="button" aria-label="Rotate map left">⟲</button><button class="mapYawButton" id="mapYawRight" type="button" aria-label="Rotate map right">⟳</button></div>
 <div id="hud">
  <div class="top"><div class="panel"><div class="brand">BD BUS · MAP STUDIO</div><div class="sub">BANGLADESH WORLD BUILD · FREE ROAM</div></div><div class="panel"><div class="sub">MAP AREA</div><b>Dhaka · Mirzapur · Cumilla · Feni · Chattogram</b><div class="sub">SATELLITE · © ESRI / OSM CONTRIBUTORS · 3D ELEVATION</div><div class="sub">ROAD SEGMENTS · <span id="mapChunks">0</span><div class="sub" id="mapArea">Satellite imagery · real mapped roads</div></div><div class="sub">DRAG TO PAN · PINCH TO ZOOM</div></div></div>
- <div class="bottom"><div class="panel"><b>FREE ROAM</b><div class="sub">Drive across mapped land · avoid water, buildings and barriers</div></div><div class="controls"><div class="cluster"><button class="ctrl" id="steerLeft">◀</button><button class="ctrl" id="steerRight">▶</button></div><div class="cluster"><button class="ctrl primary" id="driveForward">▲</button><button class="ctrl" id="driveReverse">▼</button></div></div></div>
+ <div class="bottom"><div class="panel"><b>FREE ROAM</b><div class="sub">Drive across mapped land · avoid water, buildings and barriers</div><div class="sub" id="surfaceReadout">Surface: kacha dirt road</div></div><div class="controls"><div class="cluster"><button class="ctrl" id="steerLeft">◀</button><button class="ctrl" id="steerRight">▶</button></div><div class="cluster"><button class="ctrl primary" id="driveForward">▲</button><button class="ctrl" id="driveReverse">▼</button></div></div></div>
 </div>
 <div id="start"><div class="card"><h1>BD BUS · MAP STUDIO</h1><p>Bangladesh roadside environment</p><p class="sub">Satellite imagery with real Bangladesh road geometry from OpenStreetMap. Pan and zoom to explore mapped roads.</p><p id="bootError" class="sub" role="status" style="color:#ffbd9c;max-width:320px"></p><button id="go">OPEN MAP</button></div></div>
 <script>
@@ -273,10 +273,31 @@ function requestSatelliteTiles(){
 }
 const osmRoadLayer=new THREE.Group();scene.add(osmRoadLayer);
 const mapStatus=document.querySelector('#start .sub');
+function makeRoadTexture(kind){
+ const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;const ctx=canvas.getContext('2d');
+ const palettes={asphalt:['#34383d','#3b4044'],broken:['#414346','#56534d'],concrete:['#969994','#a7aaa5'],brick:['#713e32','#96513c'],dirt:['#a98455','#c09a67'],gravel:['#817765','#a29680'],mud:['#38291f','#59402d'],construction:['#b28a56','#d1aa70']};
+ const colors=palettes[kind]||palettes.asphalt;ctx.fillStyle=colors[0];ctx.fillRect(0,0,256,256);
+ let seed=kind.split('').reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619),2166136261)>>>0;
+ const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ if(kind==='dirt'){ctx.strokeStyle='#d7b77d';ctx.lineWidth=13;ctx.beginPath();ctx.moveTo(54,0);ctx.lineTo(54,256);ctx.moveTo(202,0);ctx.lineTo(202,256);ctx.stroke();}
+ if(kind==='mud'){ctx.fillStyle='#76553a';for(let i=0;i<22;i++){ctx.beginPath();ctx.ellipse(rnd()*256,rnd()*256,8+rnd()*18,3+rnd()*8,rnd()*3,0,Math.PI*2);ctx.fill();}}
+ if(kind==='brick'){for(let y=0;y<256;y+=24){ctx.strokeStyle='#c17a5a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(256,y);ctx.stroke();for(let x=(y/24%2)*24;x<256;x+=48){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+24);ctx.stroke();}}}
+ if(kind==='broken'){ctx.strokeStyle='#202326';ctx.lineWidth=2;for(let i=0;i<13;i++){let x=rnd()*256,y=rnd()*256;ctx.beginPath();ctx.moveTo(x,y);for(let j=0;j<4;j++){x+=(rnd()-.5)*30;y+=rnd()*22;ctx.lineTo(x,y);}ctx.stroke();}for(let i=0;i<9;i++){ctx.fillStyle='#77756d';ctx.beginPath();ctx.ellipse(rnd()*256,rnd()*256,6+rnd()*13,3+rnd()*7,rnd()*3,0,Math.PI*2);ctx.fill();}}
+ if(kind==='gravel'||kind==='construction'){for(let i=0;i<900;i++){ctx.fillStyle=rnd()>.5?'#d1c1a1':'#50483e';ctx.globalAlpha=.18+rnd()*.35;ctx.beginPath();ctx.arc(rnd()*256,rnd()*256,1+rnd()*2.2,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;}
+ if(kind==='construction'){ctx.fillStyle='#e67b27';ctx.fillRect(0,0,256,12);ctx.fillRect(0,244,256,12);ctx.fillStyle='#f4eee0';for(let x=0;x<256;x+=32){ctx.fillRect(x,0,15,12);ctx.fillRect(x,244,15,12);}}
+ for(let i=0;i<1200;i++){ctx.fillStyle=rnd()>.5?colors[1]:colors[0];ctx.globalAlpha=.08+rnd()*.12;ctx.fillRect(rnd()*256,rnd()*256,1+rnd()*3,1+rnd()*3);}ctx.globalAlpha=1;
+ const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(5,5);tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return tex;
+}
 const roadMaterials={
- asphalt:new THREE.MeshStandardMaterial({color:0x34383d,roughness:1,metalness:0,transparent:false,opacity:1,depthWrite:true}),
- concrete:new THREE.MeshStandardMaterial({color:0x858985,roughness:1,metalness:0,transparent:false,opacity:1,depthWrite:true}),
- unpaved:new THREE.MeshStandardMaterial({color:0x927b5c,roughness:1,metalness:0,transparent:false,opacity:1,depthWrite:true}),
+ asphalt:new THREE.MeshStandardMaterial({map:makeRoadTexture('asphalt'),color:0xffffff,roughness:1}),
+ broken:new THREE.MeshStandardMaterial({map:makeRoadTexture('broken'),color:0xffffff,roughness:1}),
+ concrete:new THREE.MeshStandardMaterial({map:makeRoadTexture('concrete'),color:0xffffff,roughness:1}),
+ brick:new THREE.MeshStandardMaterial({map:makeRoadTexture('brick'),color:0xffffff,roughness:.94}),
+ dirt:new THREE.MeshStandardMaterial({map:makeRoadTexture('dirt'),color:0xffffff,roughness:1}),
+ gravel:new THREE.MeshStandardMaterial({map:makeRoadTexture('gravel'),color:0xffffff,roughness:1}),
+ mud:new THREE.MeshStandardMaterial({map:makeRoadTexture('mud'),color:0xffffff,roughness:.72,metalness:.04}),
+ construction:new THREE.MeshStandardMaterial({map:makeRoadTexture('construction'),color:0xffffff,roughness:1}),
+ unpaved:new THREE.MeshStandardMaterial({map:makeRoadTexture('dirt'),color:0xffffff,roughness:1}),
  shoulder:new THREE.MeshStandardMaterial({color:0x62635d,roughness:1,metalness:0,transparent:false,opacity:1,depthWrite:true}),
  water:new THREE.MeshStandardMaterial({color:0x287f9b,roughness:.25,metalness:.04}),
  building:[0x9b4638,0x684238,0x9da3a3,0xc3c8c8,0x59636e,0x263f67,0x648b83,0x47734e,0x9c443d,0xb86a4c,0xe1d1ad,0xc9c8bd,0x79513d,0x633746,0xc49a36,0xf0eee5].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.92})),
@@ -423,7 +444,9 @@ function snapRoadEndpoints(roads,maxDistance=20,tile=null){
  return junctions;
 }
 function addBatchMesh(target,batch,material){
- if(!batch.pos.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(batch.pos,3));g.setIndex(batch.idx);g.computeVertexNormals();target.add(new THREE.Mesh(g,material));
+ if(!batch.pos.length)return;const g=new THREE.BufferGeometry(),positions=new Float32Array(batch.pos);g.setAttribute('position',new THREE.BufferAttribute(positions,3));
+ if(material?.map){const uv=[];for(let i=0;i<positions.length;i+=3)uv.push(positions[i]*.055,positions[i+2]*.055);g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));}
+ g.setIndex(batch.idx);g.computeVertexNormals();target.add(new THREE.Mesh(g,material));
 }
 function addRoadLabel(label,point){
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const ctx=canvas.getContext('2d');
@@ -845,13 +868,39 @@ async function loadRoadsideDetails(tile){
 function disposeRoadTile(group){
  scene.remove(group);if(group.userData?.signTextureCache){for(const tex of group.userData.signTextureCache.values())tex.dispose();group.userData.signTextureCache.clear();}group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==roadMaterials.asphalt&&o.material!==roadMaterials.concrete&&o.material!==roadMaterials.unpaved&&o.material!==roadMaterials.shoulder&&o.material!==roadMaterials.water&&o.material!==roadMaterials.buildingBatchMaterial&&!roadMaterials.building.includes(o.material)&&Array.isArray(o.material)===false){if(o.material.map)o.material.map.dispose();o.material.dispose?.();}});
 }
-async function buildRoadTile(iy,ix,elements){
+async const ROAD_SURFACE_PHYSICS={
+ asphalt:{name:'asphalt',grip:1,maxSpeed:1,acceleration:1,bumpiness:0},
+ concrete:{name:'concrete',grip:.95,maxSpeed:.95,acceleration:.96,bumpiness:.04},
+ brick:{name:'brick / paving',grip:.85,maxSpeed:.85,acceleration:.88,bumpiness:.16},
+ broken:{name:'broken asphalt',grip:.7,maxSpeed:.65,acceleration:.72,bumpiness:.7},
+ dirt:{name:'kacha dirt road',grip:.75,maxSpeed:.6,acceleration:.72,bumpiness:.24},
+ gravel:{name:'gravel road',grip:.7,maxSpeed:.55,acceleration:.68,bumpiness:.3},
+ mud:{name:'muddy road',grip:.4,maxSpeed:.35,acceleration:.48,bumpiness:.42},
+ construction:{name:'construction road',grip:.6,maxSpeed:.4,acceleration:.52,bumpiness:.55}
+};
+function classifyRoadSurface(tags={}){
+ const s=String(tags.surface||'').toLowerCase().trim(),sm=String(tags.smoothness||'').toLowerCase(),track=String(tags.tracktype||'').toLowerCase(),highway=String(tags.highway||'').toLowerCase(),construction=String(tags.construction||'').toLowerCase();
+ if(highway==='construction'||construction||s==='potholes')return 'construction';
+ if(s==='mud'||s==='clay'||s==='mud/clay'||((s==='dirt'||s==='earth'||s==='ground')&&['grade4','grade5'].includes(track)&&['very_bad','horrible'].includes(sm)))return 'mud';
+ if(['broken_asphalt','rough_asphalt','damaged'].includes(s)||(s==='asphalt'&&['bad','very_bad','horrible'].includes(sm)))return 'broken';
+ if(['concrete','cement'].includes(s))return 'concrete';
+ if(['brick','brickwork','bricks','paving_stones','sett'].includes(s))return 'brick';
+ if(['gravel','fine_gravel','pebblestone'].includes(s))return 'gravel';
+ if(['dirt','earth','ground','unpaved','sand','soil','grass'].includes(s))return 'dirt';
+ if(['asphalt','paved','tarmac','bitmac'].includes(s))return 'asphalt';
+ if(highway==='track')return 'dirt';
+ if(highway==='residential')return 'asphalt';
+ return 'asphalt';
+}
+window.BD_ROAD_SURFACE_PHYSICS=ROAD_SURFACE_PHYSICS;
+window.getRoadSurfacePhysics=(tags)=>ROAD_SURFACE_PHYSICS[classifyRoadSurface(tags)]||ROAD_SURFACE_PHYSICS.dirt;
+function buildRoadTile(iy,ix,elements){
  await prepareDemForOsmTile(iy,ix);
  const group=new THREE.Group();
  const footwayEligible=e=>['footway','pedestrian','steps'].includes(e.tags?.highway)&&((e.tags?.bridge&&e.tags.bridge!=='no')||Number(e.tags?.layer||0)>=1);
- const roadClassSet=new Set(['motorway','trunk','primary','secondary','tertiary','motorway_link','trunk_link','primary_link','secondary_link','tertiary_link','unclassified','residential','living_street','service','road','track']);
- const roads=elements.filter(e=>e.tags?.highway&&e.geometry?.length>1&&(roadClassSet.has(e.tags.highway)||footwayEligible(e))),waterFeatures=elements.filter(e=>e.geometry?.length>1&&(e.tags?.waterway||e.tags?.natural==='water'||e.tags?.water)),waters=waterFeatures.filter(e=>e.tags?.waterway),buildings=[],areas=[];
- const batches={asphalt:{pos:[],idx:[]},concrete:{pos:[],idx:[]},unpaved:{pos:[],idx:[]},shoulder:{pos:[],idx:[]},water:{pos:[],idx:[]},bridgeDeck:{pos:[],idx:[]},bridgeSides:{pos:[],idx:[]},bridgeBarriers:{pos:[],idx:[]},bridgePiers:{pos:[],idx:[]},footDeck:{pos:[],idx:[]},footRails:{pos:[],idx:[]}};
+ const roadClassSet=new Set(['motorway','trunk','primary','secondary','tertiary','motorway_link','trunk_link','primary_link','secondary_link','tertiary_link','unclassified','residential','living_street','service','road','track','construction']);
+ const roads=elements.filter(e=>(e.tags?.highway||e.tags?.construction)&&e.geometry?.length>1&&(roadClassSet.has(e.tags.highway)||!!e.tags?.construction||footwayEligible(e))),waterFeatures=elements.filter(e=>e.geometry?.length>1&&(e.tags?.waterway||e.tags?.natural==='water'||e.tags?.water)),waters=waterFeatures.filter(e=>e.tags?.waterway),buildings=[],areas=[];
+ const batches={asphalt:{pos:[],idx:[]},broken:{pos:[],idx:[]},concrete:{pos:[],idx:[]},brick:{pos:[],idx:[]},dirt:{pos:[],idx:[]},gravel:{pos:[],idx:[]},mud:{pos:[],idx:[]},construction:{pos:[],idx:[]},unpaved:{pos:[],idx:[]},shoulder:{pos:[],idx:[]},water:{pos:[],idx:[]},bridgeDeck:{pos:[],idx:[]},bridgeSides:{pos:[],idx:[]},bridgeBarriers:{pos:[],idx:[]},bridgePiers:{pos:[],idx:[]},footDeck:{pos:[],idx:[]},footRails:{pos:[],idx:[]}};
  const markings=[],centerMarkings=[],edgeLeft={pos:[],idx:[]},edgeRight={pos:[],idx:[]};
  let segments=0,bridgeCount=0,footbridgeCount=0,flyoverCount=0,bridgeSupportCount=0,terrainSampleCount=0;
  const ROAD_CLEARANCE=.72;
@@ -925,7 +974,7 @@ async function buildRoadTile(iy,ix,elements){
   const tags=way.tags||{},isFoot=footwayEligible(way),isBridge=!!((tags.bridge&&tags.bridge!=='no')||Number(tags.layer||0)>=1),width=isFoot?3.0:roadWidth(tags);
   const basePts=smoothRoadPolyline(way.geometry.map(p=>{const v=geoToWorld(p.lat,p.lon);v.tileBorder=Math.abs(p.lat-iy*MAP_TILE)<1e-6||Math.abs(p.lat-(iy+1)*MAP_TILE)<1e-6||Math.abs(p.lon-ix*MAP_TILE)<1e-6||Math.abs(p.lon-(ix+1)*MAP_TILE)<1e-6;v.y=terrainY(p.lat,p.lon);terrainSampleCount++;return v;}),width);
   if(basePts.length<2)continue;
-  const surface=/gravel|ground|dirt|earth|sand|mud/.test(tags.surface||'')?'unpaved':/concrete|paving_stones/.test(tags.surface||'')?'concrete':'asphalt';
+  const surface=classifyRoadSurface(tags);
   const cumulative=[0];for(let i=1;i<basePts.length;i++)cumulative.push(cumulative[i-1]+Math.hypot(basePts[i].x-basePts[i-1].x,basePts[i].z-basePts[i-1].z));
   const total=cumulative[cumulative.length-1];
   if(isFoot){
@@ -1002,7 +1051,7 @@ async function buildRoadTile(iy,ix,elements){
  }
  for(const node of junctions){const geo=worldToGeo(node.x,node.z),p=new THREE.Vector3(node.x,terrainY(geo.lat,geo.lon)+ROAD_CLEARANCE,node.z);pushJunctionDisc(batches.asphalt,p,node.width*.54,.035);}
  addBatchMesh(group,batches.bridgeDeck,roadMaterials.concrete);addBatchMesh(group,batches.bridgeSides,roadMaterials.concrete);addBatchMesh(group,batches.bridgeBarriers,roadMaterials.concrete);addBatchMesh(group,batches.bridgePiers,roadMaterials.concrete);addBatchMesh(group,batches.footDeck,new THREE.MeshStandardMaterial({color:0x718b9b,roughness:.72,metalness:.35,side:THREE.DoubleSide}));addBatchMesh(group,batches.footRails,new THREE.MeshStandardMaterial({color:0xb9cbd3,roughness:.5,metalness:.55,side:THREE.DoubleSide}));
- addBatchMesh(group,batches.shoulder,roadMaterials.shoulder);addBatchMesh(group,batches.asphalt,roadMaterials.asphalt);addBatchMesh(group,batches.concrete,roadMaterials.concrete);addBatchMesh(group,batches.unpaved,roadMaterials.unpaved);
+ addBatchMesh(group,batches.shoulder,roadMaterials.shoulder);for(const surfaceName of ['asphalt','broken','concrete','brick','dirt','gravel','mud','construction'])addBatchMesh(group,batches[surfaceName],roadMaterials[surfaceName]);
  addLineSegments(group,markings,new THREE.LineBasicMaterial({color:0xffffff,transparent:false,opacity:1,depthWrite:true}));
  addLineSegments(group,centerMarkings,new THREE.LineBasicMaterial({color:0xffd84a,transparent:false,opacity:1,depthWrite:true}));
  addBatchMesh(group,edgeLeft,new THREE.MeshBasicMaterial({color:0xf5f1df,depthWrite:true,side:THREE.DoubleSide}));addBatchMesh(group,edgeRight,new THREE.MeshBasicMaterial({color:0xf5f1df,depthWrite:true,side:THREE.DoubleSide}));
@@ -1039,7 +1088,7 @@ async function buildRoadTile(iy,ix,elements){
  group.userData={terrainSamples:terrainSampleCount,bridgeCount,bridgeSupportCount,roadSegments:segments};
  window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),terrainSamples:terrainSampleCount,bridgeCount,footbridgeCount,flyoverCount,bridgeSupportCount,roadSegments:segments};
  scene.add(group);
- return {group,segments:segments,roadCount:roads.length,buildingCount,waterCount:waters.length,areaCount,bridgeCount,footbridgeCount,flyoverCount,bridgeSupportCount};
+ return {group,segments:segments,roadCount:roads.length,roads,buildingCount,waterCount:waters.length,areaCount,bridgeCount,footbridgeCount,flyoverCount,bridgeSupportCount};
 }
 async function pumpRoadTiles(){
  if(roadTileWorker)return;roadTileWorker=true;
@@ -1143,15 +1192,35 @@ function playerCollision(x,z){
  }
  return '';
 }
+function getVehicleSurfaceState(x,z){
+ let nearest=null;
+ for(const tile of loadedRoadTiles.values()){
+  if(!tile.roads?.length)continue;const hit=nearestRoadAt(x,z,tile.roads);
+  if(hit&&(!nearest||hit.distance<nearest.distance))nearest=hit;
+ }
+ if(nearest&&nearest.distance<=nearest.width*.5+1.4){const key=classifyRoadSurface(nearest.way?.tags||{});return {onRoad:true,key,road:nearest,physics:ROAD_SURFACE_PHYSICS[key]||ROAD_SURFACE_PHYSICS.dirt};}
+ return {onRoad:false,key:'dirt',road:nearest,physics:ROAD_SURFACE_PHYSICS.dirt};
+}
+window.getVehicleSurfaceState=getVehicleSurfaceState;
+window.applyRoadSurfacePhysics=(vehicle,dt,throttle=0)=>{
+ const p=vehicle?.position||vehicle, state=getVehicleSurfaceState(p.x,p.z),physics=state.physics;
+ const base=Number(vehicle.maxSpeed||13),speed=Number(vehicle.speed||0),target=throttle*base*physics.maxSpeed;
+ vehicle.speed=THREE.MathUtils.damp(speed,target,throttle?2.2*physics.acceleration:3.4,dt);
+ vehicle.grip=physics.grip;vehicle.surface=state.key;vehicle.bumpiness=physics.bumpiness;return state;
+};
 function updateFreeRoam(dt){
  if(!carEnabled)return;
  const throttle=(carKeys.forward?1:0)-(carKeys.reverse?1:0),steer=(carKeys.right?1:0)-(carKeys.left?1:0);
- carSpeed=THREE.MathUtils.damp(carSpeed,throttle*13,throttle?2.2:3.4,dt);
- carYaw+=steer*dt*1.8*Math.sign(carSpeed||1)*Math.min(1,Math.abs(carSpeed)/3);
+ const surfaceState=getVehicleSurfaceState(carX,carZ),surfacePhysics=surfaceState.physics;
+  const targetSpeed=throttle*13*surfacePhysics.maxSpeed;
+  carSpeed=THREE.MathUtils.damp(carSpeed,targetSpeed,throttle?2.2*surfacePhysics.acceleration:3.4,dt);
+  if(surfaceState.onRoad&&surfacePhysics.grip<.6)carSpeed*=1-(.6-surfacePhysics.grip)*dt*.18;
+  const surfaceLabel=document.getElementById('surfaceReadout');if(surfaceLabel)surfaceLabel.textContent='Surface: '+surfacePhysics.name;
+ carYaw+=steer*dt*1.8*surfacePhysics.grip*Math.sign(carSpeed||1)*Math.min(1,Math.abs(carSpeed)/3);
  const nx=carX+Math.sin(carYaw)*carSpeed*dt,nz=carZ-Math.cos(carYaw)*carSpeed*dt,hit=playerCollision(nx,nz);
  if(!hit){carX=nx;carZ=nz;}else carSpeed=hit==='barrier'? -carSpeed*.12:0;
  const g=worldToGeo(carX,carZ),ground=terrainY(g.lat,g.lon);
- playerCar.position.set(carX,ground,carZ);playerCar.rotation.y=carYaw;
+ playerCar.position.set(carX,ground+Math.sin(performance.now()*.018)*surfacePhysics.bumpiness*.025*Math.min(1,Math.abs(carSpeed)/5),carZ);playerCar.rotation.y=carYaw;
  mapFocusX=THREE.MathUtils.damp(mapFocusX,carX+cameraPanX,.9,dt);mapFocusZ=THREE.MathUtils.damp(mapFocusZ,carZ+cameraPanZ,.9,dt);
  const tileGeo=worldToGeo(carX,carZ),tileKeyNow=Math.floor(tileGeo.lat/MAP_TILE)+'_'+Math.floor(tileGeo.lon/MAP_TILE);
  if(tileKeyNow!==lastDriveTile){lastDriveTile=tileKeyNow;requestVisibleRoadTiles();}
