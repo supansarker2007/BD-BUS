@@ -101,6 +101,7 @@ water_way_ids = set()
 fragment_count = 0
 building_way_count = 0
 poi_count = 0
+way_centers = {}
 landcover_feature_count = 0
 tree_count = 0
 tree_row_count = 0
@@ -236,6 +237,16 @@ def store_fragment(tile, way_id, part, tags, points):
     return 1
 
 class Handler(osmium.SimpleHandler):
+    def relation(self,relation):
+        global poi_count
+        ptype=poi_type(relation.tags)
+        if not ptype:return
+        centers=[way_centers[m.ref] for m in relation.members if m.type=="w" and m.ref in way_centers]
+        if not centers:return
+        lat=sum(p[0] for p in centers)/len(centers);lon=sum(p[1] for p in centers)/len(centers)
+        if not(SOUTH<=lat<=NORTH and WEST<=lon<=EAST):return
+        t={"type":ptype};t.update({k:relation.tags[k] for k in POI_TAGS if relation.tags.get(k)})
+        db.execute("INSERT INTO pois VALUES (?,?)",(tile_id(lat,lon),json.dumps({"lat":round(lat,6),"lon":round(lon,6),"t":t,"way":True},separators=(",",":"),ensure_ascii=False)));poi_count+=1
     def node(self,node):
         global poi_count,tree_count
         if not node.location.valid():return
@@ -253,6 +264,8 @@ class Handler(osmium.SimpleHandler):
         highway = way.tags.get("highway")
         is_building=bool(way.tags.get("building")) and way.is_closed()
         ptype=poi_type(way.tags)
+        if way.is_closed():
+            way_centers[way.id]=center_of([(n.location.lat,n.location.lon) for n in way.nodes if n.location.valid()])
         is_land=way.is_closed() and (way.tags.get("landuse") in LANDUSE_VALUES or way.tags.get("natural") in NATURAL_POLYGONS or way.tags.get("leisure") in LEISURE_POLYGONS or way.tags.get("water") in ("pond","lake","riverbank"))
         is_tree_row=way.tags.get("natural")=="tree_row"
         if not is_road_feature(way.tags) and not is_water_feature(way.tags) and not is_building and not ptype and not is_land and not is_tree_row:
