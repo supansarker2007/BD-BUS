@@ -27,7 +27,7 @@
 <body>
 <div id="rotate"><div class="inner"><div class="symbol">↻</div><h2>ROTATE YOUR DEVICE</h2><p>BD BUS is designed for landscape screens only.</p></div></div>
 \n<div id="hud">
- <div class="top"><div class="panel"><div class="brand">BD BUS · MAP STUDIO</div><div class="sub">BANGLADESH WORLD BUILD · VEHICLES DISABLED</div></div><div class="panel"><div class="sub">MAP AREA</div><b>Dhaka–Chattogram · OSM road data</b><div class="sub">REAL ROAD ALIGNMENT · OPENSTREETMAP</div><div class="sub">ROAD SEGMENTS · <span id="mapChunks">0</span></div><div class="sub">DRAG TO PAN · WHEEL TO ZOOM</div></div></div>
+ <div class="top"><div class="panel"><div class="brand">BD BUS · MAP STUDIO</div><div class="sub">BANGLADESH WORLD BUILD · VEHICLES DISABLED</div></div><div class="panel"><div class="sub">MAP AREA</div><b>Dhaka–Chattogram · OSM road data</b><div class="sub">REAL ROAD ALIGNMENT · © OPENSTREETMAP CONTRIBUTORS</div><div class="sub">ROAD SEGMENTS · <span id="mapChunks">0</span></div><div class="sub">DRAG TO PAN · WHEEL TO ZOOM</div></div></div>
  <div class="bottom"><div class="panel"><b>MAP DEVELOPMENT MODE</b><div class="sub">Roads · Junctions · River crossing · Terrain</div></div><div class="hint">Vehicles removed for map and road construction</div></div>
 </div>
 <div id="start"><div class="card"><h1>BD BUS · MAP STUDIO</h1><p>Dhaka–Chattogram real road network</p><p class="sub">Vehicles are temporarily removed. Loading real OpenStreetMap roads. 3D terrain and local scenery will be added along the actual roads.</p><p id="bootError" class="sub" role="status" style="color:#ffbd9c;max-width:320px"></p><button id="go">OPEN MAP</button></div></div>
@@ -308,7 +308,7 @@ function updateMapStreaming(busZ,busSpeed=0){
 // All roadside scenery is now generated inside moving map chunks.
 const junctionSpacing=200;
 let mapFocusX=0,mapFocusZ=0,mapZoom=1,mapDrag=null,started=false;
-const osmRoadLayer=new THREE.Group();scene.add(osmRoadLayer);
+const mapGround=new THREE.Mesh(new THREE.PlaneGeometry(1100,1100),grass);mapGround.rotation.x=-Math.PI/2;mapGround.position.y=-.18;scene.add(mapGround);\nconst osmRoadLayer=new THREE.Group();scene.add(osmRoadLayer);
 const mapStatus=document.querySelector('#start .sub');
 const osmRoadMats={major:new THREE.MeshStandardMaterial({color:0x34383c,roughness:.96}),minor:new THREE.MeshStandardMaterial({color:0x45494c,roughness:.98})};
 const MAP_CENTER={lat:23.0,lon:91.15};
