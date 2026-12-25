@@ -400,7 +400,8 @@ async function loadRealMap(){
  addBatchMesh(osmRoadLayer,batches.asphalt,roadMaterials.asphalt);
  addBatchMesh(osmRoadLayer,batches.concrete,roadMaterials.concrete);
  addBatchMesh(osmRoadLayer,batches.unpaved,roadMaterials.unpaved);
- addLineSegments(osmRoadLayer,markings,new THREE.LineBasicMaterial({color:0xe8e4d7}));\n addLineSegments(osmRoadLayer,centerMarkings,new THREE.LineBasicMaterial({color:0xe9c85c}));
+ addLineSegments(osmRoadLayer,markings,new THREE.LineBasicMaterial({color:0xe8e4d7}));
+ addLineSegments(osmRoadLayer,centerMarkings,new THREE.LineBasicMaterial({color:0xe9c85c}));
  addLineSegments(osmRoadLayer,edgeLines,new THREE.LineBasicMaterial({color:0xd9d5c7}));
  for(const way of waters){const tags=way.tags||{},pts=way.geometry.map(p=>geoToWorld(p.lat,p.lon)),w=parseMeters(tags.width)||(tags.waterway==='river'?70:tags.waterway==='canal'?12:3.5);pushStripData(batches.water,pts,w,-.05);}
  addBatchMesh(osmRoadLayer,batches.water,roadMaterials.water);
