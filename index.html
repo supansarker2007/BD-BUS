@@ -426,7 +426,7 @@ async function loadRoadsideDetails(tile){
  finally{loadingRoadsideTiles.delete(tile.key);}
 }
 function disposeRoadTile(group){
- scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==roadMaterials.asphalt&&o.material!==roadMaterials.concrete&&o.material!==roadMaterials.unpaved&&o.material!==roadMaterials.shoulder&&o.material!==roadMaterials.water&&Array.isArray(o.material)===false)o.material.dispose?.();});
+ scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==roadMaterials.asphalt&&o.material!==roadMaterials.concrete&&o.material!==roadMaterials.unpaved&&o.material!==roadMaterials.shoulder&&o.material!==roadMaterials.water&&!roadMaterials.building.includes(o.material)&&Array.isArray(o.material)===false)o.material.dispose?.();});
 }
 async function buildRoadTile(iy,ix,elements){
  const group=new THREE.Group(),roads=elements.filter(e=>e.tags?.highway&&e.geometry?.length>1).slice(0,450),waters=elements.filter(e=>e.tags?.waterway&&e.geometry?.length>1).slice(0,12),buildings=elements.filter(e=>e.tags?.building&&e.geometry?.length>3).slice(0,35);
@@ -482,14 +482,21 @@ async function pumpRoadTiles(){
   await new Promise(resolve=>setTimeout(resolve,350));
  }}finally{roadTileWorker=false;}
 }
+function trimLoadedRoadTiles(){
+ const p=worldToGeo(mapFocusX,mapFocusZ),cy=Math.floor(p.lat/MAP_TILE),cx=Math.floor(p.lon/MAP_TILE);
+ const ranked=[...loadedRoadTiles.entries()].map(([key,item])=>{const [iy,ix]=key.split(':').map(Number);return {key,item,d:(iy-cy)*(iy-cy)+(ix-cx)*(ix-cx)};}).sort((a,b)=>a.d-b.d);
+ for(const entry of ranked.slice(3)){disposeRoadTile(entry.item.group);loadedRoadTiles.delete(entry.key);}
+ const detailRanked=[...loadedRoadsideTiles.entries()].map(([key,item])=>{const [iy,ix]=key.split(':').map(Number);return {key,item,d:(iy-cy)*(iy-cy)+(ix-cx)*(ix-cx)};}).sort((a,b)=>a.d-b.d);
+ for(const entry of detailRanked.slice(1)){disposeRoadTile(entry.item.group);loadedRoadsideTiles.delete(entry.key);}
+}
 function requestVisibleRoadTiles(){
  const wanted=visibleTileKeys(),wantedKeys=new Set(wanted.map(t=>t.key));
  // Buildings and waterways are included in the main tile; avoid a second heavy build.
  for(let i=roadTileQueue.length-1;i>=0;i--)if(!wantedKeys.has(roadTileQueue[i].key))roadTileQueue.splice(i,1);
  for(const t of wanted)if(!loadedRoadTiles.has(t.key)&&!loadingRoadTiles.has(t.key)&&!roadTileQueue.some(q=>q.key===t.key))roadTileQueue.push(t);
  roadTileQueue.sort((a,b)=>a.distance-b.distance);pumpRoadTiles();
- for(const [key,item] of loadedRoadTiles){const [iy,ix]=key.split(':').map(Number),p=worldToGeo(mapFocusX,mapFocusZ),cy=Math.floor(p.lat/MAP_TILE),cx=Math.floor(p.lon/MAP_TILE);if(Math.abs(iy-cy)>0||Math.abs(ix-cx)>0){disposeRoadTile(item.group);loadedRoadTiles.delete(key);}}
- for(const [key,item] of loadedRoadsideTiles){const [iy,ix]=key.split(':').map(Number),p=worldToGeo(mapFocusX,mapFocusZ),cy=Math.floor(p.lat/MAP_TILE),cx=Math.floor(p.lon/MAP_TILE);if(Math.abs(iy-cy)>0||Math.abs(ix-cx)>0){disposeRoadTile(item.group);loadedRoadsideTiles.delete(key);}}
+ trimLoadedRoadTiles();
+ trimLoadedRoadTiles();
 }
 async function loadRealMap(){
  mapStatus.textContent='Building nearby Bangladesh roadside environment…';
