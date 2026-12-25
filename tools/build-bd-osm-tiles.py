@@ -26,7 +26,7 @@ ROAD_CLASSES = {
 }
 KEEP_TAGS = (
     "bridge", "layer", "tunnel", "covered", "bridge:name",
-    "highway", "surface", "lanes", "lanes:forward", "lanes:backward", "width", "est_width", "oneway", "waterway", "natural", "water",
+    "highway", "barrier", "junction", "surface", "lanes", "lanes:forward", "lanes:backward", "width", "est_width", "oneway", "waterway", "natural", "water",
     "ref", "name", "name:en",
 )
 FOOTWAY_CLASSES = {"footway", "pedestrian", "steps"}
@@ -252,6 +252,12 @@ class Handler(osmium.SimpleHandler):
         if not node.location.valid():return
         lat,lon=node.location.lat,node.location.lon
         if not(SOUTH<=lat<=NORTH and WEST<=lon<=EAST):return
+        barrier_type=node.tags.get("barrier")
+        is_road_barrier=barrier_type in {"gate","bollard","cycle_barrier","block","chain","cattle_grid","height_restrictor","jersey_barrier","yes"} or node.tags.get("highway")=="toll_gate" or node.tags.get("junction")=="checkpoint"
+        if is_road_barrier:
+            barrier_tags={k:node.tags[k] for k in ("barrier","highway","junction","access","locked","maxheight","maxwidth","operator","name") if node.tags.get(k)}
+            payload=json.dumps({"id":f"barrier-node:{node.id}","tags":barrier_tags,"geometry":[{"lat":round(lat,6),"lon":round(lon,6)}]},separators=(",",":"),ensure_ascii=False)
+            db.execute("INSERT INTO features(tile,payload) VALUES (?,?)",(tile_id(lat,lon),payload))
         ptype=poi_type(node.tags)
         if ptype:
             t={"type":ptype};t.update({k:node.tags[k] for k in POI_TAGS if node.tags.get(k)})
