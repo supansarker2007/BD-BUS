@@ -617,8 +617,8 @@ function makePoiBatches(group,roads,buildingPolygons,buildingGrid,pois){
  const mats={base:roadMaterials.concrete,awning:roadMaterials.building[2],metal:roadMaterials.shoulder,accent:roadMaterials.building[0],fuel:roadMaterials.asphalt};
  const add=(cat,geometry,x,y,z,rotation=0)=>{let b=batches.get(cat);if(!b){b={p:[],i:[]};batches.set(cat,b);}const m=new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),rotation),new THREE.Vector3(1,1,1));appendMergedGeometry(b,geometry,m);};
  const boxGeo=new THREE.BoxGeometry(1,1,1),cylGeo=new THREE.CylinderGeometry(.12,.12,1,6);
- const pushBox=(cat,w,h,d,x,y,z,rot=0)=>{const g=boxGeo.clone();g.scale(w,h,d);const ox=x-focus.x,oz=z-focus.z,rx=ox*Math.cos(rot)+oz*Math.sin(rot),rz=-ox*Math.sin(rot)+oz*Math.cos(rot);add(cat,g,focus.x+rx,y,focus.z+rz,rot);g.dispose();};
- const pushCylinder=(cat,r,h,x,y,z,rot=0)=>{const g=cylGeo.clone();g.scale(r*2,h,r*2);const ox=x-focus.x,oz=z-focus.z,rx=ox*Math.cos(rot)+oz*Math.sin(rot),rz=-ox*Math.sin(rot)+oz*Math.cos(rot);add(cat,g,focus.x+rx,y,focus.z+rz,rot);g.dispose();};
+ const pushBox=(cat,w,h,d,x,y,z,rot=0)=>{const g=boxGeo.clone();g.scale(w,h,d);add(cat,g,x,y,z,rot);g.dispose();};
+ const pushCylinder=(cat,r,h,x,y,z,rot=0)=>{const g=cylGeo.clone();g.scale(r*2,h,r*2);add(cat,g,x,y,z,rot);g.dispose();};
  let signCount=0;
  for(const p of pois){
   const t=p.t||{},type=t.type||'',kind=type.split('=')[1]||'poi',depth=kind==='fuel'?11:kind.includes('toll')?5:5;
@@ -627,21 +627,21 @@ function makePoiBatches(group,roads,buildingPolygons,buildingGrid,pois){
   if(poly){roadsideBuildStats.skippedSyntheticPoiCount++;let bestEdge=null,bestRoadDistance=Infinity;for(let i=0;i<poly.points.length;i++){const a=poly.points[i],b=poly.points[(i+1)%poly.points.length],ex=(a.x+b.x)*.5,ez=(a.z+b.z)*.5,r=nearestRoadAt(ex,ez,roads);if(r&&r.distance<bestRoadDistance){bestRoadDistance=r.distance;bestEdge={x:ex,z:ez};}}x=bestEdge?.x??poly.cx;z=bestEdge?.z??poly.cz;y=poly.baseY;}
   else{
    const big=['hospital','clinic','school','college','university','hotel','guest_house','motel','place_of_worship'].includes(kind);
-   const w=kind==='fuel'?14:kind.includes('toll')?16:(big?9:5),h=kind==='fuel'?4:(big?6:3.5),d=kind==='fuel'?9:(kind.includes('toll')?4:5);
-   pushBox(kind==='fuel'?'fuel':'base',w,h,d,x,y+h/2,z,place.road?Math.atan2(place.road.nx,place.road.nz):0);
+   const w=kind==='fuel'?14:kind.includes('toll')?16:(big?9:5),h=kind==='fuel'?4:(big?6:3.5),d=kind==='fuel'?9:(kind.includes('toll')?4:5),rot=place.road?Math.atan2(place.road.nx,place.road.nz):0,local=(dx,dz)=>({x:x+dx*Math.cos(rot)+dz*Math.sin(rot),z:z-dx*Math.sin(rot)+dz*Math.cos(rot)});
+   pushBox(kind==='fuel'?'fuel':'base',w,h,d,x,y+h/2,z,rot);
    if(kind==='fuel'){
-    pushBox('awning',12,.35,8,x,y+5,z,place.road?Math.atan2(place.road.nx,place.road.nz):0);
-    const rot=place.road?Math.atan2(place.road.nx,place.road.nz):0;for(const dx of [-5,5])for(const dz of [-3,3])pushCylinder('metal',.12,5,x+dx*Math.cos(rot)+dz*Math.sin(rot),y+2.5,z-dx*Math.sin(rot)+dz*Math.cos(rot),rot);
-    for(let i=-1;i<=1;i++)pushBox('accent',.65,1.5,.65,x+i*2,y+.75,z+1,rot);
+    pushBox('awning',12,.35,8,x,y+5,z,rot);
+    for(const dx of [-5,5])for(const dz of [-3,3]){const q=local(dx,dz);pushCylinder('metal',.12,5,q.x,y+2.5,q.z,rot);}
+    for(let i=-1;i<=1;i++){const q=local(i*2,1);pushBox('accent',.65,1.5,.65,q.x,y+.75,q.z,rot);}
    }else if(kind.includes('toll')){
-    pushBox('awning',16,.35,4,x,y+5,z,place.road?Math.atan2(place.road.nx,place.road.nz):0);
-    for(const dx of [-6,6])pushBox('metal',.3,5,.3,x+dx,y+2.5,z,place.road?Math.atan2(place.road.nx,place.road.nz):0);
-    for(const dx of [-3,3])pushBox('base',2,2,2,x+dx,y+1,z+1.5,place.road?Math.atan2(place.road.nx,place.road.nz):0);
+    pushBox('awning',16,.35,4,x,y+5,z,rot);
+    for(const dx of [-6,6]){const q=local(dx,0);pushBox('metal',.3,5,.3,q.x,y+2.5,q.z,rot);}
+    for(const dx of [-3,3]){const q=local(dx,1.5);pushBox('base',2,2,2,q.x,y+1,q.z,rot);}
    }else{
-    pushBox('awning',w+1,.2,2,x,y+h+1.5,z+2.5,place.road?Math.atan2(place.road.nx,place.road.nz):0);
-    if(kind==='shop'||type.startsWith('shop='))pushBox('metal',5,.18,1.6,x,y+2.8,z+3,place.road?Math.atan2(place.road.nx,place.road.nz):0);
-    if(kind==='bank'||kind==='atm')pushBox('accent',.8,1.8,.5,x+2,y+.9,z+2.7,place.road?Math.atan2(place.road.nx,place.road.nz):0);
-    if(kind==='pharmacy'||kind==='hospital'||kind==='clinic')pushBox('awning',1.4,1.4,.15,x,y+h+1,z+2.6,place.road?Math.atan2(place.road.nx,place.road.nz):0);
+    {const q=local(0,2.5);pushBox('awning',w+1,.2,2,q.x,y+h+1.5,q.z,rot);}
+    if(kind==='shop'||type.startsWith('shop=')){const q=local(0,3);pushBox('metal',5,.18,1.6,q.x,y+2.8,q.z,rot);}
+    if(kind==='bank'||kind==='atm'){const q=local(2,2.7);pushBox('accent',.8,1.8,.5,q.x,y+.9,q.z,rot);}
+    if(kind==='pharmacy'||kind==='hospital'||kind==='clinic'){const q=local(0,2.6);pushBox('awning',1.4,1.4,.15,q.x,y+h+1,q.z,rot);}
    }
   }
   const name=String(t.name||t.brand||kind.replaceAll('_',' ').toUpperCase()).slice(0,24);
@@ -654,7 +654,7 @@ function makePoiBatches(group,roads,buildingPolygons,buildingGrid,pois){
   }
   if(poly){
    // Dress the real footprint only; no duplicate building mass.
-   pushBox('awning',Math.min(8,Math.max(3,depth)),.18,1.4,x,y+Math.max(2,poly.height||4),z+2);
+   {const r=nearestRoadAt(x,z,roads),rot=r?Math.atan2(r.nx,r.nz):0,front=r?{x:x+r.nx*1.4,z:z+r.nz*1.4}:{x,z:z+1.4};pushBox('awning',Math.min(8,Math.max(3,depth)),.18,1.4,front.x,y+Math.max(2,poly.height||4),front.z,rot);}
   }
   if(!group.userData.colliders)group.userData.colliders=[];
   if(!poly)group.userData.colliders.push({x,z,halfW:depth*.7,halfD:depth*.55,poi:true});
