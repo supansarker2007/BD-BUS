@@ -308,7 +308,8 @@ function updateMapStreaming(busZ,busSpeed=0){
 // All roadside scenery is now generated inside moving map chunks.
 const junctionSpacing=200;
 let mapFocusX=0,mapFocusZ=0,mapZoom=1,mapDrag=null,started=false;
-const mapGround=new THREE.Mesh(new THREE.PlaneGeometry(1100,1100),grass);mapGround.rotation.x=-Math.PI/2;mapGround.position.y=-.18;scene.add(mapGround);\nconst osmRoadLayer=new THREE.Group();scene.add(osmRoadLayer);
+const mapGround=new THREE.Mesh(new THREE.PlaneGeometry(1100,1100),grass);mapGround.rotation.x=-Math.PI/2;mapGround.position.y=-.18;scene.add(mapGround);
+const osmRoadLayer=new THREE.Group();scene.add(osmRoadLayer);
 const mapStatus=document.querySelector('#start .sub');
 const osmRoadMats={major:new THREE.MeshStandardMaterial({color:0x34383c,roughness:.96}),minor:new THREE.MeshStandardMaterial({color:0x45494c,roughness:.98})};
 const MAP_CENTER={lat:23.0,lon:91.15};
