@@ -866,7 +866,7 @@ async function loadRoadsideDetails(tile){
 }
 
 function disposeRoadTile(group){
- scene.remove(group);if(group.userData?.signTextureCache){for(const tex of group.userData.signTextureCache.values())tex.dispose();group.userData.signTextureCache.clear();}group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==roadMaterials.asphalt&&o.material!==roadMaterials.concrete&&o.material!==roadMaterials.unpaved&&o.material!==roadMaterials.shoulder&&o.material!==roadMaterials.water&&o.material!==roadMaterials.buildingBatchMaterial&&!roadMaterials.building.includes(o.material)&&Array.isArray(o.material)===false){if(o.material.map)o.material.map.dispose();o.material.dispose?.();}});
+ scene.remove(group);if(group.userData?.signTextureCache){for(const tex of group.userData.signTextureCache.values())tex.dispose();group.userData.signTextureCache.clear();}group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&!Object.values(roadMaterials).flatMap(v=>Array.isArray(v)?v:v&&typeof v==='object'&&!v.isMaterial?Object.values(v):[v]).includes(o.material)&&Array.isArray(o.material)===false){if(o.material.map)o.material.map.dispose();o.material.dispose?.();}});
 }
 async const ROAD_SURFACE_PHYSICS={
  asphalt:{name:'asphalt',grip:1,maxSpeed:1,acceleration:1,bumpiness:0},
@@ -929,7 +929,7 @@ function buildRoadTile(iy,ix,elements){
  const roadClassSet=new Set(['motorway','trunk','primary','secondary','tertiary','motorway_link','trunk_link','primary_link','secondary_link','tertiary_link','unclassified','residential','living_street','service','road','track','construction']);
  const roads=elements.filter(e=>(e.tags?.highway||e.tags?.construction)&&e.geometry?.length>1&&(roadClassSet.has(e.tags.highway)||!!e.tags?.construction||footwayEligible(e))),waterFeatures=elements.filter(e=>e.geometry?.length>1&&(e.tags?.waterway||e.tags?.natural==='water'||e.tags?.water)),waters=waterFeatures.filter(e=>e.tags?.waterway),buildings=[],areas=[];
  const batches={asphalt:{pos:[],idx:[]},broken:{pos:[],idx:[]},concrete:{pos:[],idx:[]},brick:{pos:[],idx:[]},dirt:{pos:[],idx:[]},gravel:{pos:[],idx:[]},mud:{pos:[],idx:[]},construction:{pos:[],idx:[]},unpaved:{pos:[],idx:[]},shoulder:{pos:[],idx:[]},water:{pos:[],idx:[]},bridgeDeck:{pos:[],idx:[]},bridgeSides:{pos:[],idx:[]},bridgeBarriers:{pos:[],idx:[]},bridgePiers:{pos:[],idx:[]},footDeck:{pos:[],idx:[]},footRails:{pos:[],idx:[]}};
- const markings=[],centerMarkings=[],edgeLeft={pos:[],idx:[]},edgeRight={pos:[],idx:[]};
+ const markings=[],centerMarkings=[],constructionOrange=[],constructionWhite=[],edgeLeft={pos:[],idx:[]},edgeRight={pos:[],idx:[]};
  let segments=0,bridgeCount=0,footbridgeCount=0,flyoverCount=0,bridgeSupportCount=0,terrainSampleCount=0;
  const ROAD_CLEARANCE=.72;
  const junctions=snapRoadEndpoints(roads,20,{iy,ix});
@@ -1072,8 +1072,9 @@ function buildRoadTile(iy,ix,elements){
   for(let i=0;i<pts.length;i++){
    const prev=pts[Math.max(0,i-1)],next=pts[Math.min(pts.length-1,i+1)],dx=next.x-prev.x,dz=next.z-prev.z,len=Math.hypot(dx,dz);
    if(len<.5)continue;const nx=-dz/len,nz=dx/len,off=width*.48,p=pts[i];
-   leftEdge.push(new THREE.Vector3(p.x+nx*off,p.y+lift+.045,p.z+nz*off));
-   rightEdge.push(new THREE.Vector3(p.x-nx*off,p.y+lift+.045,p.z-nz*off));
+   const leftPoint=new THREE.Vector3(p.x+nx*off,p.y+lift+.045,p.z+nz*off),rightPoint=new THREE.Vector3(p.x-nx*off,p.y+lift+.045,p.z-nz*off);
+   leftEdge.push(leftPoint);rightEdge.push(rightPoint);
+   if(surface==='construction'&&i>0){const target=(i%2===0)?constructionOrange:constructionWhite,lp=leftEdge[i-1],rp=rightEdge[i-1];target.push(lp.x,lp.y,lp.z,leftPoint.x,leftPoint.y,leftPoint.z,rp.x,rp.y,rp.z,rightPoint.x,rightPoint.y,rightPoint.z);}
   }
   pushStripData(edgeLeft,leftEdge,.16,0);pushStripData(edgeRight,rightEdge,.16,0);
  }
@@ -1082,6 +1083,7 @@ function buildRoadTile(iy,ix,elements){
  addBatchMesh(group,batches.shoulder,roadMaterials.shoulder);for(const surfaceName of ['asphalt','broken','concrete','brick','dirt','gravel','mud','construction'])addBatchMesh(group,batches[surfaceName],roadMaterials[surfaceName]);
  addLineSegments(group,markings,new THREE.LineBasicMaterial({color:0xffffff,transparent:false,opacity:1,depthWrite:true}));
  addLineSegments(group,centerMarkings,new THREE.LineBasicMaterial({color:0xffd84a,transparent:false,opacity:1,depthWrite:true}));
+  addLineSegments(group,constructionOrange,new THREE.LineBasicMaterial({color:0xf07825,linewidth:3}));addLineSegments(group,constructionWhite,new THREE.LineBasicMaterial({color:0xf4eee0,linewidth:3}));
  addBatchMesh(group,edgeLeft,new THREE.MeshBasicMaterial({color:0xf5f1df,depthWrite:true,side:THREE.DoubleSide}));addBatchMesh(group,edgeRight,new THREE.MeshBasicMaterial({color:0xf5f1df,depthWrite:true,side:THREE.DoubleSide}));
  for(const way of waters){const t=way.tags||{},stride=Math.max(1,Math.ceil(way.geometry.length/60)),pts=way.geometry.filter((p,i)=>i===0||i===way.geometry.length-1||i%stride===0).map(p=>{const v=geoToWorld(p.lat,p.lon);v.y=terrainY(p.lat,p.lon);return v;}),w=parseMeters(t.width)||(t.waterway==='river'?55:t.waterway==='canal'?10:3);pushStripData(batches.water,pts,w,.025);}
  addBatchMesh(group,batches.water,roadMaterials.water);
@@ -1207,7 +1209,7 @@ carBody.position.y=.95;playerCar.add(carBody);
 const carCabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.78,1.85),new THREE.MeshStandardMaterial({color:0x9cc9d8,roughness:.3,metalness:.12}));
 carCabin.position.set(0,1.62,-.25);playerCar.add(carCabin);
 const wheelGeo=new THREE.CylinderGeometry(.38,.38,.24,10),wheelMat=new THREE.MeshStandardMaterial({color:0x17191b,roughness:1});
-for(const x of [-.98,.98])for(const z of [-1.35,1.35]){const wheel=new THREE.Mesh(wheelGeo,wheelMat);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.48,z);playerCar.add(wheel);}
+playerCar.userData.wheelOffsets=[{x:-.98,z:-1.35},{x:.98,z:-1.35},{x:-.98,z:1.35},{x:.98,z:1.35}];for(const x of [-.98,.98])for(const z of [-1.35,1.35]){const wheel=new THREE.Mesh(wheelGeo,wheelMat);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.48,z);playerCar.add(wheel);}
 let carX=mapFocusX,carZ=mapFocusZ,carYaw=0,carSpeed=0,steerInput=0,driveInput=0,carEnabled=false,cameraPanX=0,cameraPanZ=0,lastDriveTile='';
 const carKeys={};
 function holdControl(id,key){const el=document.getElementById(id);const down=e=>{e.preventDefault();carKeys[key]=true;};const up=e=>{e.preventDefault();carKeys[key]=false;};el.addEventListener('pointerdown',down);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('lostpointercapture',up);}
@@ -1221,18 +1223,20 @@ function playerCollision(x,z){
  }
  return '';
 }
-function getVehicleSurfaceState(x,z){
+function getVehicleSurfaceState(x,z,vehicle=null,yaw=vehicle?.rotation?.y||0){
+ const samples=[{x,z}],offsets=vehicle?.userData?.wheelOffsets||[];
+ for(const offset of offsets){const wx=x+offset.x*Math.cos(yaw)+offset.z*Math.sin(yaw),wz=z-offset.x*Math.sin(yaw)+offset.z*Math.cos(yaw);samples.push({x:wx,z:wz});}
  let nearest=null;
- for(const tile of loadedRoadTiles.values()){
-  if(!tile.roads?.length)continue;const hit=nearestRoadAt(x,z,tile.roads);
+ for(const sample of samples)for(const tile of loadedRoadTiles.values()){
+  if(!tile.roads?.length)continue;const hit=nearestRoadAt(sample.x,sample.z,tile.roads);
   if(hit&&(!nearest||hit.distance<nearest.distance))nearest=hit;
  }
- if(nearest&&nearest.distance<=nearest.width*.5+1.4){const key=classifyRoadSurface(nearest.way?.tags||{});return {onRoad:true,key,road:nearest,physics:ROAD_SURFACE_PHYSICS[key]||ROAD_SURFACE_PHYSICS.dirt};}
+ if(nearest&&nearest.distance<=nearest.width*.5+1.0){const key=classifyRoadSurface(nearest.way?.tags||{});return {onRoad:true,key,road:nearest,physics:ROAD_SURFACE_PHYSICS[key]||ROAD_SURFACE_PHYSICS.dirt};}
  return {onRoad:false,key:'dirt',road:nearest,physics:ROAD_SURFACE_PHYSICS.dirt};
 }
 window.getVehicleSurfaceState=getVehicleSurfaceState;
 window.applyRoadSurfacePhysics=(vehicle,dt,throttle=0)=>{
- const p=vehicle?.position||vehicle, state=getVehicleSurfaceState(p.x,p.z),physics=state.physics;
+ const p=vehicle?.position||vehicle, state=getVehicleSurfaceState(p.x,p.z,vehicle,vehicle?.rotation?.y||0),physics=state.physics;
  const base=Number(vehicle.maxSpeed||13),speed=Number(vehicle.speed||0),target=throttle*base*physics.maxSpeed;
  vehicle.speed=THREE.MathUtils.damp(speed,target,throttle?2.2*physics.acceleration:3.4,dt);
  vehicle.grip=physics.grip;vehicle.surface=state.key;vehicle.bumpiness=physics.bumpiness;return state;
@@ -1240,10 +1244,10 @@ window.applyRoadSurfacePhysics=(vehicle,dt,throttle=0)=>{
 function updateFreeRoam(dt){
  if(!carEnabled)return;
  const throttle=(carKeys.forward?1:0)-(carKeys.reverse?1:0),steer=(carKeys.right?1:0)-(carKeys.left?1:0);
- const surfaceState=getVehicleSurfaceState(carX,carZ),surfacePhysics=surfaceState.physics;
+ const surfaceState=getVehicleSurfaceState(carX,carZ,playerCar,carYaw),surfacePhysics=surfaceState.physics;
   const targetSpeed=throttle*13*surfacePhysics.maxSpeed;
   carSpeed=THREE.MathUtils.damp(carSpeed,targetSpeed,throttle?2.2*surfacePhysics.acceleration:3.4,dt);
-  if(surfaceState.onRoad&&surfacePhysics.grip<.6)carSpeed*=1-(.6-surfacePhysics.grip)*dt*.18;
+  if(surfacePhysics.grip<.8)carSpeed*=1-(.8-surfacePhysics.grip)*dt*.32;
   const surfaceLabel=document.getElementById('surfaceReadout');if(surfaceLabel)surfaceLabel.textContent='Surface: '+surfacePhysics.name;
  carYaw+=steer*dt*1.8*surfacePhysics.grip*Math.sign(carSpeed||1)*Math.min(1,Math.abs(carSpeed)/3);
  const nx=carX+Math.sin(carYaw)*carSpeed*dt,nz=carZ-Math.cos(carYaw)*carSpeed*dt,hit=playerCollision(nx,nz);
