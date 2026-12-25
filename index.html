@@ -350,7 +350,7 @@ async function fetchOSMQuery(query){
  for(let attempt=0;attempt<2;attempt++){
   for(const endpoint of endpoints){
    try{
-    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query),signal:AbortSignal.timeout(22000)});
+    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(query),signal:AbortSignal.timeout(14000)});
     if(!response.ok)throw new Error('OSM server '+response.status);
     const data=await response.json();
     if(Array.isArray(data.elements))return data.elements;
@@ -362,7 +362,7 @@ async function fetchOSMQuery(query){
  throw new Error(lastError);
 }
 const BD_BOUNDS={south:20.55,north:26.65,west:88.0,east:92.75};
-const MAP_TILE=.06;
+const MAP_TILE=.02;
 const loadedRoadTiles=new Map(),loadingRoadTiles=new Set(),roadTileQueue=[];
 let roadTileWorker=false,roadTileTotal=0,roadSegmentTotal=0;
 function worldToGeo(x,z){return {lat:MAP_CENTER.lat-z/111000,lon:MAP_CENTER.lon+x/(102000*Math.cos(MAP_CENTER.lat*Math.PI/180))};}
@@ -381,7 +381,7 @@ async function fetchRoadTile(iy,ix){
  const south=Math.max(BD_BOUNDS.south,iy*MAP_TILE),north=Math.min(BD_BOUNDS.north,(iy+1)*MAP_TILE);
  const west=Math.max(BD_BOUNDS.west,ix*MAP_TILE),east=Math.min(BD_BOUNDS.east,(ix+1)*MAP_TILE);
  const box='('+south+','+west+','+north+','+east+')';
- const query='[out:json][timeout:18];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|track)$"]'+box+';way["waterway"~"^(river|canal|stream)$"]'+box+';);out geom;';
+ const query='[out:json][timeout:12];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|track)$"]'+box+';out geom;';
  return await fetchOSMQuery(query);
 }
 function disposeRoadTile(group){
