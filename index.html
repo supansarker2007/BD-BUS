@@ -294,8 +294,8 @@ function roadWidth(tags){
 function cleanRoadPoints(points){
  const out=[];
  for(const p of points){
-  const last=out[out.length-1];
-  if(!last||Math.hypot(p.x-last.x,p.z-last.z)>=.5)out.push(p);
+  const last=out[out.length-1],distance=last?Math.hypot(p.x-last.x,p.z-last.z):Infinity;
+  if(!last||p.tileBorder||last.tileBorder||distance>=.05)out.push(p);
  }
  return out;
 }
@@ -307,7 +307,8 @@ function smoothRoadPolyline(points,width){
   const a=src[i-1],p=src[i],b=src[i+1];
   const ax=p.x-a.x,az=p.z-a.z,bx=b.x-p.x,bz=b.z-p.z;
   const la=Math.hypot(ax,az),lb=Math.hypot(bx,bz);
-  if(la<.5||lb<.5)continue;
+  if(la<.05||lb<.05)continue;
+  if(p.tileBorder){out.push(p);continue;}
   const dot=THREE.MathUtils.clamp((ax*bx+az*bz)/(la*lb),-1,1);
   const bend=Math.acos(dot);
   if(bend<.20){out.push(p);continue;}
@@ -330,7 +331,7 @@ function pushStripData(batch,points,width,y){
  const half=width*.5;
  for(let i=1;i<points.length;i++){
   const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
-  if(!Number.isFinite(len)||len<.5)continue;
+  if(!Number.isFinite(len)||len<.05)continue;
   const nx=-dz/len*half,nz=dx/len*half,base=batch.pos.length/3,ya=(Number.isFinite(a.y)?a.y:0)+y,yb=(Number.isFinite(b.y)?b.y:0)+y;
   batch.pos.push(a.x+nx,ya,a.z+nz,a.x-nx,ya,a.z-nz,b.x+nx,yb,b.z+nz,b.x-nx,yb,b.z-nz);
   batch.idx.push(base,base+2,base+1,base+1,base+2,base+3);drawn++;
@@ -350,40 +351,69 @@ function pushJunctionDisc(batch,point,radius,y){
  for(let i=0;i<=steps;i++){const a=i/steps*Math.PI*2;batch.pos.push(point.x+Math.cos(a)*radius,point.y+y,point.z+Math.sin(a)*radius);}
  for(let i=1;i<=steps;i++)batch.idx.push(base,base+i,base+i+1);
 }
-function snapRoadEndpoints(roads,maxDistance=8){
- const records=[],cellSize=maxDistance,grid=new Map();
+function snapRoadEndpoints(roads,maxDistance=20,tile=null){
+ const eligible=way=>way.geometry?.length>1&&!(way.tags?.bridge&&way.tags.bridge!=='no')&&Number(way.tags?.layer||0)<1;
+ const isBorder=p=>!!tile&&(Math.abs(p.lat-tile.iy*MAP_TILE)<1e-6||Math.abs(p.lat-(tile.iy+1)*MAP_TILE)<1e-6||Math.abs(p.lon-tile.ix*MAP_TILE)<1e-6||Math.abs(p.lon-(tile.ix+1)*MAP_TILE)<1e-6);
+ const records=[],endpointGrid=new Map(),cellSize=maxDistance;
  for(const way of roads){
-  if((way.tags?.bridge&&way.tags.bridge!=='no')||Number(way.tags?.layer||0)>=1||(['footway','pedestrian','steps'].includes(way.tags?.highway)&&(way.tags?.bridge&&way.tags.bridge!=='no'||Number(way.tags?.layer||0)>=1)))continue;
+  if(!eligible(way))continue;
   for(const index of [0,way.geometry.length-1]){
    const p=way.geometry[index],v=geoToWorld(p.lat,p.lon),n=way.geometry[index===0?1:way.geometry.length-2],nv=geoToWorld(n.lat,n.lon);
    const dx=nv.x-v.x,dz=nv.z-v.z,len=Math.hypot(dx,dz)||1;
-   records.push({way,index,p,v,dir:{x:dx/len,z:dz/len},match:null});
+   records.push({way,index,p,v,dir:{x:dx/len,z:dz/len},border:isBorder(p),matched:false});
+  }
+ }
+ const endpointKey=(x,z)=>Math.floor(x/cellSize)+':'+Math.floor(z/cellSize);
+ for(const r of records){const key=endpointKey(r.v.x,r.v.z);if(!endpointGrid.has(key))endpointGrid.set(key,[]);endpointGrid.get(key).push(r);}
+ const junctions=[];
+ // Preserve the existing free-end-to-free-end snap, averaging both endpoints.
+ for(const r of records){
+  if(r.matched||r.border)continue;
+  const gx=Math.floor(r.v.x/cellSize),gz=Math.floor(r.v.z/cellSize);let best=null,bestD=8;
+  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(const q of endpointGrid.get((gx+dx)+':'+(gz+dz))||[]){
+   if(q===r||q.matched||q.border||q.way===r.way)continue;
+   const d=Math.hypot(r.v.x-q.v.x,r.v.z-q.v.z),dot=Math.abs(r.dir.x*q.dir.x+r.dir.z*q.dir.z);
+   if(d<bestD&&dot<.97){best=q;bestD=d;}
+  }
+  if(!best)continue;
+  const x=(r.v.x+best.v.x)*.5,z=(r.v.z+best.v.z)*.5,geo=worldToGeo(x,z);
+  r.p.lat=geo.lat;r.p.lon=geo.lon;best.p.lat=geo.lat;best.p.lon=geo.lon;
+  r.v.set(x,0,z);best.v.set(x,0,z);r.matched=true;best.matched=true;
+  junctions.push({x,z,width:Math.max(roadWidth(r.way.tags||{}),roadWidth(best.way.tags||{}))});
+ }
+ // Index every eligible polyline segment, sampling along long segments so rural
+ // endpoints can find the closest point on the full line rather than its vertices.
+ const segmentGrid=new Map(),segments=[];
+ const addSegmentCell=(key,seg)=>{if(!segmentGrid.has(key))segmentGrid.set(key,[]);segmentGrid.get(key).push(seg);};
+ for(const way of roads){
+  if(!eligible(way))continue;
+  for(let i=1;i<way.geometry.length;i++){
+   const a=way.geometry[i-1],b=way.geometry[i],av=geoToWorld(a.lat,a.lon),bv=geoToWorld(b.lat,b.lon),dx=bv.x-av.x,dz=bv.z-av.z,len=Math.hypot(dx,dz);
+   if(len<.05)continue;
+   const seg={way,a,b,av,bv,dx,dz,len,dir:{x:dx/len,z:dz/len},splits:[]};segments.push(seg);
+   const steps=Math.max(1,Math.ceil(len/(cellSize*.5)));
+   for(let k=0;k<=steps;k++){const t=k/steps,key=endpointKey(av.x+dx*t,av.z+dz*t);addSegmentCell(key,seg);}
   }
  }
  for(const r of records){
-  const gx=Math.floor(r.v.x/cellSize),gz=Math.floor(r.v.z/cellSize);
-  let best=null,bestD=maxDistance;
-  for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++){
-   const bucket=grid.get((gx+x)+':'+(gz+z));if(!bucket)continue;
-   for(const q of bucket){
-    if(q.way===r.way)continue;
-    const d=Math.hypot(r.v.x-q.v.x,r.v.z-q.v.z);
-    const dot=r.dir.x*q.dir.x+r.dir.z*q.dir.z;
-    if(d<bestD&&dot<.97){best=q;bestD=d;}
-   }
+  if(r.matched||r.border)continue;
+  const gx=Math.floor(r.v.x/cellSize),gz=Math.floor(r.v.z/cellSize),seen=new Set();let best=null,bestD=maxDistance;
+  for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(const seg of segmentGrid.get((gx+dx)+':'+(gz+dz))||[]){
+   if(seen.has(seg)||seg.way===r.way)continue;seen.add(seg);
+   const parallel=Math.abs(r.dir.x*seg.dir.x+r.dir.z*seg.dir.z);
+   if(parallel>.97)continue;
+   const t=THREE.MathUtils.clamp(((r.v.x-seg.av.x)*seg.dx+(r.v.z-seg.av.z)*seg.dz)/(seg.len*seg.len),0,1);
+   const x=seg.av.x+seg.dx*t,z=seg.av.z+seg.dz*t,d=Math.hypot(r.v.x-x,r.v.z-z);
+   if(d<bestD){best={seg,t,x,z};bestD=d;}
   }
-  if(best){
-   const x=(r.v.x+best.v.x)*.5,z=(r.v.z+best.v.z)*.5,geo=worldToGeo(x,z);
-   r.p.lat=geo.lat;r.p.lon=geo.lon;best.p.lat=geo.lat;best.p.lon=geo.lon;
-   r.v.set(x,0,z);best.v.set(x,0,z);
-   r.match=best;best.match=r;
-  }
-  const key=gx+':'+gz;if(!grid.has(key))grid.set(key,[]);grid.get(key).push(r);
- }
- const seen=new Set(),junctions=[];
- for(const r of records)if(r.match&&!seen.has(r)){
-  seen.add(r);seen.add(r.match);
-  junctions.push({x:(r.v.x+r.match.v.x)*.5,z:(r.v.z+r.match.v.z)*.5,width:Math.max(roadWidth(r.way.tags||{}),roadWidth(r.match.way.tags||{}))});
+  if(!best||bestD<=.6)continue;
+  const geo=worldToGeo(best.x,best.z);r.p.lat=geo.lat;r.p.lon=geo.lon;r.v.set(best.x,0,best.z);
+  const split={t:best.t,p:{lat:geo.lat,lon:geo.lon}},sorted=[...best.seg.splits,split].sort((a,b)=>a.t-b.t),at=sorted.indexOf(split);
+  const left=at>0?sorted[at-1].p:best.seg.a,right=at<sorted.length-1?sorted[at+1].p:best.seg.b;
+  const leftIndex=best.seg.way.geometry.indexOf(left);
+  if(leftIndex>=0&&best.seg.way.geometry[leftIndex+1]===right)best.seg.way.geometry.splice(leftIndex+1,0,split.p);
+  best.seg.splits=sorted;
+  junctions.push({x:best.x,z:best.z,width:Math.max(roadWidth(r.way.tags||{}),roadWidth(best.seg.way.tags||{}))});
  }
  return junctions;
 }
@@ -527,8 +557,34 @@ function finishBuildingBlock(block){
  add(block.far,block.farMaterial);for(let i=0;i<block.near.length;i++)add(block.near[i],roadMaterials.building[i]);
  block.farMaterial.dispose();
 }
+function isMappedWaterArea(tags){
+ return tags?.natural==='water'||['pond','lake','riverbank'].includes(String(tags?.water||'').toLowerCase())||
+  tags?.natural==='wetland'||!!tags?.wetland||tags?.waterway==='riverbank'||
+  ['reservoir','basin'].includes(String(tags?.landuse||'').toLowerCase());
+}
+function waterPolygonOverlapsBuilding(building,water){
+ const bp=building.length>3&&Math.hypot(building[0].x-building.at(-1).x,building[0].z-building.at(-1).z)<3?building.slice(0,-1):building;
+ const wp=water.length>3&&Math.hypot(water[0].x-water.at(-1).x,water[0].z-water.at(-1).z)<3?water.slice(0,-1):water;
+ if(bp.length<3||wp.length<3)return false;
+ const min=(arr,k)=>Math.min(...arr.map(p=>p[k])),max=(arr,k)=>Math.max(...arr.map(p=>p[k]));
+ if(max(bp,'x')<min(wp,'x')||min(bp,'x')>max(wp,'x')||max(bp,'z')<min(wp,'z')||min(bp,'z')>max(wp,'z'))return false;
+ if(bp.some(p=>pointInPolygon2D(p.x,p.z,wp))||wp.some(p=>pointInPolygon2D(p.x,p.z,bp)))return true;
+ const orient=(a,b,c)=>(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x);
+ const intersects=(a,b,c,d)=>{const o1=orient(a,b,c),o2=orient(a,b,d),o3=orient(c,d,a),o4=orient(c,d,b);return ((o1<=0&&o2>=0)||(o1>=0&&o2<=0))&&((o3<=0&&o4>=0)||(o3>=0&&o4<=0));};
+ for(let i=0;i<bp.length;i++)for(let j=0;j<wp.length;j++)if(intersects(bp[i],bp[(i+1)%bp.length],wp[j],wp[(j+1)%wp.length]))return true;
+ return false;
+}
 async function buildRoadsideBuildingTile(iy,ix,features){
- roadsideBuildStartedAt=performance.now();await prepareDemForOsmTile(iy,ix);
+ roadsideBuildStartedAt=performance.now();
+ const [,land,roadFeatures]=await Promise.all([prepareDemForOsmTile(iy,ix),fetchGzipJson('./map-data/landcover/'+iy+'_'+ix+'.json.gz'),fetchRoadTile(iy,ix)]);
+ const waterPolygons=[];
+ const addWaterPolygon=(tags,coords,flat=false)=>{
+  if(!isMappedWaterArea(tags)||!coords||coords.length<3)return;
+  const pts=flat?Array.from({length:Math.floor(coords.length/2)},(_,i)=>geoToWorld(coords[i*2],coords[i*2+1])):coords.map(p=>geoToWorld(p.lat,p.lon));
+  if(pts.length>=3)waterPolygons.push(pts);
+ };
+ for(const feature of land?.p||[])addWaterPolygon(feature.t||{},feature.g||[],true);
+ for(const feature of roadFeatures||[])addWaterPolygon(feature.tags||{},feature.geometry||[]);
  const root=new THREE.Group(),blocks=new Map(),buildingGrid=new Map();let buildingCount=0;
  root.userData.buildingPolygons=[];
  for(const way of features){
@@ -536,6 +592,7 @@ async function buildRoadsideBuildingTile(iy,ix,features){
   const pts=[];for(let i=0;i+1<flat.length;i+=2)pts.push(geoToWorld(flat[i],flat[i+1]));
   if(pts.length<4)continue;
   if(Math.hypot(pts[0].x-pts.at(-1).x,pts[0].z-pts.at(-1).z)>3)pts.push(pts[0].clone());
+  if(waterPolygons.some(water=>waterPolygonOverlapsBuilding(pts,water)))continue;
   const cx=pts.reduce((v,p)=>v+p.x,0)/pts.length,cz=pts.reduce((v,p)=>v+p.z,0)/pts.length;
   const centerGeo=worldToGeo(cx,cz),baseY=terrainY(centerGeo.lat,centerGeo.lon),height=buildingHeight(tags);
   const polygon={points:pts.map(p=>({x:p.x,z:p.z})),cx,cz,baseY,height,minX:Math.min(...pts.map(p=>p.x)),maxX:Math.max(...pts.map(p=>p.x)),minZ:Math.min(...pts.map(p=>p.z)),maxZ:Math.max(...pts.map(p=>p.z))};root.userData.buildingPolygons.push(polygon);
@@ -749,7 +806,7 @@ async function buildRoadTile(iy,ix,elements){
  const markings=[],centerMarkings=[],edgeLeft={pos:[],idx:[]},edgeRight={pos:[],idx:[]};
  let segments=0,bridgeCount=0,footbridgeCount=0,flyoverCount=0,bridgeSupportCount=0,terrainSampleCount=0;
  const ROAD_CLEARANCE=.72;
- const junctions=snapRoadEndpoints(roads,8);
+ const junctions=snapRoadEndpoints(roads,20,{iy,ix});
  const crossingGrid=new Map(),crossCell=24;
  for(const way of roads){
   if(way.tags?.bridge&&way.tags.bridge!=='no'||footwayEligible(way))continue;
@@ -817,7 +874,7 @@ async function buildRoadTile(iy,ix,elements){
  };
  for(const way of roads){
   const tags=way.tags||{},isFoot=footwayEligible(way),isBridge=!!((tags.bridge&&tags.bridge!=='no')||Number(tags.layer||0)>=1),width=isFoot?3.0:roadWidth(tags);
-  const basePts=smoothRoadPolyline(way.geometry.map(p=>{const v=geoToWorld(p.lat,p.lon);v.y=terrainY(p.lat,p.lon);terrainSampleCount++;return v;}),width);
+  const basePts=smoothRoadPolyline(way.geometry.map(p=>{const v=geoToWorld(p.lat,p.lon);v.tileBorder=Math.abs(p.lat-iy*MAP_TILE)<1e-6||Math.abs(p.lat-(iy+1)*MAP_TILE)<1e-6||Math.abs(p.lon-ix*MAP_TILE)<1e-6||Math.abs(p.lon-(ix+1)*MAP_TILE)<1e-6;v.y=terrainY(p.lat,p.lon);terrainSampleCount++;return v;}),width);
   if(basePts.length<2)continue;
   const surface=/gravel|ground|dirt|earth|sand|mud/.test(tags.surface||'')?'unpaved':/concrete|paving_stones/.test(tags.surface||'')?'concrete':'asphalt';
   const cumulative=[0];for(let i=1;i<basePts.length;i++)cumulative.push(cumulative[i-1]+Math.hypot(basePts[i].x-basePts[i-1].x,basePts[i].z-basePts[i-1].z));
