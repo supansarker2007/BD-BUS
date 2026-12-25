@@ -1248,7 +1248,7 @@ function updateFreeRoam(dt){
   const surfaceLabel=document.getElementById('surfaceReadout');if(surfaceLabel)surfaceLabel.textContent='Surface: '+surfacePhysics.name;
  carYaw+=steer*dt*1.8*surfacePhysics.grip*Math.sign(carSpeed||1)*Math.min(1,Math.abs(carSpeed)/3);
  const nx=carX+Math.sin(carYaw)*carSpeed*dt,nz=carZ-Math.cos(carYaw)*carSpeed*dt,hit=playerCollision(nx,nz);
- if(!hit){carX=nx;carZ=nz;}else carSpeed=hit==='barrier'? -carSpeed*.12:0;
+ if(!hit){carX=nx;carZ=nz;}else carSpeed=0;
  const g=worldToGeo(carX,carZ),ground=terrainY(g.lat,g.lon);
  playerCar.position.set(carX,ground+Math.sin(performance.now()*.018)*surfacePhysics.bumpiness*.025*Math.min(1,Math.abs(carSpeed)/5),carZ);playerCar.rotation.y=carYaw;
  mapFocusX=THREE.MathUtils.damp(mapFocusX,carX+cameraPanX,.9,dt);mapFocusZ=THREE.MathUtils.damp(mapFocusZ,carZ+cameraPanZ,.9,dt);
