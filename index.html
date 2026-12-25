@@ -261,7 +261,8 @@ function requestSatelliteTiles(){
    const material=new THREE.MeshBasicMaterial({map:texture,depthWrite:false});
    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,height,24,24),material);
    const p=geoToWorld(centerLat,centerLon);mesh.rotation.x=-Math.PI/2;mesh.position.set(p.x,-.22,p.z);mesh.frustumCulled=true;
-   satelliteTileLayer.add(mesh);satelliteTiles.set(key,{mesh});
+   satelliteTileLayer.add(mesh);satelliteTiles.set(key,{mesh,x,y,z,west,east,north,south});
+   refreshSatelliteScenery(key);
    applyElevationToSatellite(mesh,x,y,z,west,east,north,south,width,height);
   },undefined,()=>{
    satelliteLoading.delete(key);
@@ -582,6 +583,59 @@ function buildingRoofColour(tags={},id=''){
  return new THREE.Color(base).multiplyScalar(variation);
 }
 const buildingBatchMaterial=roadMaterials.buildingBatchMaterial;
+const openingMaterial=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.62,metalness:.04,side:THREE.DoubleSide});
+function appendOpeningQuad(bucket,a,b,c,d,color){
+ const offset=bucket.p.length/3,hex=new THREE.Color(color);
+ for(const p of [a,b,c,d]){bucket.p.push(p.x,p.y,p.z);bucket.c.push(hex.r,hex.g,hex.b);}
+ bucket.i.push(offset,offset+1,offset+2,offset,offset+2,offset+3);
+}
+function appendWallOpening(bucket,a,b,centerT,centerY,width,height,normal,baseY,kind,lit=false){
+ const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1,tx=dx/len,tz=dz/len;
+ const cx=a.x+dx*centerT,cz=a.z+dz*centerT,halfW=width*.5,halfH=height*.5;
+ const outer=kind==='door'?0xd9d6cf:0xd9d6cf,inner=kind==='door'?0x4a3626:(lit?0xf2d38a:0x2b3a46);
+ const make=(w,h,y,offset)=>[
+  {x:cx-tx*w*.5+normal.x*offset,y:y-h*.5,z:cz-tz*w*.5+normal.z*offset},
+  {x:cx-tx*w*.5+normal.x*offset,y:y+h*.5,z:cz-tz*w*.5+normal.z*offset},
+  {x:cx+tx*w*.5+normal.x*offset,y:y+h*.5,z:cz+tz*w*.5+normal.z*offset},
+  {x:cx+tx*w*.5+normal.x*offset,y:y-h*.5,z:cz+tz*w*.5+normal.z*offset}
+ ];
+ appendOpeningQuad(bucket,...make(width,height,centerY,.06),outer);
+ appendOpeningQuad(bucket,...make(Math.max(.12,width-(kind==='door'?.14:.12)),Math.max(.12,height-(kind==='door'?.14:.12)),centerY,.075),inner);
+}
+function appendBuildingOpenings(block,item){
+ if(item.far)return;
+ const {pts,tags,baseY,height,roads=[]}=item,id=item.id||item.cx+':'+item.cz;
+ const kind=String(tags?.building||'').toLowerCase(),small=height<3||['garage','shed','hut','kiosk'].includes(kind);
+ const walls=[];
+ let area=0;for(let i=0;i<pts.length-1;i++)area+=pts[i].x*pts[i+1].z-pts[i+1].x*pts[i].z;
+ const ccw=area>0;
+ for(let i=0;i<pts.length-1;i++){
+  const a=pts[i],b=pts[i+1],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+  if(len<3)continue;
+  const normal=ccw?{x:dz/len,z:-dx/len}:{x:-dz/len,z:dx/len};
+  const midpoint={x:(a.x+b.x)*.5,z:(a.z+b.z)*.5},road=roads.length?nearestRoadAt(midpoint.x,midpoint.z,roads):null;
+  walls.push({a,b,len,normal,roadDistance:road?road.distance:Infinity});
+ }
+ if(!walls.length)return;
+ let doorWall=walls.reduce((best,w)=>!best||w.roadDistance<best.roadDistance? w:best,null);
+ if(!doorWall||!Number.isFinite(doorWall.roadDistance))doorWall=walls.reduce((best,w)=>!best||w.len>best.len?w:best,null);
+ const doorT=.5,doorWidth=1.1,doorHeight=2.1;
+ appendWallOpening(block.doors,doorWall.a,doorWall.b,doorT,baseY+doorHeight*.5,doorWidth,doorHeight,doorWall.normal,baseY,'door',false);
+ if(small)return;
+ let windowIndex=0;
+ for(const wall of walls){
+  if(wall.len<3)continue;
+  const count=Math.max(1,Math.floor(wall.len/2.8));
+  for(let col=0;col<count;col++){
+   const t=(col+.5)/count;
+   for(let sill=1.1;sill+1.3<=height;sill+=3.1){
+    const lit=(stableBuildingHash(id+'|window|'+windowIndex)%100)<15;
+    appendWallOpening(block.windows,wall.a,wall.b,t,baseY+sill+.65,1,1.3,wall.normal,baseY,'window',lit);
+    windowIndex++;
+   }
+  }
+ }
+}
 function appendBuildingToBatch(block,item){
  const {pts,tags,baseY,height,far}=item,cx=item.cx,cz=item.cz;
  const contour=pts.slice(0,-1).map(p=>new THREE.Vector2(p.x-cx,-(p.z-cz)));
@@ -602,6 +656,7 @@ function appendBuildingToBatch(block,item){
   const pos=geo.getAttribute('position').array,idx=geo.index?geo.index.array:Array.from({length:pos.length/3},(_,i)=>i),off=bucket.p.length/3;
   for(const v of pos)bucket.p.push(v);for(const v of idx)bucket.i.push(v+off);geo.dispose();
  }
+ if(!far)appendBuildingOpenings(block,item);
  const added=bucket.p.length/3-offset;
  if(!bucket.c)bucket.c=[];
  for(let i=0;i<added;i++){
@@ -613,6 +668,7 @@ function appendBuildingToBatch(block,item){
 function finishBuildingBlock(block){
  const add=(bucket,material)=>{if(!bucket.p.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(bucket.p,3));if(bucket.c?.length===bucket.p.length)g.setAttribute('color',new THREE.Float32BufferAttribute(bucket.c,3));g.setIndex(bucket.i);g.computeVertexNormals();block.group.add(new THREE.Mesh(g,material));};
  add(block.far,buildingBatchMaterial);for(let i=0;i<block.near.length;i++)add(block.near[i],buildingBatchMaterial);
+ add(block.windows,openingMaterial);add(block.doors,openingMaterial);
  block.farMaterial.dispose();
 }
 function isMappedWaterArea(tags){
@@ -657,9 +713,9 @@ async function buildRoadsideBuildingTile(iy,ix,features){
   for(let gx=Math.floor(polygon.minX/250);gx<=Math.floor(polygon.maxX/250);gx++)for(let gz=Math.floor(polygon.minZ/250);gz<=Math.floor(polygon.maxZ/250);gz++){const cellKey=gx+':'+gz;if(!buildingGrid.has(cellKey))buildingGrid.set(cellKey,[]);buildingGrid.get(cellKey).push(polygon);}
   const key=Math.floor(cx/250)+':'+Math.floor(cz/250);
   let block=blocks.get(key);
-  if(!block){block={group:new THREE.Group(),items:[],near:roadMaterials.building.map(()=>({p:[],i:[]})),far:{p:[],i:[],c:[]},farMaterial:new THREE.MeshStandardMaterial({color:0xffffff,roughness:.92,vertexColors:true}),cx:Math.floor(cx/250)*250+125,cz:Math.floor(cz/250)*250+125};root.add(block.group);blocks.set(key,block);}
+  if(!block){block={group:new THREE.Group(),items:[],near:roadMaterials.building.map(()=>({p:[],i:[]})),far:{p:[],i:[],c:[]},windows:{p:[],c:[],i:[]},doors:{p:[],c:[],i:[]},farMaterial:new THREE.MeshStandardMaterial({color:0xffffff,roughness:.92,vertexColors:true}),cx:Math.floor(cx/250)*250+125,cz:Math.floor(cz/250)*250+125};root.add(block.group);blocks.set(key,block);}
   const far=Math.hypot(cx-mapFocusX,cz-mapFocusZ)>150;
-  block.items.push({id:way.id,pts,tags,cx,cz,baseY,height,far});
+  block.items.push({id:way.id,pts,tags,cx,cz,baseY,height,far,roads:roadFeatures||[]});
   buildingCount++;
   const xs=pts.map(p=>p.x),zs=pts.map(p=>p.z);
   if(!root.userData.colliders)root.userData.colliders=[];
