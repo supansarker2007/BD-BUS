@@ -27,10 +27,10 @@
 <body>
 <div id="rotate"><div class="inner"><div class="symbol">↻</div><h2>ROTATE YOUR DEVICE</h2><p>BD BUS is designed for landscape screens only.</p></div></div>
 \n<div id="hud">
- <div class="top"><div class="panel"><div class="brand">BD BUS · MAP STUDIO</div><div class="sub">BANGLADESH WORLD BUILD · VEHICLES DISABLED</div></div><div class="panel"><div class="sub">MAP AREA</div><b>Dhaka–Chattogram · OSM road data</b><div class="sub">REAL ROAD ALIGNMENT · © OPENSTREETMAP CONTRIBUTORS</div><div class="sub">ROAD SEGMENTS · <span id="mapChunks">0</span></div><div class="sub">DRAG TO PAN · WHEEL TO ZOOM</div></div></div>
+ <div class="top"><div class="panel"><div class="brand">BD BUS · MAP STUDIO</div><div class="sub">BANGLADESH WORLD BUILD · VEHICLES DISABLED</div></div><div class="panel"><div class="sub">MAP AREA</div><b>Dhaka · Mirzapur · Cumilla · Feni · Chattogram</b><div class="sub">ROAD GEOMETRY · © OPENSTREETMAP CONTRIBUTORS</div><div class="sub">ROAD SEGMENTS · <span id="mapChunks">0</span><div class="sub" id="mapArea">Mapped roads · 3D buildings · waterways</div></div><div class="sub">DRAG TO PAN · PINCH TO ZOOM</div></div></div>
  <div class="bottom"><div class="panel"><b>MAP DEVELOPMENT MODE</b><div class="sub">Roads · Junctions · River crossing · Terrain</div></div><div class="hint">Vehicles removed for map and road construction</div></div>
 </div>
-<div id="start"><div class="card"><h1>BD BUS · MAP STUDIO</h1><p>Dhaka–Chattogram real road network</p><p class="sub">Vehicles are temporarily removed. Loading real OpenStreetMap roads. 3D terrain and local scenery will be added along the actual roads.</p><p id="bootError" class="sub" role="status" style="color:#ffbd9c;max-width:320px"></p><button id="go">OPEN MAP</button></div></div>
+<div id="start"><div class="card"><h1>BD BUS · MAP STUDIO</h1><p>Real Bangladesh road geometry</p><p class="sub">Real road widths, river geometry and mapped building footprints. Pan along the Dhaka–Chattogram corridor; pinch to zoom.</p><p id="bootError" class="sub" role="status" style="color:#ffbd9c;max-width:320px"></p><button id="go">OPEN MAP</button></div></div>
 <script>
 window.addEventListener('error',function(e){
  const box=document.getElementById('bootError');
@@ -333,6 +333,14 @@ function pushStripData(batch,points,width,y){
 function addBatchMesh(target,batch,material){
  if(!batch.pos.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(batch.pos,3));g.setIndex(batch.idx);g.computeVertexNormals();target.add(new THREE.Mesh(g,material));
 }
+function addRoadLabel(label,point){
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const ctx=canvas.getContext('2d');
+ ctx.fillStyle='rgba(7,20,29,.82)';ctx.fillRect(0,0,512,96);ctx.strokeStyle='#e5d7a5';ctx.lineWidth=5;ctx.strokeRect(3,3,506,90);
+ ctx.fillStyle='#fff4cf';ctx.font='bold 42px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label.slice(0,26),256,48);
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+ const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));
+ sprite.position.set(point.x,7,point.z);sprite.scale.set(76,14,1);osmRoadLayer.add(sprite);
+}
 function addLineSegments(target,vertices,material){
  if(!vertices.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));target.add(new THREE.LineSegments(g,material));
 }
@@ -368,7 +376,7 @@ async function loadRealMap(){
  const waters=elements.filter(e=>e.tags&&e.tags.waterway&&e.geometry&&e.geometry.length>1);
  const buildings=elements.filter(e=>e.tags&&e.tags.building&&e.geometry&&e.geometry.length>3);
  const batches={asphalt:{pos:[],idx:[]},concrete:{pos:[],idx:[]},unpaved:{pos:[],idx:[]},shoulder:{pos:[],idx:[]},water:{pos:[],idx:[]}};
- const markings=[],edgeLines=[];let roadSegments=0;
+ const markings=[],edgeLines=[];let roadSegments=0,roadLabels=0;
  for(const way of roads){
   const tags=way.tags||{},pts=way.geometry.map(p=>geoToWorld(p.lat,p.lon)),width=roadWidth(tags),type=tags.surface||'asphalt';
   const surface=/gravel|ground|dirt|earth|sand|mud/.test(type)?'unpaved':/concrete|paving_stones/.test(type)?'concrete':'asphalt';
@@ -404,10 +412,20 @@ document.getElementById('go').addEventListener('click',async()=>{
  catch(e){mapStatus.textContent='Real map could not load: '+e.message+' · Check internet and retry.';button.disabled=false;button.textContent='RETRY MAP';}
 });
 renderer.domElement.style.touchAction='none';
-renderer.domElement.addEventListener('pointerdown',e=>{mapDrag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);});
-renderer.domElement.addEventListener('pointermove',e=>{if(!mapDrag)return;const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;mapDrag={x:e.clientX,y:e.clientY};const h=1800/mapZoom;mapFocusX-=dx*h*1.6/innerHeight;mapFocusZ+=dy*h*1.6/innerHeight;});
-renderer.domElement.addEventListener('pointerup',()=>mapDrag=null);
-renderer.domElement.addEventListener('pointercancel',()=>mapDrag=null);
+const activePointers=new Map();let pinchStartDistance=0,pinchStartZoom=mapZoom;
+renderer.domElement.addEventListener('pointerdown',e=>{
+ activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});renderer.domElement.setPointerCapture(e.pointerId);
+ if(activePointers.size===1)mapDrag={x:e.clientX,y:e.clientY};
+ if(activePointers.size===2){const p=[...activePointers.values()];pinchStartDistance=Math.hypot(p[1].x-p[0].x,p[1].y-p[0].y);pinchStartZoom=mapZoom;mapDrag=null;}
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+ if(!activePointers.has(e.pointerId))return;activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(activePointers.size>=2){const p=[...activePointers.values()],dist=Math.hypot(p[1].x-p[0].x,p[1].y-p[0].y);if(pinchStartDistance>0)mapZoom=THREE.MathUtils.clamp(pinchStartZoom*dist/pinchStartDistance,.006,12);return;}
+ if(!mapDrag)return;const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;mapDrag={x:e.clientX,y:e.clientY};const h=1800/mapZoom;mapFocusX-=dx*h*1.6/innerHeight;mapFocusZ+=dy*h*1.6/innerHeight;
+});
+function releaseMapPointer(e){activePointers.delete(e.pointerId);if(activePointers.size===1){const p=[...activePointers.values()][0];mapDrag={x:p.x,y:p.y};}else mapDrag=null;pinchStartDistance=0;}
+renderer.domElement.addEventListener('pointerup',releaseMapPointer);
+renderer.domElement.addEventListener('pointercancel',releaseMapPointer);
 renderer.domElement.addEventListener('wheel',e=>{mapZoom=THREE.MathUtils.clamp(mapZoom*(e.deltaY>0?.86:1.16),.006,12);},{passive:true});
 const clock=new THREE.Clock();const forward=new THREE.Vector3();
 let perfFrames=0,perfElapsed=0,renderScale=1,measuredFps=0;
