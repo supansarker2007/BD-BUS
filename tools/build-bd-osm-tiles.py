@@ -302,6 +302,7 @@ manifest = {
     "compressedRoadBytes": compressed_total,
     "buildingTileCount": building_file_count,
     "buildingFeatureCount": building_feature_count,
+    "buildingWayCount": building_way_count,
     "compressedBuildingBytes": building_compressed_total,
     "mapDataSizeBytes": compressed_total + building_compressed_total,
     "defaultView": {"tile": tile_id(23.8103, 90.4125), "roadSegments": city_checks["Dhaka"]["roadSegments"]},
