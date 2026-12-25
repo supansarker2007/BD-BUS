@@ -398,6 +398,8 @@ for tile in sorted(landcover_tiles):
     packed=gzip.compress(raw,compresslevel=8,mtime=0);(OUT/"landcover"/f"{tile}.json.gz").write_bytes(packed)
     landcover_feature_count+=len(polys);tree_count+=len(trees_here);tree_row_count+=len(rows_here);landcover_bytes+=len(packed)
 landcover_tile_count=len(landcover_tiles)
+tree_bytes=0
+tree_row_bytes=0
 
 
 city_centers = {
@@ -459,6 +461,8 @@ manifest = {
     "landcoverTileCount": landcover_tile_count, "landcoverFeatureCount": landcover_feature_count,
     "treeCount": tree_count, "treeRowCount": tree_row_count,
     "compressedBuildingBytes": building_compressed_total,
+    "poiCompressedBytes": poi_bytes,
+    "landcoverCompressedBytes": landcover_bytes,
     "mapDataSizeBytes": compressed_total + building_compressed_total + poi_bytes + landcover_bytes + tree_bytes + tree_row_bytes,
     "defaultView": {"tile": tile_id(23.8103, 90.4125), "roadSegments": city_checks["Dhaka"]["roadSegments"]},
     "dpToleranceMeters": DP_TOLERANCE_M,
