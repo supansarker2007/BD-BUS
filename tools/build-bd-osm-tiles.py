@@ -65,6 +65,7 @@ db.execute("CREATE INDEX tile_idx ON features(tile)")
 db.execute("CREATE TABLE buildings(tile TEXT NOT NULL, sortkey INTEGER NOT NULL, payload TEXT NOT NULL)")
 db.execute("CREATE INDEX building_tile_idx ON buildings(tile)")
 unique_ways = set()
+water_way_ids = set()
 fragment_count = 0
 building_way_count = 0
 footbridge_way_ids = set()
@@ -229,26 +230,30 @@ class Handler(osmium.SimpleHandler):
                     db.execute("INSERT INTO buildings(tile,sortkey,payload) VALUES (?,?,?)",
                                (tile_id(center_lat, center_lon), sortkey, payload))
                     building_way_count += 1
-        if not is_road_feature(way.tags):
+        is_water = is_water_feature(way.tags)
+        if not is_road_feature(way.tags) and not is_water:
             return
         if not any(SOUTH <= lat <= NORTH and WEST <= lon <= EAST for lat, lon in coords):
             return
         tags = {k: way.tags[k] for k in KEEP_TAGS if way.tags.get(k) is not None and way.tags.get(k) != ""}
+        if is_water:
+            water_way_ids.add(way.id)
         is_footbridge = is_elevated_footway(way.tags)
         if is_footbridge:
             footbridge_way_ids.add(way.id)
-        if way.tags.get("bridge") not in (None, "", "no", "0", "false"):
+        if not is_footbridge and way.tags.get("bridge") not in (None, "", "no", "0", "false"):
             bridge_way_ids.add(way.id)
         try:
             elevated_layer = float(way.tags.get("layer", "0") or 0) >= 1
         except (TypeError, ValueError):
             elevated_layer = False
-        if way.tags.get("bridge") in ("viaduct", "flyover") or elevated_layer:
+        if not is_footbridge and (way.tags.get("bridge") in ("viaduct", "flyover") or elevated_layer):
             flyover_way_ids.add(way.id)
         parts = split_way_into_tiles(coords)
         if not parts:
             return
-        unique_ways.add(way.id)
+        if not is_water:
+            unique_ways.add(way.id)
         part_no = 0
         for tile, pieces in parts.items():
             for piece in pieces:
@@ -311,7 +316,11 @@ for city, (lat, lon) in city_centers.items():
     segment_count = 0
     for payload in rows:
         try:
-            geom = json.loads(payload)["geometry"]
+            feature = json.loads(payload)
+            highway = feature.get("tags", {}).get("highway")
+            if highway not in ROAD_CLASSES and not is_elevated_footway(feature.get("tags", {})):
+                continue
+            geom = feature["geometry"]
             for a, b in zip(geom, geom[1:]):
                 dx = (b["lon"]-a["lon"]) * 102000.0 * math.cos(math.radians(23.8103))
                 dz = (b["lat"]-a["lat"]) * 111000.0
@@ -329,7 +338,8 @@ manifest = {
     "tileCount": len(tiles),
     "roadWayCount": len(unique_ways - footbridge_way_ids),
     "bridgeWayCount": len(bridge_way_ids),
-    "footbridgeWayCount": len(footbridge_way_ids),\n    "waterWayCount": len(water_way_ids),
+    "footbridgeWayCount": len(footbridge_way_ids),
+    "waterWayCount": len(water_way_ids),
     "flyoverWayCount": len(flyover_way_ids),
     "roadFragmentCount": fragment_count,
     "plainTileBytes": plain_total,
