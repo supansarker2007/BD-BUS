@@ -26,6 +26,8 @@ jobs:
         uses: actions/checkout@v4
       - name: Install OSM parser
         run: python -m pip install --disable-pip-version-check osmium
+      - name: Validate tile builder syntax
+        run: python -m py_compile tools/build-bd-osm-tiles.py
       - name: Download Geofabrik Bangladesh OSM extract
         run: curl -L --fail --retry 8 --retry-all-errors --retry-connrefused --retry-delay 10 --connect-timeout 30 --max-time 1200 -o bangladesh-latest.osm.pbf https://download.geofabrik.de/asia/bangladesh-latest.osm.pbf
       - name: Compile compact Bangladesh road tiles
@@ -40,6 +42,8 @@ jobs:
           print(f"Road tiles: {m['tileCount']:,} | road ways: {m['roadWayCount']:,} | road fragments: {m['roadFragmentCount']:,}")
           print(f"Building tiles: {m['buildingTileCount']:,} | buildings emitted: {m['buildingFeatureCount']:,} / source ways: {m['buildingWayCount']:,}")
           print(f"Dhaka default tile {m['defaultView']['tile']}: {m['defaultView']['roadSegments']:,} drawable road segments")
+          print(f"POIs: {m['poiCount']:,} across {m['poiTileCount']:,} tiles | landcover: {m['landcoverFeatureCount']:,} across {m['landcoverTileCount']:,} tiles")
+          print(f"Trees: {m['treeCount']:,} | tree rows: {m['treeRowCount']:,}")
           print(f"Total compressed map data: {m['mapDataSizeBytes']:,} bytes ({m['mapDataSizeBytes']/1024/1024:.2f} MiB) | build: {m['buildSeconds']} s")
           assert m["mapDataSizeBytes"] < 200*1024*1024, "Compressed map data exceeds 200 MiB"
           PY
@@ -74,6 +78,8 @@ jobs:
           du -sh map-data
           echo "Compressed road tile files: $(find map-data -maxdepth 1 -name '*.json.gz' | wc -l)"
           echo "Compressed building tile files: $(find map-data/buildings -name '*.json.gz' | wc -l)"
+          echo "POI tile files: $(find map-data/poi -name '*.json.gz' | wc -l)"
+          echo "Landcover tile files: $(find map-data/landcover -name '*.json.gz' | wc -l)"
           SITE_BYTES=$(du -sb --exclude=.git . | cut -f1)
           echo "Pages artifact source size: $SITE_BYTES bytes"
           test "$SITE_BYTES" -lt $((200*1024*1024))
