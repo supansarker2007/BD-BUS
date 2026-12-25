@@ -668,16 +668,31 @@ function requestVisibleRoadTiles(){
  trimLoadedRoadTiles();
 }
 async function loadRealMap(){
- mapStatus.textContent='Loading 3D satellite map, real roads and nearby details…';
+ mapStatus.textContent='Loading satellite imagery and the first real road tile…';
  mapFocusX=0;mapFocusZ=0;roadSegmentTotal=0;
- // Use real OSM geometry only; do not create the old straight procedural road corridor.
+ updateRoadSegmentCounter();
+ // Load the Dhaka start tile first so the map never opens as an empty scene.
  requestSatelliteTiles();
+ const initialTile=visibleTileKeys()[0];
+ if(!initialTile)throw new Error('Initial map tile is outside Bangladesh map bounds');
  requestVisibleRoadTiles();
- return {roadSegments:0,buildingCount:0,waterCount:0};
+ const startedAt=Date.now();
+ while(!loadedRoadTiles.has(initialTile.key)){
+  if(Date.now()-startedAt>45000)throw new Error('Road tile '+initialTile.key+' did not load within 45 seconds');
+  mapStatus.textContent='Loading real roads · '+initialTile.key+'…';
+  await new Promise(resolve=>setTimeout(resolve,200));
+ }
+ const roadsideStarted=Date.now();
+ while(!loadedRoadsideTiles.has(initialTile.key)&&!emptyRoadsideTiles.has(initialTile.key)&&Date.now()-roadsideStarted<7000){
+  mapStatus.textContent='Roads ready · loading nearby homes…';
+  await new Promise(resolve=>setTimeout(resolve,200));
+ }
+ updateRoadSegmentCounter();
+ return {roadSegments:roadSegmentTotal,buildingCount:loadedRoadsideTiles.get(initialTile.key)?.buildingCount||0,waterCount:0};
 }
 document.getElementById('go').addEventListener('click',async()=>{
  if(started)return;const button=document.getElementById('go');button.disabled=true;button.textContent='LOADING MAP…';
- try{const result=await loadRealMap();started=true;document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=String(result.roadSegments);document.getElementById('mapArea').textContent='3D satellite map · OSM roads + mapped roadside details';}
+ try{const result=await loadRealMap();started=true;document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=result.roadSegments.toLocaleString();document.getElementById('mapArea').textContent='Loaded '+result.roadSegments.toLocaleString()+' road segments · '+result.buildingCount+' nearby buildings';}
  catch(e){mapStatus.textContent='Nearby road map could not load: '+e.message+' · Check internet and retry.';button.disabled=false;button.textContent='RETRY MAP';}
 });
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();const box=document.getElementById('bootError');if(box){box.textContent='Graphics memory ran out. The game paused; reload the page and use a closer map zoom.';box.style.display='block';}});
