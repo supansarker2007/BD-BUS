@@ -404,11 +404,6 @@ function tileBounds(iy,ix){
 }
 async function fetchRoadsideTile(iy,ix){return fetchStaticOsmTile(iy,ix);}
 
-function tileBounds(iy,ix){
- const south=Math.max(BD_BOUNDS.south,iy*MAP_TILE),north=Math.min(BD_BOUNDS.north,(iy+1)*MAP_TILE);
- const west=Math.max(BD_BOUNDS.west,ix*MAP_TILE),east=Math.min(BD_BOUNDS.east,(ix+1)*MAP_TILE);
- return '('+south+','+west+','+north+','+east+')';
-}
 async function fetchRoadsideTile(iy,ix){
  const box=tileBounds(iy,ix);
  const query='[out:json][timeout:12];(way["building"]'+box+';way["waterway"~"^(river|canal|stream)$"]'+box+';);out geom;';
