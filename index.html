@@ -370,30 +370,8 @@ function addRoadLabel(label,point){
 function addLineSegments(target,vertices,material){
  if(!vertices.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));target.add(new THREE.LineSegments(g,material));
 }
-async function fetchOSMQuery(query){
- const endpoints=[
-  'https://overpass.kumi.systems/api/interpreter',
-  'https://overpass.private.coffee/api/interpreter',
-  'https://overpass-api.de/api/interpreter',
-  'https://overpass.nchc.org.tw/api/interpreter'
- ];
- const jobs=endpoints.map(async endpoint=>{
-  const url=endpoint+'?data='+encodeURIComponent(query);
-  const response=await fetch(url,{method:'GET',headers:{'Accept':'application/json'},signal:AbortSignal.timeout(24000),cache:'no-store'});
-  if(!response.ok)throw new Error('OSM server '+response.status);
-  const data=await response.json();
-  if(!Array.isArray(data.elements))throw new Error('Invalid OSM response');
-  return data.elements;
- });
- try{return await Promise.any(jobs);}
- catch(e){
-  const errors=e.errors||[];
-  const timedOut=errors.some(x=>x.name==='TimeoutError');
-  throw new Error(timedOut?'All map servers timed out':'Map servers unavailable · check connection');
- }
-}
 const BD_BOUNDS={south:20.55,north:26.65,west:88.0,east:92.75};
-const MAP_TILE=.02;
+const MAP_TILE=.05;
 const loadedRoadTiles=new Map(),loadingRoadTiles=new Set(),roadTileQueue=[];
 let roadTileWorker=false,roadTileTotal=0,roadSegmentTotal=0;
 function worldToGeo(x,z){return {lat:MAP_CENTER.lat-z/111000,lon:MAP_CENTER.lon+x/(102000*Math.cos(MAP_CENTER.lat*Math.PI/180))};}
@@ -408,13 +386,23 @@ function visibleTileKeys(){
  }
  return keys.sort((a,b)=>a.distance-b.distance);
 }
-async function fetchRoadTile(iy,ix){
+async function fetchStaticOsmTile(iy,ix){
+ const url='./map-data/'+iy+'_'+ix+'.json';
+ const response=await fetch(url,{cache:'force-cache'});
+ if(response.status===404)return [];
+ if(!response.ok)throw new Error('Static OSM tile HTTP '+response.status);
+ const data=await response.json();
+ if(!Array.isArray(data))throw new Error('Invalid static OSM tile');
+ return data;
+}
+async function fetchRoadTile(iy,ix){return fetchStaticOsmTile(iy,ix);}
+const loadedRoadsideTiles=new Map(),loadingRoadsideTiles=new Set();
+function tileBounds(iy,ix){
  const south=Math.max(BD_BOUNDS.south,iy*MAP_TILE),north=Math.min(BD_BOUNDS.north,(iy+1)*MAP_TILE);
  const west=Math.max(BD_BOUNDS.west,ix*MAP_TILE),east=Math.min(BD_BOUNDS.east,(ix+1)*MAP_TILE);
- const box='('+south+','+west+','+north+','+east+')';
- const query='[out:json][timeout:12];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|track)$"]'+box+';out geom;';
- return await fetchOSMQuery(query);
+ return '('+south+','+west+','+north+','+east+')';
 }
+async function fetchRoadsideTile(iy,ix){return fetchStaticOsmTile(iy,ix);}
 const loadedRoadsideTiles=new Map(),loadingRoadsideTiles=new Set();
 function tileBounds(iy,ix){
  const south=Math.max(BD_BOUNDS.south,iy*MAP_TILE),north=Math.min(BD_BOUNDS.north,(iy+1)*MAP_TILE);
@@ -512,12 +500,13 @@ async function loadRealMap(){
  // Start with the locally generated road corridor and nearby scenery.
  // This avoids making the game depend on public Overpass servers at startup.
  updateMapStreaming(0,0);
+ requestVisibleRoadTiles();
  const nearbyChunks=[...mapChunks.keys()].length;
- return {roadSegments:nearbyChunks,buildingCount:nearbyChunks*2,waterCount:nearbyChunks};
+ return {roadSegments:nearbyChunks,buildingCount:0,waterCount:0};
 }
 document.getElementById('go').addEventListener('click',async()=>{
  if(started)return;const button=document.getElementById('go');button.disabled=true;button.textContent='LOADING MAP…';
- try{const result=await loadRealMap();started=true;document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=String(result.roadSegments);document.getElementById('mapArea').textContent='Nearby road corridor · 3D shops and homes · fields · canals and bridges';}
+ try{const result=await loadRealMap();started=true;document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=String(result.roadSegments);document.getElementById('mapArea').textContent='OpenStreetMap Bangladesh · static road tiles · nearby 3D environment';}
  catch(e){mapStatus.textContent='Nearby road map could not load: '+e.message+' · Check internet and retry.';button.disabled=false;button.textContent='RETRY MAP';}
 });
 renderer.domElement.style.touchAction='none';
