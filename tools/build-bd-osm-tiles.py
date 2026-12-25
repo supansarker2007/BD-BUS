@@ -314,18 +314,24 @@ for city, (lat, lon) in city_centers.items():
     key = tile_id(lat, lon)
     rows = [r[0] for r in db.execute("SELECT payload FROM features WHERE tile=?", (key,))]
     segment_count = 0
+    footbridge_segment_count = 0
     for payload in rows:
         try:
             feature = json.loads(payload)
-            highway = feature.get("tags", {}).get("highway")
-            if highway not in ROAD_CLASSES and not is_elevated_footway(feature.get("tags", {})):
+            feature_tags = feature.get("tags", {})
+            highway = feature_tags.get("highway")
+            is_footbridge = is_elevated_footway(feature_tags)
+            if highway not in ROAD_CLASSES and not is_footbridge:
                 continue
             geom = feature["geometry"]
             for a, b in zip(geom, geom[1:]):
                 dx = (b["lon"]-a["lon"]) * 102000.0 * math.cos(math.radians(23.8103))
                 dz = (b["lat"]-a["lat"]) * 111000.0
                 if math.hypot(dx, dz) >= 0.5:
-                    segment_count += 1
+                    if is_footbridge:
+                        footbridge_segment_count += 1
+                    else:
+                        segment_count += 1
         except (ValueError, KeyError, TypeError):
             pass
     city_checks[city] = {"tile": key, "roadFragments": len(rows), "roadSegments": segment_count, "footbridgeSegments": footbridge_segment_count}
