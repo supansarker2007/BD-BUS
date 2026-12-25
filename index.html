@@ -84,15 +84,6 @@ function makeDistantTexture(kind){
 const farTreeMat=new THREE.SpriteMaterial({map:makeDistantTexture('tree-line'),transparent:true,depthWrite:false});
 const farVillageMat=new THREE.SpriteMaterial({map:makeDistantTexture('village'),transparent:true,depthWrite:false});
 // Persistent horizon ring: inexpensive 2D scenery remains visible beyond streamed near/mid chunks.
-const horizonRing=new THREE.Group();scene.add(horizonRing);
-for(let i=0;i<12;i++){
- const a=i/12*Math.PI*2;
- const sprite=new THREE.Sprite(i%3===0?farVillageMat:farTreeMat);
- sprite.position.set(Math.sin(a)*560,54,Math.cos(a)*560);
- sprite.scale.set(250,105,1);sprite.material=sprite.material.clone();sprite.material.opacity=.82;
- horizonRing.add(sprite);
-}
-
 // Dynamic map streaming proof-of-concept.
 // Each 100 m chunk owns its terrain, road, markings and lightweight distant scenery.
 // Keep one chunk behind and two ahead; evict anything outside the small active/cache window.
@@ -331,16 +322,16 @@ function roadWidth(tags){
  const defaults={motorway:14.6,trunk:7.3,primary:7.3,secondary:6.2,tertiary:5.5,unclassified:5.5,residential:4.5,service:3.2};
  return defaults[type]||4.2;
 }
-function addStrip(target,points,width,material,y){
- const pos=[],idx=[];
+function pushStripData(batch,points,width,y){
  for(let i=1;i<points.length;i++){
   const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<.5)continue;
-  const nx=-dz/len*width*.5,nz=dx/len*width*.5,base=pos.length/3;
-  pos.push(a.x+nx,y,a.z+nz,a.x-nx,y,a.z-nz,b.x+nx,y,b.z+nz,b.x-nx,y,b.z-nz);
-  idx.push(base,base+2,base+1,base+1,base+2,base+3);
+  const nx=-dz/len*width*.5,nz=dx/len*width*.5,base=batch.pos.length/3;
+  batch.pos.push(a.x+nx,y,a.z+nz,a.x-nx,y,a.z-nz,b.x+nx,y,b.z+nz,b.x-nx,y,b.z-nz);
+  batch.idx.push(base,base+2,base+1,base+1,base+2,base+3);
  }
- if(!pos.length)return;
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();target.add(new THREE.Mesh(g,material));
+}
+function addBatchMesh(target,batch,material){
+ if(!batch.pos.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(batch.pos,3));g.setIndex(batch.idx);g.computeVertexNormals();target.add(new THREE.Mesh(g,material));
 }
 function addLineSegments(target,vertices,material){
  if(!vertices.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));target.add(new THREE.LineSegments(g,material));
@@ -352,19 +343,22 @@ async function fetchOSM(){
  throw new Error(lastError);
 }
 function addOSMBuildings(ways){
- let count=0;
+ const batches=roadMaterials.building.map(()=>({pos:[],idx:[]}));let count=0;
  for(const way of ways){
-  if(!way.tags.building||!way.geometry||way.geometry.length<4||count>=7000)continue;
+  if(!way.tags.building||!way.geometry||way.geometry.length<4||count>=3500)continue;
   const coords=way.geometry,center=coords.reduce((v,p)=>{v.x+=p.lon;v.z+=p.lat;return v;},{x:0,z:0});center.x/=coords.length;center.z/=coords.length;
   const origin=geoToWorld(center.z,center.x),shape=new THREE.Shape();
-  coords.forEach((p,i)=>{const v=geoToWorld(p.lat,p.lon);const x=v.x-origin.x,z=v.z-origin.z;if(i===0)shape.moveTo(x,-z);else shape.lineTo(x,-z);});
+  coords.forEach((p,i)=>{const v=geoToWorld(p.lat,p.lon),x=v.x-origin.x,z=v.z-origin.z;if(i===0)shape.moveTo(x,-z);else shape.lineTo(x,-z);});
   shape.closePath();
   const levels=parseMeters(way.tags['building:levels']),tagHeight=parseMeters(way.tags.height);
   const height=Math.max(3,Math.min(48,tagHeight||(levels||(way.tags.building==='commercial'?3:2))*3.1));
-  const geometry=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1});geometry.rotateX(-Math.PI/2);
-  const material=roadMaterials.building[(count*7+coords.length)%roadMaterials.building.length];
-  const mesh=new THREE.Mesh(geometry,material);mesh.position.set(origin.x,0,origin.z);osmRoadLayer.add(mesh);count++;
+  const geometry=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1});geometry.rotateX(-Math.PI/2);geometry.translate(origin.x,0,origin.z);
+  const materialIndex=(count*7+coords.length)%batches.length,batch=batches[materialIndex],positions=geometry.attributes.position.array,index=geometry.index;
+  const offset=batch.pos.length/3;for(let i=0;i<positions.length;i++)batch.pos.push(positions[i]);
+  if(index){for(let i=0;i<index.count;i++)batch.idx.push(index.array[i]+offset);}else{for(let i=0;i<positions.length/3;i++)batch.idx.push(i+offset);}
+  geometry.dispose();count++;
  }
+ batches.forEach((batch,i)=>addBatchMesh(osmRoadLayer,batch,roadMaterials.building[i]));
  return count;
 }
 async function loadRealMap(){
@@ -373,15 +367,14 @@ async function loadRealMap(){
  const roads=elements.filter(e=>e.tags&&e.tags.highway&&e.geometry&&e.geometry.length>1);
  const waters=elements.filter(e=>e.tags&&e.tags.waterway&&e.geometry&&e.geometry.length>1);
  const buildings=elements.filter(e=>e.tags&&e.tags.building&&e.geometry&&e.geometry.length>3);
- const roadBatches={asphalt:[],concrete:[],unpaved:[],shoulder:[]},markings=[],edgeLines=[];let roadSegments=0;
+ const batches={asphalt:{pos:[],idx:[]},concrete:{pos:[],idx:[]},unpaved:{pos:[],idx:[]},shoulder:{pos:[],idx:[]},water:{pos:[],idx:[]}};
+ const markings=[],edgeLines=[];let roadSegments=0;
  for(const way of roads){
-  const tags=way.tags||{},pts=way.geometry.map(p=>geoToWorld(p.lat,p.lon)),width=roadWidth(tags);
-  const type=tags.surface||'asphalt';
+  const tags=way.tags||{},pts=way.geometry.map(p=>geoToWorld(p.lat,p.lon)),width=roadWidth(tags),type=tags.surface||'asphalt';
   const surface=/gravel|ground|dirt|earth|sand|mud/.test(type)?'unpaved':/concrete|paving_stones/.test(type)?'concrete':'asphalt';
-  const shoulderGroup=new THREE.Group();addStrip(shoulderGroup,pts,width+1.8,roadMaterials.shoulder,.015);roadBatches.shoulder.push(...shoulderGroup.children);
-  const roadGroup=new THREE.Group(),bridge=!!(tags.bridge&&tags.bridge!=='no');addStrip(roadGroup,pts,width,roadMaterials[surface],bridge?.28:.055);roadBatches[surface].push(...roadGroup.children);
-  const major=['motorway','trunk','primary','secondary'].includes(tags.highway);
-  if(major){
+  const bridge=!!(tags.bridge&&tags.bridge!=='no'),deckY=bridge ? .28 : .055;
+  pushStripData(batches.shoulder,pts,width+1.8,.015);pushStripData(batches[surface],pts,width,deckY);
+  if(['motorway','trunk','primary','secondary'].includes(tags.highway)){
    for(let i=1;i<pts.length;i++){
     const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<8)continue;
     const nx=-dz/len,nz=dx/len;
@@ -389,12 +382,16 @@ async function loadRealMap(){
     edgeLines.push(a.x+nx*width*.48,.085,a.z+nz*width*.48,b.x+nx*width*.48,.085,b.z+nz*width*.48,a.x-nx*width*.48,.085,a.z-nz*width*.48,b.x-nx*width*.48,.085,b.z-nz*width*.48);
    }
   }
-  roadSegments+=Math.max(0,pts.length-1);
+  roadSegments+=pts.length-1;
  }
- for(const key of Object.keys(roadBatches))for(const mesh of roadBatches[key])osmRoadLayer.add(mesh);
+ addBatchMesh(osmRoadLayer,batches.shoulder,roadMaterials.shoulder);
+ addBatchMesh(osmRoadLayer,batches.asphalt,roadMaterials.asphalt);
+ addBatchMesh(osmRoadLayer,batches.concrete,roadMaterials.concrete);
+ addBatchMesh(osmRoadLayer,batches.unpaved,roadMaterials.unpaved);
  addLineSegments(osmRoadLayer,markings,new THREE.LineBasicMaterial({color:0xf1e9ce}));
  addLineSegments(osmRoadLayer,edgeLines,new THREE.LineBasicMaterial({color:0xd9d5c7}));
- for(const way of waters){const tags=way.tags||{},pts=way.geometry.map(p=>geoToWorld(p.lat,p.lon)),w=parseMeters(tags.width)||(tags.waterway==='river'?70:tags.waterway==='canal'?12:3.5);addStrip(osmRoadLayer,pts,w,roadMaterials.water,-.05);}
+ for(const way of waters){const tags=way.tags||{},pts=way.geometry.map(p=>geoToWorld(p.lat,p.lon)),w=parseMeters(tags.width)||(tags.waterway==='river'?70:tags.waterway==='canal'?12:3.5);pushStripData(batches.water,pts,w,-.05);}
+ addBatchMesh(osmRoadLayer,batches.water,roadMaterials.water);
  const buildingCount=addOSMBuildings(buildings);
  document.getElementById('mapChunks').textContent=String(roadSegments);
  for(const group of mapChunks.values()){scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();});}mapChunks.clear();
