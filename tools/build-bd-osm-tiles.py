@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build compact, clipped, simplified Bangladesh road tiles from Geofabrik OSM."""
 import gzip
+import hashlib
 import json
 import math
 import os
@@ -43,8 +44,11 @@ if os.path.exists(DB):
 db = sqlite3.connect(DB)
 db.execute("CREATE TABLE features(tile TEXT NOT NULL, payload TEXT NOT NULL)")
 db.execute("CREATE INDEX tile_idx ON features(tile)")
+db.execute("CREATE TABLE buildings(tile TEXT NOT NULL, sortkey INTEGER NOT NULL, payload TEXT NOT NULL)")
+db.execute("CREATE INDEX building_tile_idx ON buildings(tile)")
 unique_ways = set()
 fragment_count = 0
+building_way_count = 0
 processed = 0
 
 def tile_id(lat, lon):
@@ -177,13 +181,34 @@ class Handler(osmium.SimpleHandler):
     def way(self, way):
         global processed, fragment_count
         highway = way.tags.get("highway")
-        if highway not in ROAD_CLASSES:
+        is_building = bool(way.tags.get("building")) and way.is_closed()
+        if highway not in ROAD_CLASSES and not is_building:
             return
         try:
             coords = [(n.location.lat, n.location.lon) for n in way.nodes if n.location.valid()]
         except Exception:
             return
-        if len(coords) < 2:
+        if len(coords) < (4 if is_building else 2):
+            return
+        if is_building:
+            global building_way_count
+            center_lat = sum(p[0] for p in coords[:-1]) / max(1, len(coords)-1)
+            center_lon = sum(p[1] for p in coords[:-1]) / max(1, len(coords)-1)
+            if SOUTH <= center_lat <= NORTH and WEST <= center_lon <= EAST:
+                btags = {k: way.tags[k] for k in ("building", "building:levels", "height", "name") if way.tags.get(k)}
+                bpoints = simplify_dp(coords, 2.0)
+                if len(bpoints) >= 4:
+                    feature = {
+                        "id": str(way.id),
+                        "tags": btags,
+                        "geometry": [{"lat": round(lat, 6), "lon": round(lon, 6)} for lat, lon in bpoints],
+                    }
+                    payload = json.dumps(feature, separators=(",", ":"), ensure_ascii=False)
+                    sortkey = int(hashlib.sha1(str(way.id).encode()).hexdigest()[:8], 16)
+                    db.execute("INSERT INTO buildings(tile,sortkey,payload) VALUES (?,?,?)",
+                               (tile_id(center_lat, center_lon), sortkey, payload))
+                    building_way_count += 1
+        if highway not in ROAD_CLASSES:
             return
         if not any(SOUTH <= lat <= NORTH and WEST <= lon <= EAST for lat, lon in coords):
             return
@@ -206,7 +231,8 @@ print("Reading Geofabrik Bangladesh PBF; roads only…", flush=True)
 Handler().apply_file(PBF, locations=True)
 db.commit()
 tiles = [r[0] for r in db.execute("SELECT DISTINCT tile FROM features ORDER BY tile")]
-print(f"Writing {len(tiles):,} clipped road tiles…", flush=True)
+print(f"Writing {len(tiles):,} clipped road tiles and separate building tiles…", flush=True)
+(OUT / "buildings").mkdir(parents=True, exist_ok=True)
 compressed_total = 0
 plain_total = 0
 for idx, tile in enumerate(tiles, 1):
@@ -218,6 +244,25 @@ for idx, tile in enumerate(tiles, 1):
     plain_total += len(raw)
     if idx % 300 == 0 or idx == len(tiles):
         print(f"Compressed {idx:,}/{len(tiles):,} tiles · {compressed_total/1024/1024:.1f} MiB gzip", flush=True)
+
+building_tiles = [r[0] for r in db.execute("SELECT DISTINCT tile FROM buildings ORDER BY tile")]
+building_file_count = 0
+building_feature_count = 0
+building_compressed_total = 0
+for idx, tile in enumerate(building_tiles, 1):
+    rows = [r[0] for r in db.execute(
+        "SELECT payload FROM buildings WHERE tile=? ORDER BY sortkey LIMIT 60", (tile,)
+    )]
+    if not rows:
+        continue
+    raw = ("[" + ",".join(rows) + "]").encode("utf-8")
+    packed = gzip.compress(raw, compresslevel=9, mtime=0)
+    (OUT / "buildings" / f"{tile}.json.gz").write_bytes(packed)
+    building_compressed_total += len(packed)
+    building_feature_count += len(rows)
+    building_file_count += 1
+    if idx % 300 == 0 or idx == len(building_tiles):
+        print(f"Compressed {idx:,}/{len(building_tiles):,} building tiles · {building_compressed_total/1024/1024:.1f} MiB gzip", flush=True)
 
 city_centers = {
     "Dhaka": (23.8103, 90.4125),
@@ -234,7 +279,12 @@ for city, (lat, lon) in city_centers.items():
     segment_count = 0
     for payload in rows:
         try:
-            segment_count += max(0, len(json.loads(payload)["geometry"]) - 1)
+            geom = json.loads(payload)["geometry"]
+            for a, b in zip(geom, geom[1:]):
+                dx = (b["lon"]-a["lon"]) * 102000.0 * math.cos(math.radians(23.8103))
+                dz = (b["lat"]-a["lat"]) * 111000.0
+                if math.hypot(dx, dz) >= 0.5:
+                    segment_count += 1
         except (ValueError, KeyError, TypeError):
             pass
     city_checks[city] = {"tile": key, "roadFragments": len(rows), "roadSegments": segment_count}
@@ -249,7 +299,12 @@ manifest = {
     "roadFragmentCount": fragment_count,
     "plainTileBytes": plain_total,
     "compressedTileBytes": compressed_total,
-    "mapDataSizeBytes": compressed_total,
+    "compressedRoadBytes": compressed_total,
+    "buildingTileCount": building_file_count,
+    "buildingFeatureCount": building_feature_count,
+    "compressedBuildingBytes": building_compressed_total,
+    "mapDataSizeBytes": compressed_total + building_compressed_total,
+    "defaultView": {"tile": tile_id(23.8103, 90.4125), "roadSegments": city_checks["Dhaka"]["roadSegments"]},
     "dpToleranceMeters": DP_TOLERANCE_M,
     "maxSampleMeters": MAX_SAMPLE_M,
     "roadClasses": sorted(ROAD_CLASSES),
@@ -261,5 +316,6 @@ manifest = {
 db.close()
 os.remove(DB)
 print("BUILD SUMMARY " + json.dumps(manifest), flush=True)
-if compressed_total > 700 * 1024 * 1024:
-    raise SystemExit(f"Compressed map-data exceeds 700 MiB: {compressed_total} bytes")
+total_compressed = compressed_total + building_compressed_total
+if total_compressed > 200 * 1024 * 1024:
+    raise SystemExit(f"Compressed map-data exceeds 200 MiB: {total_compressed} bytes")
