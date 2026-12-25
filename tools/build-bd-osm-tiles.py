@@ -26,7 +26,7 @@ ROAD_CLASSES = {
 }
 KEEP_TAGS = (
     "bridge", "layer", "tunnel", "covered", "bridge:name",
-    "highway", "surface", "lanes", "width", "oneway",
+    "highway", "surface", "lanes", "width", "oneway", "waterway", "natural", "water",
     "ref", "name", "name:en",
 )
 FOOTWAY_CLASSES = {"footway", "pedestrian", "steps"}
@@ -43,6 +43,9 @@ def is_elevated_footway(tags):
 
 def is_road_feature(tags):
     return tags.get("highway") in ROAD_CLASSES or is_elevated_footway(tags)
+
+def is_water_feature(tags):
+    return bool(tags.get("waterway")) or tags.get("natural") == "water" or bool(tags.get("water))
 DB = "osm-road-tiles.sqlite"
 started = time.monotonic()
 
@@ -200,7 +203,7 @@ class Handler(osmium.SimpleHandler):
         global processed, fragment_count
         highway = way.tags.get("highway")
         is_building = bool(way.tags.get("building")) and way.is_closed()
-        if not is_road_feature(way.tags) and not is_building:
+        if not is_road_feature(way.tags) and not is_water_feature(way.tags) and not is_building:
             return
         try:
             coords = [(n.location.lat, n.location.lon) for n in way.nodes if n.location.valid()]
@@ -316,7 +319,7 @@ for city, (lat, lon) in city_centers.items():
                     segment_count += 1
         except (ValueError, KeyError, TypeError):
             pass
-    city_checks[city] = {"tile": key, "roadFragments": len(rows), "roadSegments": segment_count}
+    city_checks[city] = {"tile": key, "roadFragments": len(rows), "roadSegments": segment_count, "footbridgeSegments": footbridge_segment_count}
 
 elapsed = time.monotonic() - started
 manifest = {
@@ -326,7 +329,7 @@ manifest = {
     "tileCount": len(tiles),
     "roadWayCount": len(unique_ways - footbridge_way_ids),
     "bridgeWayCount": len(bridge_way_ids),
-    "footbridgeWayCount": len(footbridge_way_ids),
+    "footbridgeWayCount": len(footbridge_way_ids),\n    "waterWayCount": len(water_way_ids),
     "flyoverWayCount": len(flyover_way_ids),
     "roadFragmentCount": fragment_count,
     "plainTileBytes": plain_total,
