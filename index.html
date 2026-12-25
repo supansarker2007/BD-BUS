@@ -376,17 +376,21 @@ async function loadRealMap(){
  const waters=elements.filter(e=>e.tags&&e.tags.waterway&&e.geometry&&e.geometry.length>1);
  const buildings=elements.filter(e=>e.tags&&e.tags.building&&e.geometry&&e.geometry.length>3);
  const batches={asphalt:{pos:[],idx:[]},concrete:{pos:[],idx:[]},unpaved:{pos:[],idx:[]},shoulder:{pos:[],idx:[]},water:{pos:[],idx:[]}};
- const markings=[],edgeLines=[];let roadSegments=0,roadLabels=0;
+ const markings=[],centerMarkings=[],edgeLines=[];let roadSegments=0,roadLabels=0;
  for(const way of roads){
   const tags=way.tags||{},pts=way.geometry.map(p=>geoToWorld(p.lat,p.lon)),width=roadWidth(tags),type=tags.surface||'asphalt';
   const surface=/gravel|ground|dirt|earth|sand|mud/.test(type)?'unpaved':/concrete|paving_stones/.test(type)?'concrete':'asphalt';
   const bridge=!!(tags.bridge&&tags.bridge!=='no'),deckY=bridge ? .28 : .055;
   pushStripData(batches.shoulder,pts,width+1.8,.015);pushStripData(batches[surface],pts,width,deckY);
   if(['motorway','trunk','primary','secondary'].includes(tags.highway)){
+   const laneCount=Math.max(1,Math.min(8,parseInt(tags.lanes||'2',10)||2));
    for(let i=1;i<pts.length;i++){
     const a=pts[i-1],b=pts[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);if(len<8)continue;
     const nx=-dz/len,nz=dx/len;
-    for(let d=7;d<len;d+=24){const t=d/len,ex=a.x+dx*t,ez=a.z+dz*t,half=2.8;markings.push(ex-nx*half,.09,ez-nz*half,ex+nx*half,.09,ez+nz*half);}
+    for(let boundary=1;boundary<laneCount;boundary++){
+     const offset=-width*.5+width*boundary/laneCount,target=laneCount===2?centerMarkings:markings;
+     for(let d=5;d<len;d+=15){const d2=Math.min(d+5,len),t1=d/len,t2=d2/len;target.push(a.x+dx*t1+nx*offset,.09,a.z+dz*t1+nz*offset,a.x+dx*t2+nx*offset,.09,a.z+dz*t2+nz*offset);}
+    }
     edgeLines.push(a.x+nx*width*.48,.085,a.z+nz*width*.48,b.x+nx*width*.48,.085,b.z+nz*width*.48,a.x-nx*width*.48,.085,a.z-nz*width*.48,b.x-nx*width*.48,.085,b.z-nz*width*.48);
    }
   }
@@ -396,7 +400,7 @@ async function loadRealMap(){
  addBatchMesh(osmRoadLayer,batches.asphalt,roadMaterials.asphalt);
  addBatchMesh(osmRoadLayer,batches.concrete,roadMaterials.concrete);
  addBatchMesh(osmRoadLayer,batches.unpaved,roadMaterials.unpaved);
- addLineSegments(osmRoadLayer,markings,new THREE.LineBasicMaterial({color:0xf1e9ce}));
+ addLineSegments(osmRoadLayer,markings,new THREE.LineBasicMaterial({color:0xe8e4d7}));\n addLineSegments(osmRoadLayer,centerMarkings,new THREE.LineBasicMaterial({color:0xe9c85c}));
  addLineSegments(osmRoadLayer,edgeLines,new THREE.LineBasicMaterial({color:0xd9d5c7}));
  for(const way of waters){const tags=way.tags||{},pts=way.geometry.map(p=>geoToWorld(p.lat,p.lon)),w=parseMeters(tags.width)||(tags.waterway==='river'?70:tags.waterway==='canal'?12:3.5);pushStripData(batches.water,pts,w,-.05);}
  addBatchMesh(osmRoadLayer,batches.water,roadMaterials.water);
