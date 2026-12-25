@@ -27,7 +27,7 @@ jobs:
       - name: Install OSM parser
         run: python -m pip install --disable-pip-version-check osmium
       - name: Download Geofabrik Bangladesh OSM extract
-        run: curl -L --fail --retry 3 -o bangladesh-latest.osm.pbf https://download.geofabrik.de/asia/bangladesh-latest.osm.pbf
+        run: curl -L --fail --retry 8 --retry-all-errors --retry-connrefused --retry-delay 10 --connect-timeout 30 --max-time 1200 -o bangladesh-latest.osm.pbf https://download.geofabrik.de/asia/bangladesh-latest.osm.pbf
       - name: Compile compact Bangladesh road tiles
         run: |
           python tools/build-bd-osm-tiles.py bangladesh-latest.osm.pbf map-data
