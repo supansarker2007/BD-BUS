@@ -60,7 +60,7 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.
 document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xe5f6ff,0x53634a,2));const sun=new THREE.DirectionalLight(0xfff1d5,2.2);sun.position.set(-35,65,25);sun.castShadow=false;scene.add(sun);
 const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
-const grass=mat(0x668b55),road=mat(0x343a40),line=mat(0xf5f0d7);
+const grass=mat(0x668b55),road=mat(0x343a40),line=mat(0xf5f0d7),blue=mat(0x277f9e);
 // Shared primitive helper for streamed map buildings and roadside structures.
 function box(w,h,d,material,x,y,z,parent=scene){
  const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
@@ -307,7 +307,8 @@ function updateMapStreaming(busZ,busSpeed=0){
 
 // All roadside scenery is now generated inside moving map chunks.
 const junctionSpacing=200;
-let mapFocusX=0,mapFocusZ=-200,mapZoom=1,mapDrag=null;
+let mapFocusX=0,mapFocusZ=-200,mapZoom=1,mapDrag=null,started=false;
+document.getElementById('go').addEventListener('click',()=>{started=true;document.getElementById('start').style.display='none';});
 renderer.domElement.style.touchAction='none';
 renderer.domElement.addEventListener('pointerdown',e=>{mapDrag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);});
 renderer.domElement.addEventListener('pointermove',e=>{if(!mapDrag)return;const dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;mapDrag={x:e.clientX,y:e.clientY};mapFocusX=THREE.MathUtils.clamp(mapFocusX-dx*.42*mapZoom,-260,260);mapFocusZ+=dy*.42*mapZoom;});
