@@ -866,7 +866,7 @@ async function loadRoadsideDetails(tile){
 }
 
 function disposeRoadTile(group){
- scene.remove(group);if(group.userData?.signTextureCache){for(const tex of group.userData.signTextureCache.values())tex.dispose();group.userData.signTextureCache.clear();}group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&!Object.values(roadMaterials).flatMap(v=>Array.isArray(v)?v:v&&typeof v==='object'&&!v.isMaterial?Object.values(v):[v]).includes(o.material)&&Array.isArray(o.material)===false){if(o.material.map)o.material.map.dispose();o.material.dispose?.();}});
+ scene.remove(group);if(group.userData?.signTextureCache){for(const tex of group.userData.signTextureCache.values())tex.dispose();group.userData.signTextureCache.clear();}group.traverse(o=>{if(o.geometry&&![npcBodyGeometry,npcCabinGeometry,npcWheelGeometry].includes(o.geometry))o.geometry.dispose();if(o.material&&![npcBodyMaterial,npcCabinMaterial,npcWheelMaterial].includes(o.material)&&!Object.values(roadMaterials).flatMap(v=>Array.isArray(v)?v:v&&typeof v==='object'&&!v.isMaterial?Object.values(v):[v]).includes(o.material)&&Array.isArray(o.material)===false){if(o.material.map)o.material.map.dispose();o.material.dispose?.();}});
 }
 const ROAD_SURFACE_PHYSICS={
  asphalt:{name:'asphalt',grip:1,maxSpeed:1,acceleration:1,bumpiness:0},
@@ -901,7 +901,7 @@ function addNpcCarsToRoadTile(group,roads){
  const candidates=roads.filter(w=>w.geometry?.length>=2&&!w.tags?.construction&&w.tags?.highway!=='construction'&&!['footway','pedestrian','steps'].includes(w.tags?.highway));
  const ranked=candidates.map(w=>({w,h:stableBuildingHash(w.id||JSON.stringify(w.geometry[0]))})).sort((a,b)=>a.h-b.h);
  group.userData.npcCars=[];
- for(const item of ranked.slice(0,4)){
+ for(const item of ranked.slice(0,3)){
   const points=item.w.geometry.map(p=>geoToWorld(p.lat,p.lon)),length=points.reduce((sum,p,i)=>i?sum+Math.hypot(p.x-points[i-1].x,p.z-points[i-1].z):0,0);
   if(length<90)continue;
   const car=new THREE.Group(),body=new THREE.Mesh(npcBodyGeometry,npcBodyMaterial),cabin=new THREE.Mesh(npcCabinGeometry,npcCabinMaterial);
@@ -914,7 +914,7 @@ function addNpcCarsToRoadTile(group,roads){
 function updateNpcTraffic(dt){
  for(let i=npcCars.length-1;i>=0;i--){
   const npc=npcCars[i];if(!npc.group.parent){npcCars.splice(i,1);continue;}
-  const state=getVehicleSurfaceState(npc.mesh.position.x,npc.mesh.position.z),physics=state.physics,target=npc.baseSpeed*physics.maxSpeed;
+  const state=getVehicleSurfaceState(npc.mesh.position.x,npc.mesh.position.z,npc.mesh,npc.mesh.rotation.y),physics=state.physics;let blocked=false;for(const detail of loadedRoadsideTiles.values())for(const barrier of detail.group?.userData?.barrierColliders||[])if(Math.hypot(npc.mesh.position.x-barrier.x,npc.mesh.position.z-barrier.z)<barrier.radius+3.5)blocked=true;const target=blocked?0:npc.baseSpeed*physics.maxSpeed;
   npc.speed=THREE.MathUtils.damp(npc.speed,target,2*physics.acceleration,dt);npc.distance=(npc.distance+npc.speed*dt)%npc.length;
   let d=npc.distance,seg=0;while(seg<npc.points.length-2){const a=npc.points[seg],b=npc.points[seg+1],len=Math.hypot(b.x-a.x,b.z-a.z);if(d<=len)break;d-=len;seg++;}
   const a=npc.points[seg],b=npc.points[Math.min(seg+1,npc.points.length-1)],len=Math.hypot(b.x-a.x,b.z-a.z)||1,t=THREE.MathUtils.clamp(d/len,0,1),nx=-(b.z-a.z)/len,nz=(b.x-a.x)/len,lane=roadWidth(npc.way.tags||{})>6?1.1:.45,x=THREE.MathUtils.lerp(a.x,b.x,t)+nx*lane,z=THREE.MathUtils.lerp(a.z,b.z,t)+nz*lane,geo=worldToGeo(x,z);
