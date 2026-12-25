@@ -480,9 +480,10 @@ function buildingHeight(tags){
  return 7;
 }
 const roadsideBuildQueue=[];
-let roadsideBuildRaf=0,roadsideBuildStats={movedPoiCount:0,skippedSyntheticPoiCount:0};
+let roadsideBuildRaf=0,roadsideBuildStartedAt=0,roadsideBuildStats={movedPoiCount:0,skippedSyntheticPoiCount:0,movedTreeCount:0};
 function scheduleRoadsideBuilds(){
  if(roadsideBuildRaf)return;
+ if(!roadsideBuildStartedAt)roadsideBuildStartedAt=performance.now();
  const run=()=>{
   roadsideBuildRaf=0;const frameStart=performance.now();let blocks=0;
   while(roadsideBuildQueue.length&&blocks<8&&performance.now()-frameStart<5){
@@ -494,6 +495,7 @@ function scheduleRoadsideBuilds(){
    else break;
   }
   if(roadsideBuildQueue.length)roadsideBuildRaf=requestAnimationFrame(run);
+  else window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),buildingBuildMs:Math.round(performance.now()-roadsideBuildStartedAt)};
  };
  roadsideBuildRaf=requestAnimationFrame(run);
 }
@@ -588,8 +590,8 @@ function makePoiBatches(group,roads,buildingPolygons,pois){
  const mats={base:roadMaterials.concrete,awning:roadMaterials.building[2],metal:roadMaterials.shoulder,accent:roadMaterials.building[0],fuel:roadMaterials.asphalt};
  const add=(cat,geometry,x,y,z,rotation=0)=>{let b=batches.get(cat);if(!b){b={p:[],i:[]};batches.set(cat,b);}const m=new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),rotation),new THREE.Vector3(1,1,1));appendMergedGeometry(b,geometry,m);};
  const boxGeo=new THREE.BoxGeometry(1,1,1),cylGeo=new THREE.CylinderGeometry(.12,.12,1,6);
- const pushBox=(cat,w,h,d,x,y,z,rot=0)=>{const g=boxGeo.clone();g.scale(w,h,d);add(cat,g,x,y,z,rot);g.dispose();};
- const pushCylinder=(cat,r,h,x,y,z)=>{const g=cylGeo.clone();g.scale(r*2,h,r*2);add(cat,g,x,y,z);g.dispose();};
+ const pushBox=(cat,w,h,d,x,y,z,rot=0)=>{const g=boxGeo.clone();g.scale(w,h,d);const ox=x-focus.x,oz=z-focus.z,rx=ox*Math.cos(rot)+oz*Math.sin(rot),rz=-ox*Math.sin(rot)+oz*Math.cos(rot);add(cat,g,focus.x+rx,y,focus.z+rz,rot);g.dispose();};
+ const pushCylinder=(cat,r,h,x,y,z,rot=0)=>{const g=cylGeo.clone();g.scale(r*2,h,r*2);const ox=x-focus.x,oz=z-focus.z,rx=ox*Math.cos(rot)+oz*Math.sin(rot),rz=-ox*Math.sin(rot)+oz*Math.cos(rot);add(cat,g,focus.x+rx,y,focus.z+rz,rot);g.dispose();};
  let signCount=0;
  for(const p of pois){
   const t=p.t||{},type=t.type||'',kind=type.split('=')[1]||'poi',depth=kind==='fuel'?11:kind.includes('toll')?5:5;
@@ -602,8 +604,8 @@ function makePoiBatches(group,roads,buildingPolygons,pois){
    pushBox(kind==='fuel'?'fuel':'base',w,h,d,x,y+h/2,z,place.road?Math.atan2(place.road.nx,place.road.nz):0);
    if(kind==='fuel'){
     pushBox('awning',12,.35,8,x,y+5,z,place.road?Math.atan2(place.road.nx,place.road.nz):0);
-    for(const dx of [-5,5])for(const dz of [-3,3])pushCylinder('metal',.12,5,x+dx,y+2.5,z+dz);
-    for(let i=-1;i<=1;i++)pushBox('accent',.65,1.5,.65,x+i*2,y+.75,z+1);
+    const rot=place.road?Math.atan2(place.road.nx,place.road.nz):0;for(const dx of [-5,5])for(const dz of [-3,3])pushCylinder('metal',.12,5,x+dx*Math.cos(rot)+dz*Math.sin(rot),y+2.5,z-dx*Math.sin(rot)+dz*Math.cos(rot),rot);
+    for(let i=-1;i<=1;i++)pushBox('accent',.65,1.5,.65,x+i*2,y+.75,z+1,rot);
    }else if(kind.includes('toll')){
     pushBox('awning',16,.35,4,x,y+5,z);
     for(const dx of [-6,6])pushBox('metal',.3,5,.3,x+dx,y+2.5,z);
@@ -652,7 +654,7 @@ async function addRealRoadsideLayers(group,iy,ix,buildingPolygons=[]){
   shape.moveTo(pts[0].x-cx,-(pts[0].z-cz));for(let i=1;i<pts.length;i++)shape.lineTo(pts[i].x-cx,-(pts[i].z-cz));shape.closePath();
   const geo=new THREE.ShapeGeometry(shape);geo.rotateX(-Math.PI/2);
   const pos=geo.getAttribute('position');for(let i=0;i<pos.count;i++){const w=new THREE.Vector3(pos.getX(i)+cx,0,-pos.getY(i)+cz),g=worldToGeo(w.x,w.z);pos.setY(i,terrainY(g.lat,g.lon)-.15);}pos.needsUpdate=true;geo.computeVertexNormals();
-  const colorKey=tags.natural||tags.landuse||tags.leisure||tags.water||'grass',color=mats[colorKey]||0x71865c;
+  const colorKey=tags.natural||tags.landuse||tags.leisure||tags.water||'grass';if(!['wood','forest','scrub','grassland','grass','farmland','meadow','orchard','park','water','sand','wetland'].includes(colorKey)){geo.dispose();continue;}const color=mats[colorKey]||0x71865c;
   let bucket=landBuckets.get(color);if(!bucket)landBuckets.set(color,bucket={p:[],i:[]});
   const arr=pos.array,idx=geo.index?geo.index.array:Array.from({length:pos.count},(_,i)=>i),offset=bucket.p.length/3;
   for(const v of arr)bucket.p.push(v);for(const v of idx)bucket.i.push(v+offset);geo.dispose();landcoverCount++;
@@ -672,12 +674,13 @@ async function addRealRoadsideLayers(group,iy,ix,buildingPolygons=[]){
    const side=roadSideClear(w.x,w.z,road.nx,road.nz,1,roads||[],road.way)?1:-1;
    const offset=road.width*.5+2.3;w={x:road.x+road.nx*side*offset,z:road.z+road.nz*side*offset};const movedGeo=worldToGeo(w.x,w.z);roadsideBuildStats.movedTreeCount=(roadsideBuildStats.movedTreeCount||0)+1;
   }
-  treePositions.push(w);
+  treePositions.push(w);if(!group.userData.colliders)group.userData.colliders=[];group.userData.colliders.push({x:w.x,z:w.z,halfW:.4,halfD:.4,tree:true});
  }
  if(treePositions.length){const trunkGeo=new THREE.CylinderGeometry(.12,.2,2.2,5),crownGeo=new THREE.ConeGeometry(1.35,3.5,6),trunkMat=roadsideMaterial(0x725238),leafMat=roadsideMaterial(0x397044),trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,treePositions.length),crowns=new THREE.InstancedMesh(crownGeo,leafMat,treePositions.length),dummy=new THREE.Object3D();
   treePositions.forEach((w,i)=>{const g=worldToGeo(w.x,w.z),base=terrainY(g.lat,g.lon);dummy.position.set(w.x,base+1.1,w.z);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);dummy.position.y=base+3.6;dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix);});group.add(trunks,crowns);treeCount=treePositions.length;
  }
- window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),movedPoiCount:roadsideBuildStats.movedPoiCount,skippedSyntheticPoiCount:roadsideBuildStats.skippedSyntheticPoiCount};
+ const roadColliders=(group.userData.colliders||[]).filter(c=>c.poi||c.tree);let roadColliderViolations=0;for(const c of roadColliders){const r=nearestRoadAt(c.x,c.z,roads||[]);if(r&&r.distance<r.width*.5+.8)roadColliderViolations++;}
+ window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),movedPoiCount:roadsideBuildStats.movedPoiCount,skippedSyntheticPoiCount:roadsideBuildStats.skippedSyntheticPoiCount,movedTreeCount:roadsideBuildStats.movedTreeCount||0,roadColliderViolations};
  return {poiCount,fuelCount,restaurantCount,shopCount,tollCount,treeCount,landcoverCount};
 }
 
@@ -694,10 +697,10 @@ async function loadRoadsideDetails(tile){
    const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();if(Array.isArray(data))features.push(...data);
   }
   const detail=await buildRoadsideBuildingTile(tile.iy,tile.ix,features);
-  const extra=await addRealRoadsideLayers(detail.group,tile.iy,tile.ix,detail.buildingPolygons);Object.assign(detail,extra);
+  const roadsideStart=performance.now();const extra=await addRealRoadsideLayers(detail.group,tile.iy,tile.ix,detail.buildingPolygons);Object.assign(detail,extra);detail.roadsideBuildMs=Math.round(performance.now()-roadsideStart);
   if(detail.buildingCount||detail.poiCount||detail.treeCount||detail.landcoverCount){scene.add(detail.group);loadedRoadsideTiles.set(tile.key,detail);}else emptyRoadsideTiles.add(tile.key);
   const totals=[...loadedRoadsideTiles.values()].reduce((a,v)=>{for(const k of ['buildingCount','poiCount','fuelCount','restaurantCount','shopCount','tollCount','treeCount','landcoverCount'])a[k]=(a[k]||0)+(v[k]||0);return a;},{});
-  window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),...totals,movedPoiCount:roadsideBuildStats.movedPoiCount,skippedSyntheticPoiCount:roadsideBuildStats.skippedSyntheticPoiCount};
+  window.__BD_MAP_DIAGNOSTICS={...(window.__BD_MAP_DIAGNOSTICS||{}),...totals,movedPoiCount:roadsideBuildStats.movedPoiCount,skippedSyntheticPoiCount:roadsideBuildStats.skippedSyntheticPoiCount,movedTreeCount:roadsideBuildStats.movedTreeCount||0,roadsideBuildMs:detail.roadsideBuildMs};
  }catch(err){console.warn('Nearby OSM roadside layers unavailable',tile.key,err);}
  finally{loadingRoadsideTiles.delete(tile.key);}
 }
