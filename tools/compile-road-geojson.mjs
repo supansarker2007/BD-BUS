@@ -81,7 +81,7 @@ function toLocalMeters(coords) {
   return { originLonLat: origin, xyMeters: xy };
 }
 function safeProperties(properties = {}) {
-  const allowed = ['ref','name','highway','lanes','oneway','surface','width','maxspeed','bridge','tunnel','layer','junction','access'];
+  const allowed = ['bridge','layer','tunnel','covered','bridge:name','highway','surface','lanes','width','oneway','ref','name','maxspeed','junction','access'];
   const result = {};
   for (const key of allowed) if (properties[key] !== undefined && properties[key] !== null) result[key] = properties[key];
   return result;
@@ -92,6 +92,13 @@ let matchedFeatures = 0;
 for (let featureIndex = 0; featureIndex < source.features.length; featureIndex++) {
   const feature = source.features[featureIndex];
   if (!hasRequestedRef(feature.properties)) continue;
+  const props = feature.properties || {};
+  const highway = props.highway;
+  if (['footway','pedestrian','steps'].includes(highway)) {
+    const bridge = props.bridge != null && !['','no','0','false'].includes(String(props.bridge).toLowerCase());
+    const layer = Number(props.layer || 0);
+    if (!bridge && !(Number.isFinite(layer) && layer >= 1)) continue;
+  }
   const geometry = feature.geometry;
   if (!geometry) continue;
   const lines = geometry.type === 'LineString' ? [geometry.coordinates]
