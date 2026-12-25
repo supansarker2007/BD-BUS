@@ -509,17 +509,18 @@ async function fetchGzipJson(url){
  return await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
 }
 function roadsideMaterial(color,roughness=.9){return new THREE.MeshStandardMaterial({color,roughness});}
-function signTexture(label){
+function signTexture(label,group){
+ const key=String(label||'SERVICE');if(!group.userData.signTextureCache)group.userData.signTextureCache=new Map();const cache=group.userData.signTextureCache;if(cache.has(key))return cache.get(key);
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;const c=canvas.getContext('2d');
  c.fillStyle='#123044';c.fillRect(0,0,512,128);c.strokeStyle='#f3d27a';c.lineWidth=8;c.strokeRect(4,4,504,120);
  c.fillStyle='#fff';c.font='bold 38px system-ui, Noto Sans Bengali, sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(String(label||'SERVICE').slice(0,24),256,64);
- const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;return tex;
+ const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;cache.set(key,tex);return tex;
 }
 function addRoadsidePoi(group,p){
  const t=p.t||{},type=t.type||'',kind=type.split('=')[1]||'poi',pos=geoToWorld(p.lat,p.lon),y=terrainY(p.lat,p.lon);
  if(!group.userData.colliders)group.userData.colliders=[];group.userData.colliders.push({x:pos.x,z:pos.z,halfW:kind==='fuel'||kind==='toll_booth'?7:3,halfD:kind==='fuel'||kind==='toll_booth'?5:3});
  const box=(w,h,d,mat,x=0,z=0,yy=0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(pos.x+x,y+yy+h/2,pos.z+z);group.add(m);return m;};
- const sign=(text,w=7)=>{const tex=signTexture(text),m=new THREE.Mesh(new THREE.PlaneGeometry(w,1.6),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));m.position.set(pos.x,y+4,pos.z);group.add(m);};
+ const sign=(text,w=7)=>{const tex=signTexture(text,group),m=new THREE.Mesh(new THREE.PlaneGeometry(w,1.6),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));m.position.set(pos.x,y+4,pos.z);group.add(m);};
  const concrete=roadMaterials.concrete,metal=roadMaterials.shoulder;
  if(kind==='fuel'){
   box(15,.18,11,roadMaterials.asphalt,0,0,.03);
@@ -588,7 +589,7 @@ async function loadRoadsideDetails(tile){
  finally{loadingRoadsideTiles.delete(tile.key);}
 }
 function disposeRoadTile(group){
- scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==roadMaterials.asphalt&&o.material!==roadMaterials.concrete&&o.material!==roadMaterials.unpaved&&o.material!==roadMaterials.shoulder&&o.material!==roadMaterials.water&&!roadMaterials.building.includes(o.material)&&Array.isArray(o.material)===false){if(o.material.map)o.material.map.dispose();o.material.dispose?.();}});
+ scene.remove(group);if(group.userData?.signTextureCache){for(const tex of group.userData.signTextureCache.values())tex.dispose();group.userData.signTextureCache.clear();}group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==roadMaterials.asphalt&&o.material!==roadMaterials.concrete&&o.material!==roadMaterials.unpaved&&o.material!==roadMaterials.shoulder&&o.material!==roadMaterials.water&&!roadMaterials.building.includes(o.material)&&Array.isArray(o.material)===false){if(o.material.map)o.material.map.dispose();o.material.dispose?.();}});
 }
 async function buildRoadTile(iy,ix,elements){
  await prepareDemForOsmTile(iy,ix);
