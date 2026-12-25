@@ -42,10 +42,10 @@
  <button id="ocrCopy" type="button">COPY TEXT</button>
 </div>
 <div id="hud">
- <div class="top"><div class="panel"><div class="brand">BD BUS · MAP STUDIO</div><div class="sub">BANGLADESH WORLD BUILD · VEHICLES DISABLED</div></div><div class="panel"><div class="sub">MAP AREA</div><b>Dhaka · Mirzapur · Cumilla · Feni · Chattogram</b><div class="sub">ROAD GEOMETRY · © OPENSTREETMAP CONTRIBUTORS</div><div class="sub">ROAD SEGMENTS · <span id="mapChunks">0</span><div class="sub" id="mapArea">Mapped roads · 3D buildings · waterways</div></div><div class="sub">DRAG TO PAN · PINCH TO ZOOM</div></div></div>
- <div class="bottom"><div class="panel"><b>MAP DEVELOPMENT MODE</b><div class="sub">Nearby road · Shops · Homes · Fields · Canals · Bridges</div></div><div class="hint">Vehicles removed for map and road construction</div></div>
+ <div class="top"><div class="panel"><div class="brand">BD BUS · MAP STUDIO</div><div class="sub">BANGLADESH WORLD BUILD · VEHICLES DISABLED</div></div><div class="panel"><div class="sub">MAP AREA</div><b>Dhaka · Mirzapur · Cumilla · Feni · Chattogram</b><div class="sub">SATELLITE · © ESRI / OSM CONTRIBUTORS</div><div class="sub">ROAD SEGMENTS · <span id="mapChunks">0</span><div class="sub" id="mapArea">Satellite imagery · real mapped roads</div></div><div class="sub">DRAG TO PAN · PINCH TO ZOOM</div></div></div>
+ <div class="bottom"><div class="panel"><b>SATELLITE MAP MODE</b><div class="sub">Nearby road · Shops · Homes · Fields · Canals · Bridges</div></div><div class="hint">Vehicles removed for map and road construction</div></div>
 </div>
-<div id="start"><div class="card"><h1>BD BUS · MAP STUDIO</h1><p>Bangladesh roadside environment</p><p class="sub">Nearby Bangladesh-style roads, roadside shops and homes, paddy fields, canals and bridges. Lightweight scenery extends beyond the road.</p><p id="bootError" class="sub" role="status" style="color:#ffbd9c;max-width:320px"></p><button id="go">OPEN MAP</button></div></div>
+<div id="start"><div class="card"><h1>BD BUS · MAP STUDIO</h1><p>Bangladesh roadside environment</p><p class="sub">Satellite imagery with real Bangladesh road geometry from OpenStreetMap. Pan and zoom to explore mapped roads.</p><p id="bootError" class="sub" role="status" style="color:#ffbd9c;max-width:320px"></p><button id="go">OPEN MAP</button></div></div>
 <script>
 window.addEventListener('error',function(e){
  const box=document.getElementById('bootError');
@@ -77,7 +77,7 @@ const perfProfile=(()=>{
  const highEnd=/Adreno \(TM\) 7[3-9][0-9]|Adreno \(TM\) 8|Immortalis|Mali-G7[0-9]/i.test(rendererName)||cores>=8;
  return {rendererName,cores,highEnd,maxDpr:highEnd?1.5:1.1,targetFps:120};
 })();
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc6df);scene.fog=new THREE.Fog(0x9bc6df,1800,14000);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x20352b);scene.fog=null;
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,10000);
 let renderer;
 try {
@@ -333,7 +333,48 @@ function updateMapStreaming(busZ,busSpeed=0){
 const junctionSpacing=200;
 let mapFocusX=0,mapFocusZ=0,mapZoom=.85,mapDrag=null,started=false;
 const MAP_CENTER={lat:23.95,lon:90.35};
-const mapGround=new THREE.Mesh(new THREE.PlaneGeometry(600000,600000),grass);mapGround.rotation.x=-Math.PI/2;mapGround.position.y=-1;scene.add(mapGround);
+const mapGround=new THREE.Mesh(new THREE.PlaneGeometry(1,1),grass);mapGround.visible=false;
+const satelliteTileLayer=new THREE.Group();scene.add(satelliteTileLayer);
+const satelliteTextureLoader=new THREE.TextureLoader();satelliteTextureLoader.setCrossOrigin('anonymous');
+const satelliteTiles=new Map(),satelliteLoading=new Set();let satelliteWanted=new Set(),satelliteZoom=-1;
+function lonToTileX(lon,z){return (lon+180)/360*Math.pow(2,z);}
+function latToTileY(lat,z){const r=THREE.MathUtils.degToRad(THREE.MathUtils.clamp(lat,-85,85));return (1-Math.asinh(Math.tan(r))/Math.PI)/2*Math.pow(2,z);}
+function tileXToLon(x,z){return x/Math.pow(2,z)*360-180;}
+function tileYToLat(y,z){return THREE.MathUtils.radToDeg(Math.atan(Math.sinh(Math.PI*(1-2*y/Math.pow(2,z)))));}
+function disposeSatelliteTile(key){
+ const item=satelliteTiles.get(key);if(!item)return;
+ satelliteTileLayer.remove(item.mesh);item.mesh.geometry.dispose();item.mesh.material.map?.dispose();item.mesh.material.dispose();satelliteTiles.delete(key);
+}
+function requestSatelliteTiles(){
+ const focus=worldToGeo(mapFocusX,mapFocusZ);
+ const z=THREE.MathUtils.clamp(14+Math.round(Math.log2(Math.max(.2,mapZoom)/.85)),12,17);
+ if(z!==satelliteZoom)satelliteZoom=z;
+ const n=Math.pow(2,z),cx=Math.floor(lonToTileX(focus.lon,z)),cy=Math.floor(latToTileY(focus.lat,z));
+ const wanted=new Set();
+ for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+  const x=cx+dx,y=cy+dy;if(y<0||y>=n)continue;
+  const key=z+'/'+x+'/'+y;wanted.add(key);
+  if(satelliteTiles.has(key)||satelliteLoading.has(key))continue;
+  satelliteLoading.add(key);
+  const west=tileXToLon(x,z),east=tileXToLon(x+1,z),north=tileYToLat(y,z),south=tileYToLat(y+1,z);
+  const centerLat=(north+south)/2,centerLon=(west+east)/2;
+  const width=(east-west)*102000*Math.cos(centerLat*Math.PI/180),height=(north-south)*111000;
+  satelliteTextureLoader.load('https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+z+'/'+y+'/'+x,texture=>{
+   satelliteLoading.delete(key);
+   if(!satelliteWanted.has(key)){texture.dispose();return;}
+   texture.colorSpace=THREE.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;texture.magFilter=THREE.LinearFilter;
+   const material=new THREE.MeshBasicMaterial({map:texture,depthWrite:false});
+   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,height),material);
+   const p=geoToWorld(centerLat,centerLon);mesh.rotation.x=-Math.PI/2;mesh.position.set(p.x,-.22,p.z);mesh.frustumCulled=true;
+   satelliteTileLayer.add(mesh);satelliteTiles.set(key,{mesh});
+  },undefined,()=>{
+   satelliteLoading.delete(key);
+   const status=document.getElementById('mapArea');if(status)status.textContent='Satellite imagery unavailable here; real OSM roads remain visible.';
+  });
+ }
+ satelliteWanted=wanted;
+ for(const key of [...satelliteTiles.keys()])if(!wanted.has(key))disposeSatelliteTile(key);
+}
 const osmRoadLayer=new THREE.Group();scene.add(osmRoadLayer);
 const mapStatus=document.querySelector('#start .sub');
 const roadMaterials={
@@ -490,27 +531,25 @@ function trimLoadedRoadTiles(){
  for(const entry of detailRanked.slice(1)){disposeRoadTile(entry.item.group);loadedRoadsideTiles.delete(entry.key);}
 }
 function requestVisibleRoadTiles(){
+ requestSatelliteTiles();
  const wanted=visibleTileKeys(),wantedKeys=new Set(wanted.map(t=>t.key));
  // Buildings and waterways are included in the main tile; avoid a second heavy build.
  for(let i=roadTileQueue.length-1;i>=0;i--)if(!wantedKeys.has(roadTileQueue[i].key))roadTileQueue.splice(i,1);
  for(const t of wanted)if(!loadedRoadTiles.has(t.key)&&!loadingRoadTiles.has(t.key)&&!roadTileQueue.some(q=>q.key===t.key))roadTileQueue.push(t);
  roadTileQueue.sort((a,b)=>a.distance-b.distance);pumpRoadTiles();
  trimLoadedRoadTiles();
- trimLoadedRoadTiles();
 }
 async function loadRealMap(){
- mapStatus.textContent='Building nearby Bangladesh roadside environment…';
+ mapStatus.textContent='Loading satellite imagery and real Bangladesh roads…';
  mapFocusX=0;mapFocusZ=0;roadSegmentTotal=0;
- // Start with the locally generated road corridor and nearby scenery.
- // This avoids making the game depend on public Overpass servers at startup.
- updateMapStreaming(0,0);
+ // Use real OSM geometry only; do not create the old straight procedural road corridor.
+ requestSatelliteTiles();
  requestVisibleRoadTiles();
- const nearbyChunks=[...mapChunks.keys()].length;
- return {roadSegments:nearbyChunks,buildingCount:0,waterCount:0};
+ return {roadSegments:0,buildingCount:0,waterCount:0};
 }
 document.getElementById('go').addEventListener('click',async()=>{
  if(started)return;const button=document.getElementById('go');button.disabled=true;button.textContent='LOADING MAP…';
- try{const result=await loadRealMap();started=true;document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=String(result.roadSegments);document.getElementById('mapArea').textContent='OpenStreetMap Bangladesh · static road tiles · nearby 3D environment';}
+ try{const result=await loadRealMap();started=true;document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=String(result.roadSegments);document.getElementById('mapArea').textContent='Satellite imagery loading · real OpenStreetMap road geometry';}
  catch(e){mapStatus.textContent='Nearby road map could not load: '+e.message+' · Check internet and retry.';button.disabled=false;button.textContent='RETRY MAP';}
 });
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();const box=document.getElementById('bootError');if(box){box.textContent='Graphics memory ran out. The game paused; reload the page and use a closer map zoom.';box.style.display='block';}});
