@@ -643,7 +643,7 @@ async function buildRoadTile(iy,ix,elements){
 async function pumpRoadTiles(){
  if(roadTileWorker)return;roadTileWorker=true;
  try{while(roadTileQueue.length){const t=roadTileQueue.shift();if(loadedRoadTiles.has(t.key)||loadingRoadTiles.has(t.key))continue;loadingRoadTiles.add(t.key);
-  try{const elements=await fetchRoadTile(t.iy,t.ix);const built=await buildRoadTile(t.iy,t.ix,elements);loadedRoadTiles.set(t.key,built);roadTileTotal++;updateRoadSegmentCounter();
+  try{const elements=await fetchRoadTile(t.iy,t.ix);const built=await buildRoadTile(t.iy,t.ix,elements);loadedRoadTiles.set(t.key,built);roadTileTotal++;trimLoadedRoadTiles();updateRoadSegmentCounter();
    const stat=document.getElementById('mapArea');if(stat)stat.textContent='Bangladesh map · '+roadSegmentTotal.toLocaleString()+' drawn road sections';
   }catch(err){console.warn('Road tile failed',t.key,err);const status=document.getElementById('mapArea');if(status)status.textContent='Some map tiles could not load; pan to retry. '+err.message;}
   finally{loadingRoadTiles.delete(t.key);}
