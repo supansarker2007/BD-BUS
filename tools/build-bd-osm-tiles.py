@@ -45,7 +45,7 @@ def is_road_feature(tags):
     return tags.get("highway") in ROAD_CLASSES or is_elevated_footway(tags)
 
 def is_water_feature(tags):
-    return bool(tags.get("waterway")) or tags.get("natural") == "water" or bool(tags.get("water))
+    return bool(tags.get("waterway")) or tags.get("natural") == "water" or bool(tags.get("water"))
 DB = "osm-road-tiles.sqlite"
 started = time.monotonic()
 
