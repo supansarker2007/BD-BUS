@@ -1318,7 +1318,7 @@ async function loadRealMap(){
 }
 document.getElementById('go').addEventListener('click',async()=>{
  if(started)return;const button=document.getElementById('go');button.disabled=true;button.textContent='LOADING MAP…';
- try{const result=await loadRealMap();started=true;carEnabled=true;carX=mapFocusX;carZ=mapFocusZ;playerCar.position.set(carX,terrainY(MAP_CENTER.lat,MAP_CENTER.lon),carZ);document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=result.roadSegments.toLocaleString();document.getElementById('mapArea').textContent='Loaded '+result.roadSegments.toLocaleString()+' road segments · '+result.buildingCount+' nearby buildings';}
+ try{const result=await loadRealMap();started=true;const startSpot=findFreeSpot(mapFocusX,mapFocusZ,1.05);carX=startSpot.x;carZ=startSpot.z;walkX=carX;walkZ=carZ;carEnabled=true;const startGeo=worldToGeo(carX,carZ);playerCar.position.set(carX,terrainY(startGeo.lat,startGeo.lon),carZ);mapFocusX=carX;mapFocusZ=carZ;document.getElementById('start').style.display='none';document.getElementById('mapChunks').textContent=result.roadSegments.toLocaleString();document.getElementById('mapArea').textContent='Loaded '+result.roadSegments.toLocaleString()+' road segments · '+result.buildingCount+' nearby buildings';}
  catch(e){mapStatus.textContent='Nearby road map could not load: '+e.message+' · Check internet and retry.';started=false;button.disabled=false;button.textContent='OPEN MAP';document.getElementById('start').style.display='grid';}
 });
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();const box=document.getElementById('bootError');if(box){box.textContent='Graphics memory ran out. The game paused; reload the page and use a closer map zoom.';box.style.display='block';}});
@@ -1360,13 +1360,44 @@ let walkX=carX,walkZ=carZ,walkYaw=0,walkDistance=0,walkFast=false,walkAnimTime=0
 const carKeys={};
 function holdControl(id,key){const el=document.getElementById(id);const down=e=>{e.preventDefault();carKeys[key]=true;};const up=e=>{e.preventDefault();carKeys[key]=false;};el.addEventListener('pointerdown',down);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);el.addEventListener('lostpointercapture',up);}
 holdControl('steerLeft','left');holdControl('steerRight','right');holdControl('driveForward','forward');holdControl('driveReverse','reverse');
+function pointSegmentDistance2D(x,z,a,b){
+ const vx=b.x-a.x,vz=b.z-a.z,l2=vx*vx+vz*vz||1,t=THREE.MathUtils.clamp(((x-a.x)*vx+(z-a.z)*vz)/l2,0,1);
+ return Math.hypot(x-(a.x+vx*t),z-(a.z+vz*t));
+}
+function polygonWithinRadius(x,z,points,radius){
+ if(pointInPolygon2D(x,z,points))return true;
+ if(radius<=0)return false;
+ for(let i=0;i<points.length;i++)if(pointSegmentDistance2D(x,z,points[i],points[(i+1)%points.length])<radius)return true;
+ return false;
+}
 function playerCollision(x,z,radius=1.05){
  for(const detail of loadedRoadsideTiles.values()){
-  for(const b of detail.buildingPolygons||[])if(x>=b.minX-radius&&x<=b.maxX+radius&&z>=b.minZ-radius&&z<=b.maxZ+radius&&pointInPolygon2D(x,z,b.points))return 'building';
-  for(const poly of detail.group?.userData?.waterPolygons||[])if(poly.length>=3&&pointInPolygon2D(x,z,poly))return 'water';
+  for(const b of detail.buildingPolygons||[])if(x>=b.minX-radius&&x<=b.maxX+radius&&z>=b.minZ-radius&&z<=b.maxZ+radius&&polygonWithinRadius(x,z,b.points,radius))return 'building';
+  for(const poly of detail.group?.userData?.waterPolygons||[])if(poly.length>=3&&polygonWithinRadius(x,z,poly,radius))return 'water';
   for(const c of detail.group?.userData?.barrierColliders||[])if(Math.hypot(x-c.x,z-c.z)<c.radius+radius*.35)return 'barrier';
  }
  return '';
+}
+function nearestLoadedRoad(x,z){
+ let best=null;
+ for(const tile of loadedRoadTiles.values())if(tile.roads?.length){const hit=nearestRoadAt(x,z,tile.roads);if(hit&&(!best||hit.distance<best.distance))best=hit;}
+ return best;
+}
+function findFreeSpot(x,z,radius=1.05){
+ if(!playerCollision(x,z,radius))return {x,z};
+ let firstSafe=null,roadsideSafe=null;
+ for(let ring=1;ring<=60;ring+=1){
+  for(let deg=0;deg<360;deg+=15){
+   const angle=deg*Math.PI/180,candidate={x:x+Math.cos(angle)*ring,z:z+Math.sin(angle)*ring};
+   if(playerCollision(candidate.x,candidate.z,radius))continue;
+   if(!firstSafe)firstSafe=candidate;
+   const road=nearestLoadedRoad(candidate.x,candidate.z);
+   if(road&&road.distance<=road.width*.5+4)return candidate;
+   if(!roadsideSafe&&road&&road.distance<=12)roadsideSafe=candidate;
+  }
+  if(roadsideSafe)return roadsideSafe;
+ }
+ return firstSafe||{x,z};
 }
 function getVehicleSurfaceState(x,z,vehicle=null,yaw=vehicle?.rotation?.y||0){
  const samples=[{x,z}],offsets=vehicle?.userData?.wheelOffsets||[];
@@ -1393,14 +1424,14 @@ const legPivots=[],armPivots=[];
 for(const side of [-1,1]){const leg=new THREE.Group();leg.position.set(side*.115,.78,0);humanRoot.add(leg);legPivots.push(leg);humanPart(leg,.17,.72,.20,humanTrousers,0,-.36,0);humanPart(leg,.18,.10,.29,humanShoes,0,-.73,-.035);const arm=new THREE.Group();arm.position.set(side*.235,1.34,0);humanRoot.add(arm);armPivots.push(arm);humanPart(arm,.14,.54,.15,humanShirt,0,-.27,0);}
 humanPart(humanRoot,.43,.58,.24,humanShirt,0,1.07,0);humanPart(humanRoot,.12,.07,.12,humanSkin,0,1.395,0);humanPart(humanRoot,.27,.30,.27,humanSkin,0,1.57,0);humanRoot.visible=false;
 const walkKeys={};
-function setWalkMode(on){if(on===walkEnabled)return;if(on){walkX=carX;walkZ=carZ;walkYaw=carYaw;walkDistance=0;walkAnimTime=0;walkFast=false;humanRoot.position.set(walkX,0,walkZ);humanRoot.rotation.y=walkYaw;humanRoot.visible=true;playerCar.visible=false;carEnabled=false;walkEnabled=true;}else{carX=walkX;carZ=walkZ;carYaw=walkYaw;carSpeed=0;const g=worldToGeo(carX,carZ);playerCar.position.set(carX,terrainY(g.lat,g.lon),carZ);playerCar.rotation.y=carYaw;playerCar.visible=true;humanRoot.visible=false;walkEnabled=false;carEnabled=true;}document.getElementById('walkToggle').textContent=walkEnabled?'DRIVE':'WALK';document.getElementById('walkFast').style.display=walkEnabled?'':'none';document.getElementById('walkReset').style.display=walkEnabled?'':'none';document.getElementById('walkReadout').style.display=walkEnabled?'block':'none';document.getElementById('walkRoadReadout').style.display=walkEnabled?'block':'none';document.getElementById('surfaceReadout').style.display=walkEnabled?'none':'block';}
+function setWalkMode(on){if(on===walkEnabled)return;if(on){const free=findFreeSpot(carX,carZ,.25);walkX=free.x;walkZ=free.z;walkYaw=carYaw;walkDistance=0;walkAnimTime=0;walkFast=false;humanRoot.position.set(walkX,0,walkZ);humanRoot.rotation.y=walkYaw;humanRoot.visible=true;playerCar.visible=false;carEnabled=false;walkEnabled=true;}else{const free=findFreeSpot(walkX,walkZ,1.05);carX=free.x;carZ=free.z;carYaw=walkYaw;carSpeed=0;const g=worldToGeo(carX,carZ);playerCar.position.set(carX,terrainY(g.lat,g.lon),carZ);playerCar.rotation.y=carYaw;playerCar.visible=true;humanRoot.visible=false;walkEnabled=false;carEnabled=true;}document.getElementById('walkToggle').textContent=walkEnabled?'DRIVE':'WALK';document.getElementById('walkFast').style.display=walkEnabled?'':'none';document.getElementById('walkReset').style.display=walkEnabled?'':'none';document.getElementById('walkReadout').style.display=walkEnabled?'block':'none';document.getElementById('walkRoadReadout').style.display=walkEnabled?'block':'none';document.getElementById('surfaceReadout').style.display=walkEnabled?'none':'block';}
 document.getElementById('walkToggle').addEventListener('click',()=>setWalkMode(!walkEnabled));
 document.getElementById('walkFast').addEventListener('click',()=>{walkFast=!walkFast;document.getElementById('walkFast').textContent=walkFast?'FAST ON':'FAST';});
 document.getElementById('walkReset').addEventListener('click',()=>{walkDistance=0;document.getElementById('walkReadout').textContent='Human 1.72 m · walked: 0 m · surface: asphalt';});
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(k)){walkKeys[k]=true;if(walkEnabled)e.preventDefault();}});
 addEventListener('keyup',e=>{walkKeys[e.key.toLowerCase()]=false;});
 function updateWalkMode(dt){const forwardInput=(carKeys.forward||walkKeys.w||walkKeys.arrowup?1:0)-(carKeys.reverse||walkKeys.s||walkKeys.arrowdown?1:0),sideInput=(carKeys.right||walkKeys.d||walkKeys.arrowright?1:0)-(carKeys.left||walkKeys.a||walkKeys.arrowleft?1:0),moving=Math.abs(forwardInput)+Math.abs(sideInput)>0,g=worldToGeo(walkX,walkZ),ground=terrainY(g.lat,g.lon),surface=getVehicleSurfaceState(walkX,walkZ,null,walkYaw),physics=surface.physics,speed=(walkFast||walkKeys.shift?3.5:1.4)*(1-(1-(physics.maxSpeed||1))*.25);let dx=0,dz=0,walkStepDistance=0;
- if(moving){const len=Math.hypot(forwardInput,sideInput)||1,f=forwardInput/len,side=sideInput/len;dx=(Math.sin(walkYaw)*f+Math.cos(walkYaw)*side)*speed*dt;dz=(-Math.cos(walkYaw)*f+Math.sin(walkYaw)*side)*speed*dt;walkYaw=Math.atan2(dx,-dz);const nx=walkX+dx,nz=walkZ+dz;if(!playerCollision(nx,nz,.32)){walkX=nx;walkZ=nz;walkStepDistance=Math.hypot(dx,dz);}else{if(!playerCollision(walkX+dx,walkZ,.32)){walkX+=dx;walkStepDistance+=Math.abs(dx);}if(!playerCollision(walkX,walkZ+dz,.32)){walkZ+=dz;walkStepDistance+=Math.abs(dz);}}walkDistance+=walkStepDistance;}
+ if(moving){const len=Math.hypot(forwardInput,sideInput)||1,f=forwardInput/len,side=sideInput/len;dx=(Math.sin(walkYaw)*f+Math.cos(walkYaw)*side)*speed*dt;dz=(-Math.cos(walkYaw)*f+Math.sin(walkYaw)*side)*speed*dt;walkYaw=Math.atan2(dx,-dz);const nx=walkX+dx,nz=walkZ+dz;if(!playerCollision(nx,nz,.25)){walkX=nx;walkZ=nz;walkStepDistance=Math.hypot(dx,dz);}else{const beforeX=walkX,beforeZ=walkZ;if(!playerCollision(walkX+dx,walkZ,.25))walkX+=dx;if(!playerCollision(walkX,walkZ+dz,.25))walkZ+=dz;walkStepDistance=Math.hypot(walkX-beforeX,walkZ-beforeZ);if(walkStepDistance<.0001){const road=nearestLoadedRoad(walkX,walkZ);if(road&&road.distance>1.0&&road.distance<12){const pull=Math.min(Math.hypot(dx,dz),road.distance),rx=(road.x-walkX)/road.distance*pull,rz=(road.z-walkZ)/road.distance*pull;if(!playerCollision(walkX+rx,walkZ+rz,.25)){walkX+=rx;walkZ+=rz;walkStepDistance=Math.hypot(rx,rz);}}}}walkDistance+=walkStepDistance;}
  const actualMoving=walkStepDistance>.0001,swing=actualMoving?Math.sin(walkAnimTime+=dt*speed*4)*.55:0;legPivots[0].rotation.x=swing;legPivots[1].rotation.x=-swing;armPivots[0].rotation.x=-swing*.72;armPivots[1].rotation.x=swing*.72;if(!actualMoving){legPivots.forEach(p=>p.rotation.x=0);armPivots.forEach(p=>p.rotation.x=0);}
  humanRoot.position.set(walkX,ground,walkZ);humanRoot.rotation.y=walkYaw;mapFocusX=THREE.MathUtils.damp(mapFocusX,walkX+cameraPanX,.9,dt);mapFocusZ=THREE.MathUtils.damp(mapFocusZ,walkZ+cameraPanZ,.9,dt);
  const road=surface.road,roadName=road?.way?.tags?.name||road?.way?.tags?.ref||'Unnamed road',roadWidth=road?.width?Number(road.width).toFixed(1):'unknown';document.getElementById('walkReadout').textContent='Human 1.72 m · walked: '+walkDistance.toFixed(1)+' m · surface: '+(physics.name||surface.key);document.getElementById('walkRoadReadout').textContent=surface.onRoad&&road?'Road: '+roadName+' · width '+roadWidth+' m':'Road: — (stand on or beside a mapped road)';
